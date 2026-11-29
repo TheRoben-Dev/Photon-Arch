@@ -1,0 +1,31 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Live-medium behaviour: live user, autologin, pacman keyring on a tmpfs and
+# the boot marker for the smoke test. Every unit is conditioned on the
+# archiso kernel command line, so the package does nothing on an installed
+# system. The installer removes it.
+pkgname=photon-live
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator live session setup (live medium only)'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'systemd' 'shadow' 'sudo' 'polkit' 'pacman' 'procps-ng' 'plasma-login-manager')
+source=('photon-live-setup' 'photon-live-setup.service' 'photon-live-smoke' 'photon-live-smoke.service'
+        'photon-live-pacman-init.service' 'etc-pacman.d-gnupg.mount' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  local unitdir="$pkgdir/usr/lib/systemd/system" u
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 -t "$pkgdir/usr/lib/photon" photon-live-setup photon-live-smoke
+  install -Dm644 -t "$unitdir" photon-live-setup.service photon-live-smoke.service \
+    photon-live-pacman-init.service etc-pacman.d-gnupg.mount
+  # Enabled by package-owned symlinks; the units' own conditions keep them
+  # off outside the live medium.
+  install -d "$unitdir/multi-user.target.wants"
+  for u in photon-live-setup.service photon-live-smoke.service photon-live-pacman-init.service; do
+    ln -s "../$u" "$unitdir/multi-user.target.wants/$u"
+  done
+}

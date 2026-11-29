@@ -1,0 +1,74 @@
+#!/usr/bin/bash
+# Boot the live ISO headless in QEMU (UEFI) and wait for the marker that
+# photon-live-smoke writes to the serial port once KWin and plasmashell run
+# for the live user.
+#
+#   ci/smoke-iso.sh <iso> <outdir>
+#
+# Uses KVM when /dev/kvm is usable, otherwise TCG (slow). Leaves in <outdir>:
+# serial.log, screen.png (last screenshot), result.txt.
+#
+# Environment: SMOKE_TIMEOUT (seconds; default 900 with KVM, 3000 with TCG),
+#              SMOKE_MEM (MiB, default 6144), SMOKE_CPUS (default: up to 4).
+set -euo pipefail
+iso=$(realpath "${1:?usage: smoke-iso.sh <iso> <outdir>}")
+out=$(realpath -m "${2:?outdir}")
+mkdir -p "$out"
+
+code=; vars=
+for c in /usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd \
+         /usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd \
+         /usr/share/OVMF/OVMF_CODE.fd:/usr/share/OVMF/OVMF_VARS.fd; do
+  if [[ -f ${c%%:*} && -f ${c##*:} ]]; then code=${c%%:*}; vars=${c##*:}; break; fi
+done
+[[ -n $code ]] || { echo "OVMF firmware not found" >&2; exit 2; }
+cp "$vars" "$out/vars.fd"
+
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=kvm; cpu=host; timeout=${SMOKE_TIMEOUT:-900}
+else accel=tcg; cpu=max; timeout=${SMOKE_TIMEOUT:-3000}; fi
+cpus=${SMOKE_CPUS:-$(n=$(nproc); echo $(( n > 4 ? 4 : n )))}
+echo "==> QEMU: accel=$accel cpus=$cpus mem=${SMOKE_MEM:-6144}M timeout=${timeout}s"
+: > "$out/serial.log"
+
+qemu-system-x86_64 -name photon-smoke \
+  -machine q35,accel=$accel -cpu $cpu -smp "$cpus" -m "${SMOKE_MEM:-6144}" \
+  -drive if=pflash,format=raw,readonly=on,file="$code" \
+  -drive if=pflash,format=raw,file="$out/vars.fd" \
+  -cdrom "$iso" -boot d \
+  -device virtio-vga -display none \
+  -serial "file:$out/serial.log" \
+  -monitor "unix:$out/mon.sock,server,nowait" \
+  -nic user,model=virtio-net-pci -no-reboot &
+qpid=$!
+trap 'kill $qpid 2>/dev/null || true' EXIT
+
+shot() { echo "screendump $out/screen.png -f png" | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true; }
+
+start=$SECONDS; result=timeout; n=0
+while (( SECONDS - start < timeout )); do
+  if ! kill -0 $qpid 2>/dev/null; then result=qemu-exited; break; fi
+  if grep -q 'PHOTON_LIVE_OK' "$out/serial.log"; then result=ok; break; fi
+  if grep -q 'PHOTON_LIVE_FAIL_END' "$out/serial.log"; then result=fail; break; fi
+  sleep 5; n=$((n + 1))
+  (( n % 12 == 0 )) && { shot; echo "    $((SECONDS - start))s: waiting ($(grep -c . "$out/serial.log") serial lines)"; }
+done
+took=$((SECONDS - start))
+# Let the desktop finish painting, and the info lines arrive, before the screenshot.
+[[ $result == ok ]] && sleep $([[ $accel == kvm ]] && echo 30 || echo 120)
+shot
+kill $qpid 2>/dev/null || true
+rm -f "$out/vars.fd" "$out/mon.sock"
+
+echo "==> Serial log"
+tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_LIVE\|^---' || true
+{
+  echo "result=$result"
+  echo "accel=$accel"
+  echo "seconds=$took"
+  tr -d '\r' < "$out/serial.log" | grep -a '^PHOTON_LIVE_\(BOOT\|OK\|INFO\)' || true
+} > "$out/result.txt"
+echo "==> Result: $result after ${took}s ($accel)"
+if [[ $result != ok ]]; then
+  echo "==> Full serial log"; tr -d '\r' < "$out/serial.log" | tail -n 400
+  exit 1
+fi

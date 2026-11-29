@@ -1,0 +1,36 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Meta package: the desktop. Adding a dependency here installs it on every
+# system at the next update. Grows with later milestones (theme, apps,
+# printing, codecs).
+pkgname=photon-desktop
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator desktop: Plasma and everyday applications'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=(
+  # Distro core
+  'photon-keyring' 'photon-release' 'photon-migrate' 'photon-settings'
+  # Plasma (Wayland) and its login manager
+  'plasma-meta' 'plasma-login-manager' 'qt6-multimedia-ffmpeg'
+  # Everyday applications
+  'dolphin' 'konsole' 'kate' 'ark' 'gwenview' 'okular' 'kcalc' 'firefox'
+  # Audio
+  'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'pipewire-jack' 'wireplumber' 'sof-firmware'
+  # Network, Bluetooth, firewall
+  'networkmanager' 'bluez' 'bluez-utils' 'firewalld'
+  # Graphics for AMD and Intel; NVIDIA is photon-nvidia
+  'mesa' 'vulkan-icd-loader' 'vulkan-radeon' 'vulkan-intel'
+  # Fonts
+  'noto-fonts' 'noto-fonts-emoji' 'ttf-jetbrains-mono'
+  # Base tools
+  'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
+)
+source=('LICENSE')
+sha256sums=('SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

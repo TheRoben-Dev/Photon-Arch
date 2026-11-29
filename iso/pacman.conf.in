@@ -1,0 +1,19 @@
+# pacman configuration used to BUILD the live medium (not the one inside it).
+# ci/build-iso.sh replaces @PHOTON_REPO_DIR@ with the directory holding the
+# [photon] repository to build from.
+[options]
+HoldPkg     = pacman glibc
+Architecture = auto
+ParallelDownloads = 8
+SigLevel    = Required DatabaseOptional
+LocalFileSigLevel = Optional
+
+[photon]
+SigLevel = Required
+Server = file://@PHOTON_REPO_DIR@
+
+[core]
+Include = /etc/pacman.d/mirrorlist
+
+[extra]
+Include = /etc/pacman.d/mirrorlist

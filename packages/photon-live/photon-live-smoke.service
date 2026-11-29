@@ -1,0 +1,9 @@
+[Unit]
+Description=Photon Orchestrator live boot marker for the smoke test
+ConditionKernelCommandLine=archisobasedir
+ConditionVirtualization=vm
+After=photon-live-setup.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/photon/photon-live-smoke

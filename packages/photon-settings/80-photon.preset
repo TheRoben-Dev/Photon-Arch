@@ -1,0 +1,12 @@
+# Services Photon Orchestrator turns on by default.
+#
+# Arch does not apply presets when a package is installed, so
+# photon-apply-presets (run from a pacman hook) applies each line here once,
+# as soon as the unit exists. After that the choice belongs to the user:
+# a unit that was disabled by hand is not enabled again.
+enable NetworkManager.service
+enable plasmalogin.service
+enable bluetooth.service
+enable firewalld.service
+enable systemd-timesyncd.service
+enable fstrim.timer

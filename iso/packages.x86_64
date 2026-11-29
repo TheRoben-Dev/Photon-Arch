@@ -1,0 +1,10 @@
+base
+linux-zen
+linux-firmware
+amd-ucode
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+efibootmgr
+photon-desktop
+photon-live

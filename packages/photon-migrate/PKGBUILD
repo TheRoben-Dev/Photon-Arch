@@ -6,7 +6,7 @@ pkgdesc='Photon Orchestrator migration runner and versioned migrations'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'util-linux' 'systemd')
+depends=('bash' 'util-linux' 'systemd' 'photon-release')
 source=('photon-migrate' 'zz-photon-migrate.hook' 'photon-migrate.service' 'migrations.tar' 'LICENSE')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
