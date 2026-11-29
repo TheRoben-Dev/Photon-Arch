@@ -242,6 +242,13 @@ pacman --config "$pacconf" -Sy >/dev/null
 pacstrap -C "$pacconf" -K "$TARGET" base $KERNELS "${headers[@]}" linux-firmware amd-ucode intel-ucode \
   photon-desktop photon-boot "${providers[@]}" $EXTRA_PACKAGES
 
+# The package database that pacstrap synced may come from the medium. The
+# channel's database is a different file with its own signature, and pacman
+# would keep the newer-looking local copy next to the channel's signature and
+# then reject it. Start the installed system without one.
+rm -f "$TARGET"/var/lib/pacman/sync/photon*.db "$TARGET"/var/lib/pacman/sync/photon*.db.sig \
+      "$TARGET"/var/lib/pacman/sync/photon*.files "$TARGET"/var/lib/pacman/sync/photon*.files.sig
+
 # ------------------------------------------------------------ configuration
 
 step "Configuring the system"

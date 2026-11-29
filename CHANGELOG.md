@@ -13,6 +13,7 @@ All notable changes to this project. Newest first.
 - `photon-settings`: sudo for the `wheel` group, regional formats default (`sv_SE.UTF-8` for dates, units, paper and currency, language stays English), services for snapshot sync and cleanup, and the boot marker for VM tests (was in `photon-live`; now `photon-smoke`, also usable on installed systems when the VM passes the credential `photon.smoke`).
 - CI: `ci/install-test.sh` installs unattended from the ISO to a virtual disk, with this commit's packages served to the VM, then boots the installed system and waits for the desktop.
 - The ISO carries the signed repository it was built from (`/usr/share/photon/iso-repo`) and `photon-install` installs the Photon packages from it. Found by Roben's first install in UTM, which failed with `target not found: photon-desktop` because the published stable channel did not have the packages yet, while the CI test had served them to the VM itself. The CI test now installs the way a person does.
+- `photon-install` removes the Photon package database it synced from the medium, so the first `pacman -Sy` on the installed system fetches the channel's own database. Found by the rollback test: pacman reported an invalid signature for `photon`, because it kept the medium's database next to the channel's signature.
 - Rollback test in CI (`ci/vm/rollback.sh`): update from the testing channel, break the desktop, boot the pre-update snapshot, restore it, boot normally and check.
 - Roben booted the M2 ISO in UTM on the M1 Max: Plasma live session reached.
 
