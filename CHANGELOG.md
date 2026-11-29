@@ -12,6 +12,8 @@ All notable changes to this project. Newest first.
 - Added `docs/signing.md`, `docs/migrations.md`, `docs/etc-files.md`, `docs/testing.md`.
 - CI run 6 passed: build, `namcap`, signing, and 30-odd checks from a clean Arch container (install from stable, switch to testing, upgrade, migration delivery, idempotence, failure and retry, tampered package refused).
 - Added an MIT `LICENSE`, matching the app repos.
+- Analyzed Lightcone after its source landed (media hub on Godot with embedded libmpv); added `lightcone-bin` to the plan and two upstream requests.
+- Recorded the signing key fingerprint and added a workflow that installs from the published channels.
 - Changed D-06 to the CachyOS gamescope session after comparing upstream activity.
 - Wrote the Savefile Wayland capture request (`docs/upstream-requests/savefile.md`); Savefile is in the default install (D-16).
 

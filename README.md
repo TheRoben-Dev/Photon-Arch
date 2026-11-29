@@ -30,7 +30,7 @@ packages/
   photon-nvidia/      NVIDIA path
   photon-airplay/     AirPlay 2 integration
   photon-winapps/     Windows .exe handling
-  nightgrid-bin/  luma-modman-bin/  scanline-bin/  savefile-bin/
+  nightgrid-bin/  lightcone-bin/  luma-modman-bin/  scanline-bin/  savefile-bin/
   aur-vendored/       pinned AUR packages rebuilt here
 iso/                  archiso profile
 installer/            scripted installer, later Calamares

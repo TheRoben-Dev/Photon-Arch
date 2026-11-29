@@ -33,13 +33,15 @@ Then in the repository on GitHub, under Settings → Secrets and variables → A
 
 Delete `photon-private.asc` afterwards, and keep a backup of the key somewhere offline (for example an encrypted USB stick). If the key is lost, installed systems need a manual step to trust a new one.
 
-Finally, write the fingerprint into the table below and commit it, so the bootstrap script's prompt can be checked against it.
+The fingerprint goes into the table below, so the bootstrap script's prompt can be checked against it. Done on 2026-11-29.
+
+**Expiry.** The key expires on 2029-11-28. pacman rejects packages signed by an expired key, so extend it well before then: run `gpg --quick-set-expire FC7FBE5CBBD85E00918DF3793CE1B40D68E59F28 3y` on the machine that holds the key, export the private key again, replace the `PHOTON_GPG_PRIVATE_KEY` secret, and publish. The next `photon-keyring` update carries the new expiry to installed systems, so it must reach them while the old expiry is still in the future.
 
 ## Current keys
 
 | Fingerprint | Since | Status |
 |---|---|---|
-| *(none yet: waiting for the first real key)* | | |
+| `FC7F BE5C BBD8 5E00 918D  F379 3CE1 B40D 68E5 9F28` | 2026-11-29 | Active. ed25519, expires 2029-11-28. User ID `Photon Orchestrator Packages <packages@photon.invalid>` |
 
 ## Rotation and revocation
 

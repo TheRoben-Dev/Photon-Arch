@@ -200,7 +200,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Status:** Accepted 2026-11-29 (Roben), with changes.
 
-- **Lightcone** is being pushed to its repo now. It is built on Godot, like Luma Modman, so it will follow the same packaging pattern (`lightcone-bin`, tree in `/opt/lightcone`). Check the repo again at each milestone report and analyze it once source and a Linux release exist. Its role (player, client or server) decides the MIME and Game Mode integration.
+- **Lightcone** landed on `main` on 2026-11-29 and is analyzed in `app-integration.md`. It is a controller-first media hub (local folders, Jellyfin, Plex, embedded libmpv) on Godot, like Luma Modman. It is packaged as `lightcone-bin` in `/opt/lightcone`, is in the default install, gets a Steam shortcut for Game Mode, and becomes the default media handler once it can open a file from the command line (upstream request). Hardware decoding on NVIDIA is an open question for M8.
 - **Savefile must be able to clip on this distro.** Its own Linux capture uses `x11grab`, which does not record a Wayland session. Interim: the distro ships `gpu-screen-recorder` (Arch `extra`) with a replay buffer and a global save-clip shortcut, writing into Savefile's library folder, so Savefile handles everything after capture. Proper fix: upstream request for Wayland capture in Savefile. Savefile is in the default install. Not tested yet: verify the recorder in the VM at M5 and on NVIDIA at M8, including inside the gamescope session.
 
 ### D-17 · App self-updaters under pacman

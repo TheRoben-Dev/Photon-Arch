@@ -12,5 +12,6 @@ The app repos are read-only for this project. Changes an app needs for distro in
 | Scanline | Update the README to match the multi-emulator state | Accurate AppStream description | Low |
 | Savefile | Wayland capture and hotkeys, see [savefile.md](savefile.md). Prompt handed to Roben 2026-11-29 | Recording does not work on Plasma Wayland or in gamescope | High |
 | Savefile | Linux release naming and binary name `savefile` | Avoids a package that installs `Cnema` under a different name | Low |
-| Lightcone | None. The repo has no code yet | | |
+| Lightcone | `lightcone <file-or-URL>` plays it (forwarded to a running instance) | Needed to register it as the default handler for video and audio files | High |
+| Lightcone | NVDEC in the bundled libmpv, or confirm `LIGHTCONE_LIBMPV` with the system libmpv is supported | Hardware decoding on NVIDIA; the policy is VA-API first | Medium, test at M8 |
 | Nightgrid Node | None. Not packaged (see app-integration.md) | | |
