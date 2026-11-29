@@ -1,5 +1,24 @@
 # aur-vendored
 
-AUR packages the distro depends on, pinned, rebuilt and signed in our repo. Candidates are listed in docs/DECISIONS.md.
+AUR packages the distro depends on: copied here at a pinned AUR commit, built in CI and signed into `[photon]`, so an installed system never needs the AUR or an AUR helper for them.
 
-Status: placeholder (M0 scaffold). Nothing here is built yet. See [docs/PLAN.md](../../docs/PLAN.md).
+| Package | Why | Upstream |
+|---|---|---|
+| `limine-mkinitcpio-hook` | Installs kernels and initramfs to the ESP and keeps Limine's boot entries current (provides `limine-entry-tool`) | <https://gitlab.com/Zesko/limine-entry-tool> |
+| `limine-snapper-sync` | Adds snapper snapshots to the Limine boot menu and restores them (D-04) | <https://gitlab.com/Zesko/limine-snapper-sync> |
+
+Each directory holds the unmodified `PKGBUILD` and a `VENDOR` file with the AUR commit it came from. Sources are pinned by tag and checksum inside the PKGBUILD.
+
+## Updating one
+
+```sh
+git clone --depth 1 --single-branch --branch <pkg> https://github.com/archlinux/aur aur-<pkg>
+diff aur-<pkg>/PKGBUILD packages/aur-vendored/<pkg>/PKGBUILD     # read the change
+cp aur-<pkg>/PKGBUILD packages/aur-vendored/<pkg>/PKGBUILD        # then update VENDOR
+```
+
+Read the diff before copying: a PKGBUILD is code that runs in CI next to the signing step's inputs. CI builds these as an unprivileged user and signs afterwards, as for our own packages.
+
+## Build
+
+`ci/build-vendored.sh` builds every directory here. Builds are slow (GraalVM native images), so CI caches the built packages keyed on the contents of this directory, and only rebuilds when a PKGBUILD changes.
