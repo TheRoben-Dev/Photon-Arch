@@ -79,9 +79,10 @@ restore)
   grep -q "/$pre/snapshot" /proc/cmdline || fail "booted from another snapshot than $pre"
   [[ $(version) == "$(cat "$state/version-before")" ]] || fail "snapshot has version $(version)"
   say "INFO running from snapshot $pre: $(findmnt -no FSTYPE,OPTIONS / | cut -c1-80)"
-  # The restore tool asks on the terminal: r = restore this snapshot; later
-  # yes/no questions get their default or "y".
-  { echo r; echo r; yes y; } | timeout 300 limine-snapper-sync --restore --no-mutex > /run/photon-test-restore.log 2>&1
+  # The restore tool asks on the terminal: r = restore this snapshot, then a
+  # description for the backup of the current system, then whether to
+  # reboot. "n": the test powers the VM off itself, after reporting.
+  { echo r; echo r; echo rollback-test; yes n; } | timeout 300 limine-snapper-sync --restore --no-mutex > /run/photon-test-restore.log 2>&1
   rc=$?
   sed 's/\x1b\[[0-9;]*[A-Za-z]//g' /run/photon-test-restore.log | grep -v '^[[:space:]]*$' | tail -n 25 | dump
   # Back to the normal default entry.
@@ -96,8 +97,10 @@ verify)
   findmnt -no OPTIONS / | grep -q 'subvol=/@$\|subvol=/@,' || fail "root is not the @ subvolume: $(findmnt -no OPTIONS /)"
   [[ $(version) == "$(cat "$state/version-before")" ]] || fail "version is $(version), expected $(cat "$state/version-before")"
   [[ -x /usr/bin/kwin_wayland && ! -e /usr/bin/kwin_wayland.broken ]] || fail "the broken desktop is still there"
-  [[ $(photon-channel get) == stable ]] || fail "channel is $(photon-channel get), expected stable"
-  say "INFO rolled back: version $(version), channel stable, root $(findmnt -no SOURCE /)"
+  # The snapshot was taken after the switch to testing and before the
+  # packages changed, so that is the state that comes back.
+  [[ $(photon-channel get) == testing ]] || fail "channel is $(photon-channel get), expected testing"
+  say "INFO rolled back: version $(version), channel $(photon-channel get), root $(findmnt -no SOURCE /)"
   snapshots | dump
   rm -rf "$state"
   ;;
