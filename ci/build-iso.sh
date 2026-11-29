@@ -39,6 +39,8 @@ cp -a "$ROOT/iso/." "$work/profile/"
 rm -f "$work/profile/README.md"
 sed "s|@PHOTON_REPO_DIR@|$repo|g" "$work/profile/pacman.conf.in" > "$work/profile/pacman.conf"
 rm "$work/profile/pacman.conf.in"
+# Provider choices must be install targets (see providers.txt).
+grep -v '^#' "$ROOT/packages/photon-desktop/providers.txt" >> "$work/profile/packages.x86_64"
 
 msg "Building ISO version $ver"
 PHOTON_ISO_VERSION=$ver mkarchiso -v -w "$work/build" -o "$out" "$work/profile"

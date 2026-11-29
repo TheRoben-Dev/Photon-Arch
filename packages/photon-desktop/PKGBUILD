@@ -26,7 +26,7 @@ depends=(
   # Fonts
   'noto-fonts' 'noto-fonts-emoji' 'ttf-jetbrains-mono'
   # Base tools
-  'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
+  'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
 )
 source=('LICENSE')
 sha256sums=('SKIP')

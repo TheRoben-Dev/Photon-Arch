@@ -1,0 +1,14 @@
+# Provider choices.
+#
+# Where several packages provide the same dependency (jack, ttf-font, ...),
+# pacman picks the first one unless the wanted one is named on the command
+# line, and a dependency of a meta package does not count. Anything that
+# installs photon-desktop from scratch (the ISO build, the installer) passes
+# these names as install targets too. All of them are also dependencies of
+# photon-desktop, so they stay installed.
+iptables
+pipewire-jack
+qt6-multimedia-ffmpeg
+noto-fonts
+noto-fonts-emoji
+tesseract-data-eng
