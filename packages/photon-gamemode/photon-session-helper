@@ -54,7 +54,9 @@ case $action in
   to-desktop)
     write "$session_file" '[Autologin]' 'Session=plasma.desktop' ;;
   settle)
-    [[ -e $login_file ]] && unlink "$login_file"
+    # Emptied, never removed: the login manager only re-reads files that were
+    # there when it started (see photon-gamemode.tmpfiles).
+    write "$login_file" '# Written by photon-gamemode. Empty: no automatic re-login.'
     write "$session_file" '[Autologin]' 'Session=plasma.desktop' ;;
   *) die "usage: photon-session-helper to-game|to-desktop|settle" ;;
 esac

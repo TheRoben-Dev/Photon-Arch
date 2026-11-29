@@ -51,6 +51,10 @@ User=root' 2>/dev/null && fail "steam-set-session accepted a session name with a
 grep -rqs 'User=root' "$confdir" && fail "a login setting for root was written"
 [[ $(as_user photon-gamemode boot --get) == desktop ]] || fail "the default boot target is not the desktop"
 
+# The login manager only re-reads files that existed when it started.
+[[ -e $confdir/zy-photon-gamemode.conf && -e $confdir/zz-steamos-autologin.conf ]] || fail "the login settings files were not created at boot"
+relogin_set() { if grep -qs '^User=' "$confdir/zy-photon-gamemode.conf"; then echo yes; else echo no; fi; }
+
 # Switch to Game Mode.
 before=$(plasma_pid)
 [[ -n $before ]] || fail "plasmashell is not running before the switch"
@@ -61,7 +65,7 @@ outcome=
 for _ in $(seq 240); do
   if [[ -e $run/gamescope-environment ]]; then outcome=A; break; fi
   now=$(plasma_pid)
-  if [[ -n $now && $now != "$before" && ! -e $confdir/zy-photon-gamemode.conf ]]; then outcome=B; break; fi
+  if [[ -n $now && $now != "$before" && $(relogin_set) == no ]]; then outcome=B; break; fi
   sleep 1
 done
 [[ -n $outcome ]] || fail "after the switch neither Game Mode nor the desktop came up"
@@ -77,7 +81,7 @@ if [[ $outcome == A ]]; then
   ok=no
   for _ in $(seq 180); do
     now=$(plasma_pid)
-    if [[ -n $now && $now != "$before" && ! -e $confdir/zy-photon-gamemode.conf && ! -e $run/gamescope-environment ]]; then ok=yes; break; fi
+    if [[ -n $now && $now != "$before" && $(relogin_set) == no && ! -e $run/gamescope-environment ]]; then ok=yes; break; fi
     sleep 1
   done
   [[ $ok == yes ]] || fail "Switch to Desktop did not bring Plasma back"

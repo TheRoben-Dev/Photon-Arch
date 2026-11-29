@@ -20,10 +20,10 @@ photon-gamemode status
 
 ## How switching works
 
-The login manager (Plasma Login Manager, or SDDM) re-reads its autologin settings at every login. The helper writes two small files in `/etc/plasmalogin.conf.d/`:
+The login manager (Plasma Login Manager, or SDDM) re-reads its autologin settings at every login, but Plasma Login Manager only re-reads the files that existed when it started. So both files below are created empty at boot (`/usr/lib/tmpfiles.d/photon-gamemode.conf`) and are emptied, never deleted. Right after installing the package on a running system, restart once before the first switch. The helper writes two small files in `/etc/plasmalogin.conf.d/`:
 
 - `zz-steamos-autologin.conf`: which session comes next (the same file the vendored session writes).
-- `zy-photon-gamemode.conf`: "log this user in again without the greeter". It exists only while Game Mode is in use, or permanently with `boot game`.
+- `zy-photon-gamemode.conf`: "log this user in again without the greeter". It has content only while Game Mode is in use, or permanently with `boot game`.
 
 1. **Desktop to Game Mode.** The helper sets the next session to Game Mode, then Plasma is asked to log out (applications with unsaved work can still object).
 2. **Game Mode starts.** Unless the computer is set to boot into Game Mode, the next session is set back to the desktop at once. So "Switch to Desktop", a crash and a power cut all lead to the desktop.

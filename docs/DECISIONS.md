@@ -93,7 +93,7 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Why it changed.** Checked on archlinux.org on 2026-11-29: `plasma-login-manager` 6.8.3-1 is now in `extra` (it was in `extra-testing` at M0), and `plasma-meta` 6.8-1 depends on it. `plasma-meta` no longer depends on SDDM; `sddm-kcm` is only optional. SDDM 0.21.0-7 was last built in May 2026 and still pulls in `xorg-server`. Staying on SDDM would mean shipping two login managers and an X server for the greeter, against what Plasma and Arch now ship by default.
 
-**Verified from the source** (`KDE/plasma-login-manager`, commit of 2026-11-26): configuration is read from `/etc/plasmalogin.conf`, then `/usr/lib/plasmalogin/plasmalogin.conf.d/`, then `/etc/plasmalogin.conf.d/`. Autologin is `[Autologin]` with `User`, `Session` and `Relogin`, the same shape as SDDM's. A Wayland session is looked up first. The unit carries `Alias=display-manager.service`.
+**Verified from the source** (`KDE/plasma-login-manager`, commit of 2026-11-26): configuration is read from `/etc/plasmalogin.conf`, then `/usr/lib/plasmalogin/plasmalogin.conf.d/`, then `/etc/plasmalogin.conf.d/`. Autologin is `[Autologin]` with `User`, `Session` and `Relogin`, the same shape as SDDM's. A Wayland session is looked up first. The list of configuration files is built once when the daemon starts; each login re-reads those files but does not pick up new ones (`MainConfigLoader.cpp`; seen in CI run 46316025051, where a drop-in added at run time was ignored and the greeter appeared). Files that change at run time are therefore created empty at boot by tmpfiles. The unit carries `Alias=display-manager.service`.
 
 **Consequences.**
 

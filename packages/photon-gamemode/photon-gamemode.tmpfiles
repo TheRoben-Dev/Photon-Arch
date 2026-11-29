@@ -1,0 +1,6 @@
+# Plasma Login Manager lists its configuration files once, when it starts, and
+# re-reads only those at each login. Game Mode switching changes these two at
+# run time, so they have to exist (empty) before the login manager starts.
+d /etc/plasmalogin.conf.d 0755 root root -
+f /etc/plasmalogin.conf.d/zy-photon-gamemode.conf 0644 root root -
+f /etc/plasmalogin.conf.d/zz-steamos-autologin.conf 0644 root root -
