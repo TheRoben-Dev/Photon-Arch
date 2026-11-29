@@ -1,0 +1,12 @@
+# build output
+/out/
+/work/
+*.pkg.tar.*
+*.iso
+*.sig
+# secrets must never be committed (keys live in GitHub Actions secrets or on Roben's machine)
+*.gpg
+*.key
+*.asc
+!packages/distro-keyring/**/*.asc
+.env
