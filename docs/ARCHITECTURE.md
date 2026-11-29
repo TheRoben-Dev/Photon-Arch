@@ -38,7 +38,9 @@ How Photon Orchestrator is put together. This describes the target for v0.1 and 
 | `photon-settings` | config | sysctl.d, udev rules, mkinitcpio drop-ins, systemd presets, pacman hooks, snapper config, `/etc/skel`, firewalld defaults |
 | `photon-theme` | data + generator | `tokens.json`, generator, and every generated theme artifact |
 | `photon-desktop` | meta | Plasma, everyday apps, codecs, printing, Bluetooth, Flatpak + Flathub, fonts |
-| `photon-live` | config + tool | Live medium only: live user, autologin, pacman keyring on tmpfs, boot marker for the smoke test. Inert on an installed system; removed by the installer |
+| `photon-boot` | config | Installed systems: Limine, boot entries per kernel, snapper config template, `snap-pac`, snapshot entries in the boot menu, initramfs hooks |
+| `photon-installer` | tool | Live medium: `photon-install` (scripted; Calamares drives the same steps at M9) and the unattended install for CI |
+| `photon-live` | config + tool | Live medium only: live user, autologin, pacman keyring on tmpfs. Inert on an installed system; the installer does not install it |
 | `photon-gaming` | meta | Steam, gamescope, MangoHud, GameMode, Proton tooling, launchers, controller rules |
 | `photon-gamemode` | config + tool | Session files, `os-session-select` hook, switch tool, "Return to Game Mode", fallback logic |
 | `photon-nvidia` | meta + config | Driver packages, early KMS, kernel parameters, suspend services |

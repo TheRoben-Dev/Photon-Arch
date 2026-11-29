@@ -67,15 +67,29 @@ docker run --rm -it -v "$PWD":/src -w /src archlinux:base-devel bash -c '
 
 ## The live ISO
 
-Job `Live ISO, build and boot` in the same workflow (pull requests, `main`, nightly and manual runs):
+Job `Live ISO, build, boot and install` in the same workflow (pull requests, `main`, nightly and manual runs):
 
 1. Builds the ISO with `mkarchiso` in a privileged Arch container from the packages of that commit (`ci/build-iso.sh`).
-2. Boots it headless in QEMU with UEFI firmware (`ci/smoke-iso.sh`) and waits for the line `PHOTON_LIVE_OK` on the serial port. `photon-live-smoke` writes it once `kwin_wayland` and `plasmashell` have been running for the live user for ten seconds. If they never appear it writes `PHOTON_LIVE_FAIL` followed by failed units and journal excerpts.
-3. Uploads two artifacts: `smoke-test` (serial log, a screenshot of the desktop, `result.txt`) and `live-iso` (the ISO, `SHA256SUMS`, package list; kept 7 days).
+2. Boots it headless in QEMU with UEFI firmware (`ci/smoke-iso.sh`) and waits for the lines `PHOTON_SMOKE_OK` and `PHOTON_SMOKE_DONE` on the serial port. `photon-smoke` (in `photon-settings`) writes them once `kwin_wayland` and `plasmashell` have been running for the desktop user for ten seconds. If they never appear it writes `PHOTON_SMOKE_FAIL` followed by failed units and journal excerpts.
+3. Runs the install test (next section).
+4. Uploads two artifacts: `smoke-test` (serial logs, screenshots, `result.txt` for both tests) and `live-iso` (the ISO, `SHA256SUMS`, package list; kept 7 days).
 
 The run summary shows whether KVM was used and how long the boot took.
 
 What this proves: the medium boots under UEFI, the login manager autologs the live user into a Plasma Wayland session, and the shell stays up. What it does not prove: anything about real GPUs, audio, or how the desktop looks. The screenshot is for a human to look at.
+
+## The install test
+
+`ci/install-test.sh <iso> <site dir> <outdir>`, same job:
+
+1. Serves this commit's channels to the VM over HTTP and boots the ISO with an empty 40 GB virtual disk. The VM gets a `photon-install` config as the systemd credential `photon.autoinstall`; `photon-autoinstall.service` on the live medium (virtual machines only, and only with that credential) runs the installer and writes `PHOTON_INSTALL_OK` or the end of the log to the serial port, then powers off.
+2. Boots the disk with the same UEFI variables and the credential `photon.smoke`, and waits for the desktop of the installed system. The marker lines report the root mount, kernels, boot entries, snapshots and the UEFI boot entry.
+
+Photon packages come from the commit under test; Arch packages come from the real mirrors, so this test also notices when Arch changes something under us.
+
+### Installing by hand
+
+In the live session: `sudo photon-install`. It asks for the disk, computer name, user, password and whether to log in automatically, shows a summary, and wants the word `erase` before it touches anything. The whole disk is used; dual boot is not supported. In UTM, add a 40 GB VirtIO disk before booting (24 GB is the minimum).
 
 ### Getting the ISO
 
@@ -111,6 +125,16 @@ If the screen stays black after the boot menu, pick the **safe graphics** entry 
 - [ ] `systemctl --failed` is empty.
 - [ ] Safe graphics entry also reaches the desktop.
 
-## VM checklist, hardware checklist
+### Installed system checklist (M3)
 
-To be written at M3 (installer and rollback) and M8 (hardware).
+- [ ] `sudo photon-install` finishes with "Photon Orchestrator is installed".
+- [ ] After removing the ISO the Limine menu shows Photon Orchestrator with `linux-zen` first, `linux-lts`, and a Snapshots entry.
+- [ ] Login works with the chosen user; `sudo` asks for that password.
+- [ ] Keyboard is Swedish at the login screen, in Plasma and on a text console (Ctrl+Alt+F3).
+- [ ] `findmnt -t btrfs` shows `/`, `/home`, `/.snapshots`, `/var/log`, `/var/cache`, `/games` on their subvolumes.
+- [ ] `sudo pacman -S --noconfirm cowsay` creates a pre and a post snapshot (`sudo snapper list`), and both appear under Snapshots in the boot menu after a reboot.
+- [ ] Booting the LTS entry reaches the desktop.
+
+## Hardware checklist
+
+To be written at M8.

@@ -79,7 +79,9 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Recommendation.** **Limine.** Cleaner snapshot integration and a simple config that suits drop-in ownership. The theming limit is acceptable: a dark wallpaper with the grid and token colours matches Nightgrid. The cost is two vendored AUR packages, pinned and rebuilt in our repo. UEFI only for v0.1 (the desktop and UTM both use UEFI).
 
-**To verify at M3.** Current versions and dependencies of the two AUR packages (not readable from here), and a rollback from the boot menu in a VM.
+**Checked at M3 (source and CI build).** `limine-mkinitcpio-hook` 1.41.0 (provides `limine-entry-tool`; depends on `limine`, `mkinitcpio`, `efibootmgr`) and `limine-snapper-sync` 1.33.1 (depends on `limine`, `snapper`, `btrfs-progs`, `libnotify`). Both are Java tools compiled to native binaries with Gradle and GraalVM, so they need the network at build time; they build in our CI in about 3 minutes and are cached. The AUR is readable through its GitHub mirror (`github.com/archlinux/aur`, one branch per package). Upstream recommends a FAT32 boot partition of 4 GiB or more because every bootable snapshot keeps its kernel and initramfs there; the installer creates that. Restore method: `replace` (upstream default).
+
+**Still to verify at M3.** A rollback from the boot menu in a VM.
 
 ## D-05 · Display manager
 

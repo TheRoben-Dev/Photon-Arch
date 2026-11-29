@@ -4,7 +4,17 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
-### M2: bootable live ISO (2026-11-29, passes in CI, UTM check open)
+### M3: installer and rollback (started 2026-11-29, in progress)
+
+- Vendored `limine-mkinitcpio-hook` 1.41.0 and `limine-snapper-sync` 1.33.1 from the AUR (`packages/aur-vendored/`, pinned to AUR commits), built and signed in CI by `ci/build-vendored.sh` and cached between runs.
+- Added `photon-boot`: Limine, boot entries per kernel, snapper with pre/post snapshots around pacman transactions (`snap-pac`), a boot menu entry per snapshot, and the initramfs hook that lets a read-only snapshot boot.
+- Added `photon-installer` with `photon-install` (interactive or `--config`): erases one disk, creates a 4 GiB EFI system partition and Btrfs with the subvolumes from ARCHITECTURE.md, installs `linux-zen` and `linux-lts` with headers, the desktop and `photon-boot`, creates the user, and installs Limine with a UEFI fallback copy. It is on the live ISO.
+- Added system migration `0003-pacman-mirror`: enables Arch's geo mirror when the mirrorlist has no active server (the live medium's case).
+- `photon-settings`: sudo for the `wheel` group, regional formats default (`sv_SE.UTF-8` for dates, units, paper and currency, language stays English), services for snapshot sync and cleanup, and the boot marker for VM tests (was in `photon-live`; now `photon-smoke`, also usable on installed systems when the VM passes the credential `photon.smoke`).
+- CI: `ci/install-test.sh` installs unattended from the ISO to a virtual disk, with this commit's packages served to the VM, then boots the installed system and waits for the desktop.
+- Roben booted the M2 ISO in UTM on the M1 Max: Plasma live session reached.
+
+### M2: bootable live ISO (2026-11-29, passes in CI and boots in UTM)
 
 - Added `photon-settings` (service presets applied once per unit by a pacman hook, Swedish keyboard default, locale defaults file), `photon-desktop` (meta: Plasma, login manager, everyday apps, audio, network, fonts) and `photon-live` (live user, autologin, pacman keyring on tmpfs, boot marker).
 - Added system migration `0002-pacman-repos`: selects the stable channel on a fresh system and adds the pacman include, so images and installs follow the channel without any step outside a package.
