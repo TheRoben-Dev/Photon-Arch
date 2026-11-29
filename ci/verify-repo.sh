@@ -87,7 +87,7 @@ unset PHOTON_MIGRATIONS_DIR PHOTON_STATE_DIR
 echo "==> Unsigned and tampered packages are rejected"
 src=${base#file://}
 if [[ $base == file://* ]]; then
-  bad=$(mktemp -d)
+  bad=$(mktemp -d); chmod 755 "$bad"
   cp -r "$src/repo-stable" "$bad/repo-stable"
   pkg=$(ls "$bad"/repo-stable/photon-migrate-*.pkg.tar.zst | head -1)
   printf 'x' >> "$pkg"
@@ -95,7 +95,8 @@ if [[ $base == file://* ]]; then
   echo "file://$bad" > /etc/photon/repo-base-url
   photon-channel set stable
   pacman -Sy >/dev/null
-  check "pacman refuses a package whose signature does not match" bash -c '! pacman -S --noconfirm photon-migrate >/dev/null 2>&1'
+  out=$(pacman -S --noconfirm photon-migrate 2>&1) && fail "pacman installed a tampered package"
+  check "pacman refuses a tampered package with a signature error" grep -qiE "signature|corrupt|invalid" <<<"$out"
   echo "$base" > /etc/photon/repo-base-url
   photon-channel set stable
 fi
