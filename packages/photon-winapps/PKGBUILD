@@ -16,7 +16,7 @@ package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm755 photon-winapps "$pkgdir/usr/bin/photon-winapps"
   install -Dm644 photon-winapps.desktop "$pkgdir/usr/share/applications/photon-winapps.desktop"
-  # Default handler in Plasma. A desktop-specific list, so it cannot collide
-  # with a mimeapps.list from another package.
-  install -Dm644 kde-mimeapps.list "$pkgdir/usr/share/applications/kde-mimeapps.list"
+  # Default handler in Plasma. plasma-desktop owns the list of the same name
+  # in /usr/share/applications; the one in /etc/xdg is read before it.
+  install -Dm644 kde-mimeapps.list "$pkgdir/etc/xdg/kde-mimeapps.list"
 }

@@ -214,9 +214,9 @@ jobs:
           fi
           echo "--- end of the serial log"
           if [ -f out/install/serial-tail.txt ]; then
-            cut -c1-200 out/install/serial-tail.txt
+            tail -n 40 out/install/serial-tail.txt | cut -c1-200
           else
-            cut -c1-200 out/smoke/serial-tail.txt 2>/dev/null || true
+            tail -n 40 out/smoke/serial-tail.txt | cut -c1-200 2>/dev/null || true
           fi
 
   publish:

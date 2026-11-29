@@ -13,6 +13,8 @@ set -u
 
 defaults_conf=${PHOTON_AIRPLAY_DEFAULTS:-/usr/share/photon/defaults/airplay.conf}
 system_conf=${PHOTON_AIRPLAY_CONF:-/etc/photon/airplay.conf}
+# HOME is unset when the firewall step runs as a system service.
+HOME=${HOME:-/nonexistent}
 user_conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/airplay.conf
 runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/photon-airplay
 state=${XDG_STATE_HOME:-$HOME/.local/state}/photon-airplay

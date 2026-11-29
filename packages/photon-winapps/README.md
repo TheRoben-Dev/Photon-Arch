@@ -12,7 +12,7 @@ A dialog names the file and asks what to do. Nothing runs before that, and there
 
 `.msi` files go through `msiexec /i`, `.bat` through `cmd /c`. Proton runs in a Konsole window that stays open, because the first start downloads Proton and errors would otherwise be invisible.
 
-`/usr/share/applications/kde-mimeapps.list` makes this the default handler in Plasma. A user's own choice in System Settings wins.
+`/etc/xdg/kde-mimeapps.list` makes this the default handler in Plasma. A user's own choice in System Settings wins.
 
 ## Differences from the plan
 
