@@ -2,7 +2,7 @@
 
 A personal Arch-based KDE Plasma distribution built around the Nightgrid apps, tuned for gaming and everyday use. Package and repo prefix: `photon` (decision D-01).
 
-**Status: M1, signed repo and update channel, in progress.**
+**Status: M1 (signed repo and update channel) done and published. M2 (bootable live ISO) in progress.**
 
 Based on Arch Linux. Not affiliated with or endorsed by Arch Linux.
 
@@ -25,6 +25,7 @@ packages/
   photon-settings/    system defaults as drop-ins
   photon-theme/       Nightgrid theme tokens and generator
   photon-desktop/     meta: Plasma and everyday apps
+  photon-live/        live medium only: live user, autologin, boot marker
   photon-gaming/      meta: gaming stack
   photon-gamemode/    gamescope Steam session and switching
   photon-nvidia/      NVIDIA path

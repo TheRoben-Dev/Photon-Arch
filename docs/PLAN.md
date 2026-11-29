@@ -1,30 +1,24 @@
 # Plan
 
-Personal Arch-based KDE Plasma distribution built around Roben's apps, tuned for gaming, good for everyday use. Target: Roben's desktop PC first. Photon Orchestrator is the name placeholder until D-01 is decided.
+Personal Arch-based KDE Plasma distribution built around Roben's apps, tuned for gaming, good for everyday use. Target: Roben's desktop PC first. 
 
 Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [app-integration.md](app-integration.md).
 
 ## Status
 
-M0 reviewed on 2026-11-29. **M1: code complete and verified in CI with a throwaway key. Not yet published.**
+M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three channels are live on GitHub Releases, signed with the real key, and install cleanly from the release URLs. Not exercised yet: the promote workflow.
 
-M1 is finished when two things from Roben are in place and the first real publish has been checked:
-
-1. A `main` branch (the repository started empty, so the only branch is the working branch).
-2. The signing key secrets (`docs/signing.md`).
-
-Then: the first push to `main` publishes dev and seeds testing and stable, and `ci/verify-repo.sh smoke` is run against the real release URL.
+**M2 in progress**: packages, archiso profile and CI job exist; see the M2 section below.
 
 ## Decided on 2026-11-29
 
 - Name: Photon Orchestrator, prefix `photon` (D-01).
+- Login manager: Plasma Login Manager instead of SDDM (D-05, changed at M2; Roben to confirm).
 - Publishing signed packages on public GitHub Releases: yes (D-11).
 - Lightcone: source is on its way, Godot-based like Luma. Re-check at each milestone (D-16).
 - Savefile must be able to clip. Interim capture through `gpu-screen-recorder`, upstream fix requested (D-16).
 - D-02 to D-15: recommendations stand unless Roben changes them.
 - Default keyboard layout is Swedish, on the live medium and on installs (Roben, 2026-11-29). Language stays English.
-
-Still needed from Roben: the real GPG signing key as Actions secrets (see `docs/signing.md`). Until then CI signs with a throwaway key and only the dev and testing channels are published.
 
 ## Working rules
 
