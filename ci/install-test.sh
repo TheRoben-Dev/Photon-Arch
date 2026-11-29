@@ -102,6 +102,8 @@ finish() { # finish <stage> <log>
     echo "boot_seconds=${boot_took:-}"
     # The installer's own steps, then each boot of the installed system.
     tr -d '\r' < "$out/install-serial.log" | grep -a '^PHOTON_INSTALL_\(START\|OK\|FAIL\)\|^PHOTON_INSTALL_INFO ==> [A-Z][a-z]* the \|^PHOTON_INSTALL_INFO ==> \(Partitioning\|Done\)' | cut -c1-200 || true
+    # A failed installation: the end of the installer's own log.
+    tr -d '\r' < "$out/install-serial.log" | sed -n '/^PHOTON_INSTALL_FAIL exit/,/^PHOTON_INSTALL_FAIL_END/p' | grep -av '^PHOTON_INSTALL_FAIL' | tail -n 35 | cut -c1-240 | sed 's/^/install-log: /' || true
     echo "${menu:-}"
     for f in "$out"/boot-serial.log "$out"/rollback-*-serial.log; do
       if [[ -f $f ]]; then
