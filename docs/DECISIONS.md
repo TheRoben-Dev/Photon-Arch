@@ -81,7 +81,9 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Checked at M3 (source and CI build).** `limine-mkinitcpio-hook` 1.41.0 (provides `limine-entry-tool`; depends on `limine`, `mkinitcpio`, `efibootmgr`) and `limine-snapper-sync` 1.33.1 (depends on `limine`, `snapper`, `btrfs-progs`, `libnotify`). Both are Java tools compiled to native binaries with Gradle and GraalVM, so they need the network at build time; they build in our CI in about 3 minutes and are cached. The AUR is readable through its GitHub mirror (`github.com/archlinux/aur`, one branch per package). Upstream recommends a FAT32 boot partition of 4 GiB or more because every bootable snapshot keeps its kernel and initramfs there; the installer creates that. Restore method: `replace` (upstream default).
 
-**Still to verify at M3.** A rollback from the boot menu in a VM.
+**Verified at M3 (CI run 46303915006, QEMU with KVM, UEFI).** After an update with pre and post snapshots and a deliberately broken desktop, the pre-update snapshot boots read-only from Limine (root is an overlay over the snapshot), `limine-snapper-sync --restore` replaces `@` with it and keeps the broken system as a new snapshot, and the next normal boot runs the old version with the desktop up. Two things learned: the restore tool is interactive (choice, a description, then a reboot question) and has no unattended mode, and in a snapshot boot `systemd-remount-fs.service` fails, which is expected for a read-only root.
+
+**Not verified.** Choosing the snapshot by hand in the menu (the test sets Limine's default entry instead of pressing keys), and booting the LTS entry.
 
 ## D-05 · Display manager
 

@@ -20,7 +20,7 @@ All notable changes to this project. Newest first.
 - Boot menu: `photon-limine-theme` writes the palette, branding and a grid wallpaper into one marked block of `limine.conf` (pacman hook on theme updates, and the installer after it creates the boot menu). `photon-limine-theme --remove` opts out.
 - CI: the live ISO boot test now also checks the screenshot against the palette (`ci/check-theme.py`), so a desktop that came up with stock Breeze colours fails the run.
 
-### M3: installer and rollback (started 2026-11-29, in progress)
+### M3: installer and rollback (2026-11-29, passes in CI)
 
 - Vendored `limine-mkinitcpio-hook` 1.41.0 and `limine-snapper-sync` 1.33.1 from the AUR (`packages/aur-vendored/`, pinned to AUR commits), built and signed in CI by `ci/build-vendored.sh` and cached between runs.
 - Added `photon-boot`: Limine, boot entries per kernel, snapper with pre/post snapshots around pacman transactions (`snap-pac`), a boot menu entry per snapshot, and the initramfs hook that lets a read-only snapshot boot.
@@ -31,6 +31,7 @@ All notable changes to this project. Newest first.
 - The ISO carries the signed repository it was built from (`/usr/share/photon/iso-repo`) and `photon-install` installs the Photon packages from it. Found by Roben's first install in UTM, which failed with `target not found: photon-desktop` because the published stable channel did not have the packages yet, while the CI test had served them to the VM itself. The CI test now installs the way a person does.
 - `photon-install` removes the Photon package database it synced from the medium, so the first `pacman -Sy` on the installed system fetches the channel's own database. Found by the rollback test: pacman reported an invalid signature for `photon`, because it kept the medium's database next to the channel's signature.
 - Rollback test in CI (`ci/vm/rollback.sh`): update from the testing channel, break the desktop, boot the pre-update snapshot, restore it, boot normally and check.
+- Rollback verified in CI run 46303915006: update 0.1.0.r35 to r35.1 with pre and post snapshots, compositor removed, snapshot 2 booted read-only from the boot menu, restored with `limine-snapper-sync --restore`, normal boot back on r35 with the desktop running and the old system kept as snapshot 4.
 - Roben booted the M2 ISO in UTM on the M1 Max: Plasma live session reached.
 
 ### M2: bootable live ISO (2026-11-29, passes in CI and boots in UTM)

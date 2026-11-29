@@ -8,7 +8,7 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISION
 
 M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three channels are live on GitHub Releases, signed with the real key, and install cleanly from the release URLs. Not exercised yet: the promote workflow.
 
-**M3: in progress since 2026-11-29.** Packages `photon-boot` and `photon-installer` exist; CI installs unattended to a virtual disk and boots the result. Open: the rollback test, and Roben's install in UTM.
+**M3: done 2026-11-29 in CI** (run 46303915006): unattended install from the ISO, first boot, and the rollback of a broken update through a snapshot boot all pass. Open: Roben's install in UTM with the fixed ISO, and a look at the boot menu (LTS entry, safe graphics).
 
 **M4: started 2026-11-29.** `photon-theme` generates colour schemes, Konsole profile, wallpapers and the look-and-feel package from Nightgrid's tokens. Open: window decoration, boot menu, Plymouth, login background, screenshots.
 
