@@ -10,6 +10,8 @@ M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three ch
 
 **M3: in progress since 2026-11-29.** Packages `photon-boot` and `photon-installer` exist; CI installs unattended to a virtual disk and boots the result. Open: the rollback test, and Roben's install in UTM.
 
+**M4: started 2026-11-29.** `photon-theme` generates colour schemes, Konsole profile, wallpapers and the look-and-feel package from Nightgrid's tokens. Open: window decoration, boot menu, Plymouth, login background, screenshots.
+
 **M2: passes in CI on 2026-11-29; Roben booted it in UTM the same day (desktop reached; keyboard layout and safe-graphics entry not reported yet).** The ISO (2.1 GB) is built in about 4 minutes and boots headless under UEFI with KVM: KWin and plasmashell run for the live user in a Wayland session 20 seconds after boot, with no failed units. Open: Roben boots it in UTM on the M1 Max (settings and checklist in `docs/testing.md`); nobody has looked at the desktop, the Swedish layout or the safe-graphics entry yet. GitHub-hosted runners do expose KVM, which answers the open point under "Verification approach": VM tests can run on every build.
 
 ## Decided on 2026-11-29

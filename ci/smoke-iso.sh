@@ -57,6 +57,9 @@ took=$((SECONDS - start))
 # Let the desktop finish painting, and the info lines arrive, before the screenshot.
 [[ $result == ok ]] && sleep $([[ $accel == kvm ]] && echo 30 || echo 120)
 shot
+# A second, uncompressed screenshot for the palette check below.
+echo "screendump $out/screen.ppm" | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true
+sleep 2
 kill $qpid 2>/dev/null || true
 rm -f "$out/vars.fd" "$out/mon.sock"
 
@@ -68,7 +71,19 @@ tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_SMOKE' || true
   echo "seconds=$took"
   tr -d '\r' < "$out/serial.log" | grep -a '^PHOTON_SMOKE_\(BOOT\|OK\|INFO\)' || true
 } > "$out/result.txt"
-echo "==> Result: $result after ${took}s ($accel)"
+# Does the desktop on screen use the Nightgrid palette? (Plasma running is
+# not proof that the theme applied.)
+theme=skipped
+if [[ $result == ok ]]; then
+  if python3 "$(dirname "$0")/check-theme.py" "$out/screen.ppm" "$(dirname "$0")/../packages/photon-theme/tokens.json" | tee "$out/theme.txt"; then
+    theme=ok
+  else
+    theme=fail
+  fi
+  sed 's/^/theme: /' "$out/theme.txt" >> "$out/result.txt"
+fi
+rm -f "$out/screen.ppm"
+echo "==> Result: $result after ${took}s ($accel), theme check: $theme"
 # The readable end of the serial log, for the job log and for result.txt.
 tr -d '\r' < "$out/serial.log" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[]P][^\x1b]*\x1b\\//g' | grep -av '^[[:space:]]*$' | tail -n 60 > "$out/serial-tail.txt"
-[[ $result == ok ]] || exit 1
+[[ $result == ok && $theme == ok ]] || exit 1

@@ -12,7 +12,7 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=(
   # Distro core
-  'photon-keyring' 'photon-release' 'photon-migrate' 'photon-settings'
+  'photon-keyring' 'photon-release' 'photon-migrate' 'photon-settings' 'photon-theme'
   # Plasma (Wayland) and its login manager
   'plasma-meta' 'plasma-login-manager' 'qt6-multimedia-ffmpeg'
   # Everyday applications

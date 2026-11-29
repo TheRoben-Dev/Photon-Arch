@@ -9,6 +9,7 @@ Photon Orchestrator ships its defaults under `/usr`. This lists every file under
 | `/etc/pacman.d/photon-repos.conf` | `photon-channel` | Generated per machine from the chosen channel. Not owned by a package, so updates never produce a `.pacnew` |
 | `/etc/photon/channel` | `photon-channel` | The machine's chosen channel |
 | `/etc/xdg/kxkbrc` | `photon-settings` (package file) | System-wide Plasma keyboard default; KDE reads system defaults from `/etc/xdg` |
+| `/etc/xdg/kdeglobals`, `/etc/xdg/konsolerc`, `/etc/xdg/ksplashrc` | `photon-theme` (package files, generated) | System-wide Plasma defaults: look-and-feel package, colour scheme, fonts, icon theme, Konsole's default profile. A user's own choice in System Settings is written to `~/.config` and wins |
 | `/etc/sudoers.d/10-photon-wheel` | `photon-settings` (package file) | sudo reads rules only from `/etc` |
 | `/etc/mkinitcpio.conf.d/10-photon.conf` | `photon-boot` (package file) | mkinitcpio reads drop-ins only from `/etc`. Sets the hooks, including the one that boots read-only snapshots |
 | `/etc/limine-entry-tool.d/10-photon.conf` | `photon-boot` (package file) | The tool's own `/etc/limine-entry-tool.conf` overrides anything under `/usr/share`, so defaults that must win over it sit here. `/etc/default/limine` still overrides both |
