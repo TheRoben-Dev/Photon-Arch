@@ -1,0 +1,13 @@
+# /etc/os-release is a symlink owned by Arch's filesystem package. Point it at
+# our file again whenever filesystem (or this package) is installed or upgraded.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = photon-release
+
+[Action]
+Description = Pointing /etc/os-release at Photon Orchestrator...
+When = PostTransaction
+Exec = /usr/bin/ln -sfT ../usr/lib/photon/os-release /etc/os-release

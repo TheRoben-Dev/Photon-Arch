@@ -1,10 +1,10 @@
 # Architecture
 
-How `<distro>` is put together. This describes the target for v0.1 and follows the recommendations in [DECISIONS.md](DECISIONS.md). Where a decision is still open, the text names it.
+How Photon Orchestrator is put together. This describes the target for v0.1 and follows the recommendations in [DECISIONS.md](DECISIONS.md). Where a decision is still open, the text names it.
 
 ## One rule
 
-**The OS is Arch packages plus packages from `[<distro>]`.** Everything that makes the distro different is in a package from this repository. The ISO and the installer contain no configuration or logic that a package does not also deliver. That is what lets an installed system follow every change through `pacman -Syu` with no reinstall (R10).
+**The OS is Arch packages plus packages from `[photon]`.** Everything that makes the distro different is in a package from this repository. The ISO and the installer contain no configuration or logic that a package does not also deliver. That is what lets an installed system follow every change through `pacman -Syu` with no reinstall (R10).
 
 ## Layers
 
@@ -16,11 +16,11 @@ How `<distro>` is put together. This describes the target for v0.1 and follows t
 │ Apps          nightgrid-bin  luma-modman-bin  scanline-bin           │
 │               savefile-bin (optional)   Flatpaks: Bottles, others    │
 ├──────────────────────────────────────────────────────────────────────┤
-│ Distro        distro-theme    distro-airplay   distro-gamemode       │
-│ features      distro-winapps  distro-nvidia    update view           │
+│ Distro        photon-theme    photon-airplay   photon-gamemode       │
+│ features      photon-winapps  photon-nvidia    update view           │
 ├──────────────────────────────────────────────────────────────────────┤
-│ Distro core   distro-keyring  distro-release   distro-migrate        │
-│               distro-settings distro-desktop   distro-gaming         │
+│ Distro core   photon-keyring  photon-release   photon-migrate        │
+│               photon-settings photon-desktop   photon-gaming         │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Base          Arch core / extra / multilib                           │
 │               linux-zen + linux-lts, Limine, Btrfs + snapper,        │
@@ -32,21 +32,21 @@ How `<distro>` is put together. This describes the target for v0.1 and follows t
 
 | Package | Kind | Owns |
 |---|---|---|
-| `distro-keyring` | data | Repo signing keys, trusted and revoked lists, populate hook |
-| `distro-release` | data + tool | `os-release` fields, version and build ID, `distro-channel`, pacman repo include file |
-| `distro-migrate` | tool | Migration runner, versioned migrations, pacman hook, user login unit |
-| `distro-settings` | config | sysctl.d, udev rules, mkinitcpio drop-ins, systemd presets, pacman hooks, snapper config, `/etc/skel`, firewalld defaults |
-| `distro-theme` | data + generator | `tokens.json`, generator, and every generated theme artifact |
-| `distro-desktop` | meta | Plasma, everyday apps, codecs, printing, Bluetooth, Flatpak + Flathub, fonts |
-| `distro-gaming` | meta | Steam, gamescope, MangoHud, GameMode, Proton tooling, launchers, controller rules |
-| `distro-gamemode` | config + tool | Session files, `os-session-select` hook, switch tool, "Return to Game Mode", fallback logic |
-| `distro-nvidia` | meta + config | Driver packages, early KMS, kernel parameters, suspend services |
-| `distro-airplay` | config + tool + UI | shairport-sync and UxPlay units, config generator, firewalld service, settings module |
-| `distro-winapps` | tool + UI | `.exe`/`.msi`/`.bat` handler and dialog |
+| `photon-keyring` | data | Repo signing keys, trusted and revoked lists, populate hook |
+| `photon-release` | data + tool | `os-release` fields, version and build ID, `photon-channel`, pacman repo include file |
+| `photon-migrate` | tool | Migration runner, versioned migrations, pacman hook, user login unit |
+| `photon-settings` | config | sysctl.d, udev rules, mkinitcpio drop-ins, systemd presets, pacman hooks, snapper config, `/etc/skel`, firewalld defaults |
+| `photon-theme` | data + generator | `tokens.json`, generator, and every generated theme artifact |
+| `photon-desktop` | meta | Plasma, everyday apps, codecs, printing, Bluetooth, Flatpak + Flathub, fonts |
+| `photon-gaming` | meta | Steam, gamescope, MangoHud, GameMode, Proton tooling, launchers, controller rules |
+| `photon-gamemode` | config + tool | Session files, `os-session-select` hook, switch tool, "Return to Game Mode", fallback logic |
+| `photon-nvidia` | meta + config | Driver packages, early KMS, kernel parameters, suspend services |
+| `photon-airplay` | config + tool + UI | shairport-sync and UxPlay units, config generator, firewalld service, settings module |
+| `photon-winapps` | tool + UI | `.exe`/`.msi`/`.bat` handler and dialog |
 | `<app>-bin` | app | One per packaged app, from upstream release artifacts |
-| `aur-vendored/*` | third party | Pinned AUR packages rebuilt and signed here (candidates: `uxplay`, `limine-snapper-sync`, `limine-mkinitcpio-hook`, `gamescope-session`, `gamescope-session-steam`, `nvidia-580xx-dkms` and its utils, `paru`, `protontricks` if needed) |
+| `aur-vendored/*` | third party | Pinned AUR packages rebuilt and signed here (candidates: `uxplay`, `limine-snapper-sync`, `limine-mkinitcpio-hook`, `gamescope-session-cachyos` (and possibly `jupiter-hw-support`), `nvidia-580xx-dkms` and its utils, `paru`, `protontricks` if needed) |
 
-Meta packages depend on the feature packages, so installing `distro-desktop` and `distro-gaming` gives the whole system, and adding a dependency to a meta package installs it on every system at the next update.
+Meta packages depend on the feature packages, so installing `photon-desktop` and `photon-gaming` gives the whole system, and adding a dependency to a meta package installs it on every system at the next update.
 
 ## Configuration ownership
 
@@ -55,10 +55,10 @@ Updates must be able to change defaults without overwriting the user's edits, an
 | Where | Used for | Who edits |
 |---|---|---|
 | `/usr/lib/<subsystem>.d/`, `/usr/lib/systemd/` | Drop-ins and presets: sysctl, udev, modprobe, environment.d, systemd units and presets, mkinitcpio, sddm.conf.d, pipewire and wireplumber conf.d | Packages only |
-| `/usr/share/<distro>/` | Distro defaults, theme assets, migration scripts, templates | Packages only |
+| `/usr/share/photon/` | Distro defaults, theme assets, migration scripts, templates | Packages only |
 | `/etc/xdg/` | KDE system-wide defaults (kdeglobals, kwinrc, plasma layout, autostart). KDE reads these below the user's own files | Packages only |
 | `/etc/skel/` | Initial files for new users, only where no system-wide default mechanism exists | Packages only |
-| `/etc/<distro>/` | Machine settings the user is meant to change, such as `airplay.conf` and channel selection | User and settings UIs. Packages never ship these files; tools create them from templates on first use |
+| `/etc/photon/` | Machine settings the user is meant to change, such as `airplay.conf` and channel selection | User and settings UIs. Packages never ship these files; tools create them from templates on first use |
 | `/etc` (other), `~` | The user's own overrides | User only |
 
 Files that must live in `/etc` are listed in `docs/etc-files.md` as they appear (expected: `pacman.conf` repo include, `os-release` symlink target, snapper config, SDDM autologin drop-in written by the switch tool).
@@ -68,21 +68,21 @@ Packages do not run `sed` on config files in install scripts. Anything that cann
 ## Update channel
 
 ```
-commit on main ──build──▶ [distro-dev]
+commit on main ──build──▶ [photon-dev]
                               │ package checks + ISO smoke test
                               ▼
-                        [distro-testing]
+                        [photon-testing]
                               │ upgrade acceptance test (gate)
                               ▼  manual promotion, same signed files
-                          [distro]  (stable)
+                          [photon]  (stable)
 ```
 
 - **Hosting:** GitHub Releases, one rolling tag per channel (D-11). Database uploaded last.
-- **Signing:** packages and databases are signed in CI with a key held in Actions secrets. `distro-keyring` carries the public keys. Rotation adds the new key in one release and revokes the old one in a later release.
-- **Channel switch:** `distro-channel set stable|testing|dev` rewrites one include file referenced from `pacman.conf`.
-- **Per transaction:** snapper pre and post snapshots from a pacman hook, then `distro-migrate --system` from a post-transaction hook.
-- **Per user:** `distro-migrate --user` from a systemd user unit at login.
-- **Versioning:** `distro-release` sets `VERSION_ID`, `BUILD_ID` and `IMAGE_VERSION`-style fields so About and bug reports are exact.
+- **Signing:** packages and databases are signed in CI with a key held in Actions secrets. `photon-keyring` carries the public keys. Rotation adds the new key in one release and revokes the old one in a later release.
+- **Channel switch:** `photon-channel set stable|testing|dev` rewrites one include file referenced from `pacman.conf`.
+- **Per transaction:** snapper pre and post snapshots from a pacman hook, then `photon-migrate --system` from a post-transaction hook.
+- **Per user:** `photon-migrate --user` from a systemd user unit at login.
+- **Versioning:** `photon-release` sets `VERSION_ID`, `BUILD_ID` and `IMAGE_VERSION`-style fields so About and bug reports are exact.
 
 ### Migrations
 
@@ -110,13 +110,13 @@ Boot: Limine with snapshot entries synced after each snapper change, and separat
 SDDM starts either session (D-05). Autologin is on by default for a single-user gaming desktop, which is what allows switching without a password (R4).
 
 - **Plasma → Game Mode:** the "Return to Game Mode" action calls the switch tool, which sets the next autologin session and ends the current one.
-- **Game Mode → Plasma:** Steam's "Switch to Desktop" runs `steamos-session-select`, which calls `/usr/lib/os-session-select` from `distro-gamemode` (D-06).
+- **Game Mode → Plasma:** Steam's "Switch to Desktop" runs `steamos-session-select` from the vendored CachyOS session, which sets the autologin session through a polkit-authorized helper (D-06).
 - **Fallback:** the Game Mode session records a start marker. If it does not reach a healthy state, the next login goes to Plasma.
 - **Boot to Game Mode:** the same setting, made persistent.
 
 ## Graphics
 
-The live ISO carries Mesa and boots on any GPU with a safe-graphics entry (R3, R9). The installer detects the GPU and installs one of: `distro-nvidia` with open modules (Turing and newer), the legacy 580xx variant, or nothing extra for AMD and Intel. `distro-nvidia` owns early KMS, kernel parameters, `lib32` userspace and suspend services, so the same package fixes existing installs when NVIDIA requirements change.
+The live ISO carries Mesa and boots on any GPU with a safe-graphics entry (R3, R9). The installer detects the GPU and installs one of: `photon-nvidia` with open modules (Turing and newer), the legacy 580xx variant, or nothing extra for AMD and Intel. `photon-nvidia` owns early KMS, kernel parameters, `lib32` userspace and suspend services, so the same package fixes existing installs when NVIDIA requirements change.
 
 ## Audio and AirPlay
 
@@ -130,16 +130,16 @@ PipeWire and WirePlumber, per user. AirPlay:
 | Send to speakers | PipeWire RAOP discovery (`pipewire-zeroconf`) | User PipeWire |
 | Discovery | Avahi | System service |
 | Firewall | Named firewalld service, enabled on trusted zones | System |
-| Settings | One module writing `/etc/<distro>/airplay.conf`, from which unit configs are generated | User, with polkit for the system file |
+| Settings | One module writing `/etc/photon/airplay.conf`, from which unit configs are generated | User, with polkit for the system file |
 
 ## Windows apps
 
-`distro-winapps` registers as the handler for `.exe`, `.msi` and `.bat`. It shows a dialog with three choices: install as app (Bottles Flatpak), run as game (umu with a prefix under `/games`), or run once. Nothing executes without the user opening the file and confirming, and there is no binfmt registration (D-15).
+`photon-winapps` registers as the handler for `.exe`, `.msi` and `.bat`. It shows a dialog with three choices: install as app (Bottles Flatpak), run as game (umu with a prefix under `/games`), or run once. Nothing executes without the user opening the file and confirming, and there is no binfmt registration (D-15).
 
 ## Theme pipeline
 
 ```
-Nightgrid repo (themes.ts) ──extract──▶ packages/distro-theme/tokens.json
+Nightgrid repo (themes.ts) ──extract──▶ packages/photon-theme/tokens.json
                                               │ generator script
         ┌───────────────┬───────────────┬─────┴─────────┬──────────────┐
         ▼               ▼               ▼               ▼              ▼
@@ -155,7 +155,7 @@ Generated files are committed so reviews show visual changes as diffs, and CI fa
 - **Builds** run in GitHub Actions in an Arch container: packages in clean chroots, then the repo database, then the ISO with `mkarchiso`. `ci/build-local.sh` does the same on an x86_64 Linux machine.
 - **Smoke test:** boot each ISO headless in QEMU and wait for a serial marker, run the scripted installer into a virtual disk, boot the result once.
 - **Upgrade acceptance test:** described under Update channel. It gates promotion to stable.
-- **Manual testing:** UTM on the M1 Max in x86_64 emulation. Slow, so the normal loop is install once, snapshot the VM, follow `[distro-testing]` or `[distro-dev]`.
+- **Manual testing:** UTM on the M1 Max in x86_64 emulation. Slow, so the normal loop is install once, snapshot the VM, follow `[photon-testing]` or `[photon-dev]`.
 - **Real hardware only:** NVIDIA, gamescope and Game Mode, performance, AirPlay audio sync, suspend.
 
 ## Security notes

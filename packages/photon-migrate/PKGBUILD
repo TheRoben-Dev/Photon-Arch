@@ -1,0 +1,25 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+pkgname=photon-migrate
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator migration runner and versioned migrations'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'util-linux' 'systemd')
+source=('photon-migrate' 'zz-photon-migrate.hook' 'photon-migrate.service' 'migrations.tar')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm755 photon-migrate "$pkgdir/usr/bin/photon-migrate"
+  install -Dm644 zz-photon-migrate.hook "$pkgdir/usr/share/libalpm/hooks/zz-photon-migrate.hook"
+  install -Dm644 photon-migrate.service "$pkgdir/usr/lib/systemd/user/photon-migrate.service"
+  # Enabled for every user by a package-owned symlink, so no preset or
+  # per-user step is needed and an update can change it.
+  install -d "$pkgdir/usr/lib/systemd/user/default.target.wants"
+  ln -s ../photon-migrate.service "$pkgdir/usr/lib/systemd/user/default.target.wants/photon-migrate.service"
+  install -d "$pkgdir/usr/share/photon/migrations/system" "$pkgdir/usr/share/photon/migrations/user"
+  cp -r migrations/. "$pkgdir/usr/share/photon/migrations/"
+  find "$pkgdir/usr/share/photon/migrations" -type f -name '*.sh' -exec chmod 755 {} +
+  find "$pkgdir/usr/share/photon/migrations" -type f ! -name '*.sh' -delete
+}

@@ -1,0 +1,11 @@
+post_install() {
+  ln -sfT ../usr/lib/photon/os-release etc/os-release
+}
+
+post_upgrade() {
+  post_install
+}
+
+post_remove() {
+  ln -sfT ../usr/lib/os-release etc/os-release
+}

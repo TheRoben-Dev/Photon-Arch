@@ -1,0 +1,62 @@
+name: Promote channel
+
+# Deliberate promotion: copies the exact signed packages from one channel to
+# the next more stable one. Run by hand. The gate job must pass first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Promote from
+        type: choice
+        default: testing
+        options: [testing, dev]
+      confirm:
+        description: Type "promote" to confirm
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-repo
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate (install from the source channel)
+    if: inputs.confirm == 'promote' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v4
+      # Until the VM upgrade acceptance test exists (M3), the gate is a clean
+      # install from the published source channel.
+      - run: bash ci/verify-repo.sh smoke "https://github.com/${{ github.repository }}/releases/download" "${{ inputs.from }}"
+
+  promote:
+    name: Promote
+    needs: gate
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    permissions:
+      contents: write
+    env:
+      GNUPGHOME: /root/photon-gnupg
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: pacman -Syu --noconfirm --needed git github-cli
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory '*'
+      - name: Signing key
+        env:
+          PHOTON_GPG_PRIVATE_KEY: ${{ secrets.PHOTON_GPG_PRIVATE_KEY }}
+          PHOTON_GPG_PASSPHRASE: ${{ secrets.PHOTON_GPG_PASSPHRASE }}
+        run: ci/setup-signing.sh
+      - name: Promote
+        run: |
+          to=stable; [ "${{ inputs.from }}" = dev ] && to=testing
+          ci/promote.sh "${{ inputs.from }}" "$to" out/promote
+          ci/publish.sh "$to" out/promote/repo
+          echo "Promoted ${{ inputs.from }} to **$to**." >> "$GITHUB_STEP_SUMMARY"

@@ -1,8 +1,8 @@
-# `<distro>`
+# Photon Orchestrator
 
-A personal Arch-based KDE Plasma distribution built around the Nightgrid apps, tuned for gaming and everyday use. The name is undecided (decision D-01), so docs use the placeholder `<distro>` and directories use the prefix `distro-`.
+A personal Arch-based KDE Plasma distribution built around the Nightgrid apps, tuned for gaming and everyday use. Package and repo prefix: `photon` (decision D-01).
 
-**Status: M0, planning.** There is no packaging, ISO or installer code yet.
+**Status: M1, signed repo and update channel, in progress.**
 
 Based on Arch Linux. Not affiliated with or endorsed by Arch Linux.
 
@@ -19,17 +19,17 @@ Based on Arch Linux. Not affiliated with or endorsed by Arch Linux.
 ```
 docs/                 plan, decisions, architecture, app integration, upstream requests, screenshots
 packages/
-  distro-keyring/     signing keys
-  distro-release/     os-release, version, channel tool
-  distro-migrate/     migration runner and migrations
-  distro-settings/    system defaults as drop-ins
-  distro-theme/       Nightgrid theme tokens and generator
-  distro-desktop/     meta: Plasma and everyday apps
-  distro-gaming/      meta: gaming stack
-  distro-gamemode/    gamescope Steam session and switching
-  distro-nvidia/      NVIDIA path
-  distro-airplay/     AirPlay 2 integration
-  distro-winapps/     Windows .exe handling
+  photon-keyring/     signing keys
+  photon-release/     os-release, version, channel tool
+  photon-migrate/     migration runner and migrations
+  photon-settings/    system defaults as drop-ins
+  photon-theme/       Nightgrid theme tokens and generator
+  photon-desktop/     meta: Plasma and everyday apps
+  photon-gaming/      meta: gaming stack
+  photon-gamemode/    gamescope Steam session and switching
+  photon-nvidia/      NVIDIA path
+  photon-airplay/     AirPlay 2 integration
+  photon-winapps/     Windows .exe handling
   nightgrid-bin/  luma-modman-bin/  scanline-bin/  savefile-bin/
   aur-vendored/       pinned AUR packages rebuilt here
 iso/                  archiso profile

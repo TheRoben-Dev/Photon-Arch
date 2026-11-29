@@ -10,7 +10,7 @@ The app repos are read-only for this project. Changes an app needs for distro in
 | Nightgrid | Optional system-wide default settings file | Ship defaults such as `update_check = false` without touching user data | Low |
 | Luma Modman | Document or add `luma steam-add` behaviour for a system install path | Stable Steam launch options at `/opt/luma/luma` | Medium |
 | Scanline | Update the README to match the multi-emulator state | Accurate AppStream description | Low |
-| Savefile | Wayland screen capture (portal ScreenCast + PipeWire, or `gpu-screen-recorder`) instead of `x11grab` | Recording does not work on Plasma Wayland or in gamescope | High, blocks default install |
+| Savefile | Wayland capture and hotkeys, see [savefile.md](savefile.md). Prompt handed to Roben 2026-11-29 | Recording does not work on Plasma Wayland or in gamescope | High |
 | Savefile | Linux release naming and binary name `savefile` | Avoids a package that installs `Cnema` under a different name | Low |
 | Lightcone | None. The repo has no code yet | | |
 | Nightgrid Node | None. Not packaged (see app-integration.md) | | |

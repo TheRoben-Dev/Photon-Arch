@@ -1,0 +1,7 @@
+[Unit]
+Description=Photon Orchestrator per-user migrations
+Documentation=https://github.com/TheRoben-Dev/Photon-Arch/blob/main/docs/migrations.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-migrate --user

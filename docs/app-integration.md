@@ -2,7 +2,7 @@
 
 Analysis of the six linked app repos, read on 2026-11-29 from their default branches (shallow clones, read-only). Nothing was pushed to them. Proposed upstream changes are in [`upstream-requests/`](upstream-requests/).
 
-`<distro>` is the name placeholder (D-01). Package directories use the literal prefix `distro-` until the name is chosen.
+The distro is Photon Orchestrator, with the package and repo prefix `photon` (D-01).
 
 ## Summary
 
@@ -12,7 +12,7 @@ Analysis of the six linked app repos, read on 2026-11-29 from their default bran
 | Lightcone | "Your home cinema app" | None yet | None. The repo holds only a README and LICENSE | None yet | No |
 | Luma Modman | Controller-first mod manager | Godot 4.7.2 (.NET 8) | `Luma-linux-x86_64.tar.gz` + `SHA256SUMS` | `luma-modman-bin` | Yes (gaming) |
 | Scanline | Controller-first emulator frontend | Godot 4 (.NET), C++ Vulkan layer | `Scanline-linux-x86_64.tar.gz` + `SHA256SUMS` | `scanline-bin` | Yes (gaming) |
-| Savefile (repo `Cnema`) | Game clip recorder and library | Avalonia 11, .NET 8, libVLC, ffmpeg | `Savefile-v<ver>-linux-x64.tar.gz` on `Cnema-releases` | `savefile-bin` | Optional until capture works on Wayland |
+| Savefile (repo `Cnema`) | Game clip recorder and library | Avalonia 11, .NET 8, libVLC, ffmpeg | `Savefile-v<ver>-linux-x64.tar.gz` on `Cnema-releases` | `savefile-bin` | Yes, with interim capture through `gpu-screen-recorder` (D-16) |
 | Nightgrid Node | Optional server-side agent for Nightgrid | Rust, static musl | `nightgrid-node-<ver>-x86_64-linux` binary | None (recommended) | No |
 
 All six repos are public and MIT licensed, so CI needs no access token to fetch release artifacts (D-12).
@@ -29,7 +29,7 @@ Three findings change the brief's assumptions and need Roben's input:
 - **Install location.** Nightgrid follows its `.deb` layout under `/usr`. The Godot and .NET apps are self-contained trees and go to `/opt/<app>/` with a launcher in `/usr/bin`.
 - **Desktop entry, icon and AppStream** metainfo are written in the distro package when upstream does not ship them, and requested upstream so they can move there.
 - **Self-update off for packaged installs.** Requested upstream as one convention for all apps: if `/usr/share/<app>/packaged` exists (or `<APP>_PACKAGED=1` is set), hide the updater and never write to the install directory.
-- **Defaults** ship in `/etc/skel` or `/usr/share/<distro>/defaults`. No personal data, hosts or tokens.
+- **Defaults** ship in `/etc/skel` or `/usr/share/photon/defaults`. No personal data, hosts or tokens.
 - **NVIDIA and WebKitGTK.** Only Nightgrid uses WebKitGTK. No system-wide `WEBKIT_DISABLE_DMABUF_RENDERER`.
 
 ## Nightgrid
@@ -47,7 +47,7 @@ Three findings change the brief's assumptions and need Roben's input:
 - Package `nightgrid-bin` repackages the `.deb`: `/usr/bin/nightgrid`, the `nightgrid-tailnet` sidecar, the Tauri-generated desktop entry and icons. Add AppStream metainfo in the package.
 - **NVIDIA: already handled upstream.** `app/src/platform.rs` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` at startup when `/proc/driver/nvidia/version` exists, with `NIGHTGRID_FORCE_DMABUF` and `NIGHTGRID_DISABLE_DMABUF` overrides. The distro adds no wrapper. Verify on real hardware at M8.
 - **Autostart to tray.** The app has `tray_enabled` and `close_to_tray` settings but no start-hidden flag and no launch-at-login setting. Upstream request: a `--hidden` flag. The distro ships a user-toggleable XDG autostart entry (`/etc/xdg/autostart/`, overridable per user) that uses the flag once it exists.
-- **Pinned in the panel** through the Plasma default layout in `distro-theme` / `distro-settings`.
+- **Pinned in the panel** through the Plasma default layout in `photon-theme` / `photon-settings`.
 - **Updater.** The Tauri updater targets the AppImage on Linux. Upstream request: disable it for packaged installs. Interim: ship a default setting with `update_check` off, if the settings store allows a system default (to check at M5).
 - **Tailscale.** The built-in tailnet client is userspace and separate from the system `tailscale` package. They can coexist. The distro installs system Tailscale but does not join it.
 - **DRIFT** runs on CPU on Linux. The 2.5 GB model is downloaded by the user on demand, never by the package.
@@ -68,13 +68,13 @@ Three findings change the brief's assumptions and need Roben's input:
 - Geometry: chamfer 10 px and 6 px, minimum hit target 28 px, spacing scale 2, 4, 6, 8, 10, 12, 16, 24 px.
 - Motion: 120, 160, 200 ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`. All durations go to 0 with reduced motion. Glow effects can be switched off.
 - Alternative themes in the app: `ice`, `bloodline`, `custom`. The distro generates from `nightgrid` and can generate variants from the same script later.
-- Font licenses: JetBrains Mono and Rajdhani are OFL 1.1, Symbols Nerd Font is MIT (license file is in the Nightgrid repo). All three allow redistribution. License files get bundled in `distro-theme` at M4.
+- Font licenses: JetBrains Mono and Rajdhani are OFL 1.1, Symbols Nerd Font is MIT (license file is in the Nightgrid repo). All three allow redistribution. License files get bundled in `photon-theme` at M4.
 
 ## Lightcone
 
 The repo contains only `README.md` ("Your home cinema app.") and an MIT `LICENSE`, committed 2026-11-26. No code, no releases.
 
-**Integration.** None possible yet. Reserved: package name `lightcone-bin`, and the brief's plan (default handler for video MIME types if it turns out to be a player or client, non-Steam shortcut for Game Mode). Until then the default video player is a stock one chosen in `distro-desktop` (proposal: Haruna or mpv, decided at M2). No package directory is scaffolded for it.
+**Integration.** None possible yet. Reserved: package name `lightcone-bin`, and the brief's plan (default handler for video MIME types if it turns out to be a player or client, non-Steam shortcut for Game Mode). Until then the default video player is a stock one chosen in `photon-desktop` (proposal: Haruna or mpv, decided at M2). No package directory is scaffolded for it.
 
 ## Luma Modman
 
@@ -135,7 +135,7 @@ The repo contains only `README.md` ("Your home cinema app.") and an MIT `LICENSE
 
 **Stack and release.** Rust workspace, static musl binaries for five architectures, published as `nightgrid-node-<ver>-<arch>-linux` with a manifest, checksums and optional minisign signatures. Installation is `sudo ./nightgrid-node-… install`, which copies itself to `/usr/local/bin`, creates a system account with `systemd-sysusers`, writes `/etc/nightgrid-node/config.toml` and its units, and is normally driven by the Nightgrid app over SSH. It also upgrades itself with checksum verification and automatic rollback.
 
-**Integration.** Recommendation: **do not package it and do not install it by default.** It is meant for servers, the desktop is the machine running the app, and its self-install and self-upgrade model would conflict with pacman ownership. If Roben wants this desktop monitored from another device, Nightgrid can install the node here over SSH exactly as on any other host, into `/usr/local/bin`, which is outside pacman's tree. The firewall and sshd defaults in `distro-settings` should not block that.
+**Integration.** Recommendation: **do not package it and do not install it by default.** It is meant for servers, the desktop is the machine running the app, and its self-install and self-upgrade model would conflict with pacman ownership. If Roben wants this desktop monitored from another device, Nightgrid can install the node here over SSH exactly as on any other host, into `/usr/local/bin`, which is outside pacman's tree. The firewall and sshd defaults in `photon-settings` should not block that.
 
 ## Follow-ups for M5
 

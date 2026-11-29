@@ -1,0 +1,12 @@
+# Runs pending system migrations after every transaction. With nothing
+# pending this exits at once. Named zz- so it runs after other hooks.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Running Photon Orchestrator migrations...
+When = PostTransaction
+Exec = /usr/bin/photon-migrate --system

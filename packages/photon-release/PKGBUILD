@@ -1,0 +1,27 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+pkgname=photon-release
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator release information and update channel tool'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'pacman' 'photon-keyring')
+install=photon-release.install
+source=('os-release.in' 'photon-channel' 'photon-os-release.hook' 'channels.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  sed -e "s/@VERSION@/$pkgver/g" \
+      -e "s/@BUILD_ID@/${PHOTON_BUILD_ID:-local}/g" \
+      os-release.in > os-release
+  printf 'VERSION=%s\nBUILD_ID=%s\n' "$pkgver" "${PHOTON_BUILD_ID:-local}" > release
+}
+
+package() {
+  install -Dm644 os-release "$pkgdir/usr/lib/photon/os-release"
+  install -Dm644 release "$pkgdir/usr/share/photon/release"
+  install -Dm644 channels.conf "$pkgdir/usr/share/photon/channels.conf"
+  install -Dm755 photon-channel "$pkgdir/usr/bin/photon-channel"
+  install -Dm644 photon-os-release.hook "$pkgdir/usr/share/libalpm/hooks/photon-os-release.hook"
+}

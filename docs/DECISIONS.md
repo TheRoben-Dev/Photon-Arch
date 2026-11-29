@@ -25,6 +25,7 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 | `uxplay` on Arch | AUR (`uxplay`, `uxplay-git`), not in official repos | Checked (search) |
 | ChimeraOS `gamescope-session` | Active, last commit 2026-01-06 | Checked (source) |
 | ChimeraOS `gamescope-session-steam` | Last commit 2024-12-05. `steamos-session-select` delegates to `/usr/lib/os-session-select` when present | Checked (source) |
+| CachyOS `gamescope-session` | Last commit 2026-11-27, tag 1.1.6, supports SDDM and Plasma Login Manager autologin switching | Checked (source) |
 | `gamescope-session-git`, `gamescope-session-steam-git` | AUR | Checked (search) |
 | CachyOS packaging | `CachyOS-PKGBUILDS` has `limine`, `cachyos-snapper-support`, `nvidia/nvidia-580xx`, `handheld`, `umu-launcher`, `chwd`, `cachyos-calamares` | Checked (source) |
 | `limine-snapper-sync`, `limine-mkinitcpio-hook` | AUR, and `limine-snapper-sync` is in the CachyOS repo | Checked (search) |
@@ -36,33 +37,17 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 ## D-01 · Distro name and slug
 
-**Status:** Proposed. **Needs Roben.**
+**Status:** Accepted 2026-11-29 (Roben).
 
-**Context.** The name must not contain "Arch" (Arch trademark policy) and must not use CD Projekt Red assets or names. The project and repository are called "Photon Arch" / `Photon-Arch`.
+**Decision.** The distro is **Photon Orchestrator**. Slug and package prefix: `photon`. Repos: `[photon]`, `[photon-testing]`, `[photon-dev]`. Paths: `/usr/share/photon/`, `/etc/photon/`. `ID=photon-orchestrator` in os-release, so it cannot be confused with VMware's Photon OS (`ID=photon`).
 
-**Findings.**
-- "Photon Arch" cannot be the distro name because of "Arch". The repository name can stay; it is not the product name. Renaming it later is cheap if wanted.
-- "Photon" alone is also a poor choice: **Photon OS** is an existing Linux distribution from VMware (Broadcom).
-- The app is called Nightgrid, and the distro prefix must not collide with `nightgrid-bin` and `nightgrid-node`.
-
-**Options.**
-
-| Name | Slug / package prefix | Notes |
-|---|---|---|
-| **Nightgrid OS** | `ngos` | Says what it is: the OS built around Nightgrid. Prefix `ngos-` avoids clashing with the app's package names. |
-| Gridline | `gridline` | Short, fits the grid and terminal look. |
-| Lumenfall | `lumenfall` | Keeps the light theme of Photon, Luma, Lightcone, Scanline. |
-| Darkwire | `darkwire` | Terminal flavour. Generic enough that other projects may use it. |
-
-**Recommendation.** **Nightgrid OS**, slug `ngos`, repos `[ngos]`, `[ngos-testing]`, `[ngos-dev]`. None of these were checked against trademark registers or existing projects beyond the Photon OS clash. Do that check before v0.1.
-
-**Until decided.** Docs say `<distro>`. Directories use the literal prefix `distro-` because `<` and `>` are not valid in Windows file names and Roben's main platform is Windows. The rename is one mechanical `git mv` pass.
+**Notes.** The name contains no "Arch" and uses no CD Projekt Red material. The prefix `photon` was chosen by Claude as the short form; changing it later is a mechanical rename plus one migration. "Photon OS" is an existing VMware distribution, so the full name "Photon Orchestrator" is always used in user-facing text. No trademark search has been done.
 
 ## D-02 · CachyOS repos or pure Arch
 
 **Status:** Proposed.
 
-**Options.** (a) Pure Arch `core`/`extra`/`multilib` plus `[<distro>]`. (b) Add the CachyOS repos above Arch as CachyOS intends, with x86-64-v3/v4 picked by the installer. (c) Pure Arch, and vendor only the specific CachyOS packages wanted into `[<distro>]`.
+**Options.** (a) Pure Arch `core`/`extra`/`multilib` plus `[photon]`. (b) Add the CachyOS repos above Arch as CachyOS intends, with x86-64-v3/v4 picked by the installer. (c) Pure Arch, and vendor only the specific CachyOS packages wanted into `[photon]`.
 
 **Recommendation.** **(a) for v0.1, with (c) for individual packages.** Reasons: CachyOS repos override `core` packages (pacman, glibc builds, mesa) and add a second rolling source that the upgrade acceptance test cannot control; v3/v4 packages need the ISO and VM path to stay on baseline, which doubles the test matrix; the measurable gaming gain from v3 userland is small next to the kernel and scheduler. Vendoring single packages (for example `limine-snapper-sync`) keeps one trust root. Re-evaluate after v0.1 as an opt-in "performance repos" switch in the installer, with CPU detection.
 
@@ -102,19 +87,32 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Recommendation.** **SDDM for v0.1.** Reasons: custom QML themes are well understood (R6), and the gamescope session-switching scripts in the ecosystem assume SDDM's autologin configuration. Plasma Login Manager is now packaged by Arch (6.8.3 in `extra-testing`), so it is a real option, not a future one.
 
-**Re-evaluate at M7**, when session switching exists and can be tested against both. Questions to answer then, none verified yet: does Plasma Login Manager support per-boot autologin session selection the way the switch script needs, how is it themed, and does KDE still maintain SDDM's Plasma integration.
+**Re-evaluate at M7**, when session switching exists and can be tested against both. The CachyOS session chosen in D-06 already writes autologin config for either display manager, so the switch is cheap. Questions to answer then, none verified yet: does Plasma Login Manager support per-boot autologin session selection the way the switch script needs, how is it themed, and does KDE still maintain SDDM's Plasma integration.
 
 ## D-06 · gamescope session flavor
 
-**Status:** Proposed.
+**Status:** Changed 2026-11-29 after Roben questioned the ChimeraOS choice. Accepted direction: CachyOS's session.
 
-**Recommendation.** **ChimeraOS `gamescope-session` + `gamescope-session-steam`**, vendored from their git repositories at pinned commits into `[<distro>]`. `gamescope-session-steam` ships `steamos-session-select`, which calls `/usr/lib/os-session-select` if it exists. `distro-gamemode` provides that hook, so Steam's "Switch to Desktop" runs our code without patching upstream.
+**Decision.** Use **`CachyOS/gamescope-session`** (their `gamescope-session-cachyos` package), vendored into `[photon]` from its release tags, plus the desktop-side pieces from `CachyOS/CachyOS-Handheld` as reference for "Return to Game Mode".
 
-**Why not the CachyOS variant.** It lives in their `handheld` packaging and is tuned for their handheld edition and repos. Taking the upstream it derives from keeps fewer assumptions.
+**Evidence, from the git repositories on 2026-11-29.**
 
-**Risks.** `gamescope-session-steam` has had no commits since 2024-12, so Steam client changes may need local patches. NVIDIA under gamescope has a history of problems and can only be judged on the real desktop (M8).
+| | Last commit | Notes |
+|---|---|---|
+| ChimeraOS `gamescope-session` | 2026-01-06 | Quiet for almost 11 months |
+| ChimeraOS `gamescope-session-steam` | 2024-12-05 | Quiet for two years |
+| CachyOS `gamescope-session` | 2026-11-27 | Tagged releases (1.1.6), tracks a pinned upstream SteamOS (jupiter) commit |
+| CachyOS `CachyOS-Handheld` | 2026-11-26 | Latest commit is "Fix switching between Game Mode and Desktop" |
+| Bazzite's fork | not readable from here | Not evaluated |
 
-**Design points for M7.** Switching writes an SDDM autologin drop-in for the next session and restarts the session, with no password. A failure counter makes the next boot land in Plasma if Game Mode fails to start. "Return to Game Mode" is a desktop entry calling the same switch tool.
+The CachyOS session already does most of what R4 asks: `steamos-session-select` with `gamescope`, `plasma`, `persistent` and `oneshot` modes; a polkit-authorized `steam-set-session` helper that writes the autologin session for **SDDM or Plasma Login Manager**, so no password prompt; and it is MIT licensed. Steam's "Switch to Desktop" history of regressions is the main risk in this area, so following the fork that fixes them weekly matters more than taking the original upstream.
+
+**Costs.**
+- It depends on `jupiter-hw-support` (Valve's Steam Deck hardware scripts, which CachyOS patches). On a desktop most of it is unused. Either vendor it too or patch the dependency out. Decide at M7 after reading what the session calls from it.
+- Names such as `cachyos-gamescope-autologin.service` and the `org.cachyos.set.session` polkit action come along. Keep them as they are in the vendored package so tag bumps stay mechanical; Photon-specific behaviour (fallback to Plasma after a failed Game Mode start, boot-to-Game-Mode setting, theming) goes in `photon-gamemode` on top.
+- Their package assumes the CachyOS `gamescope` build (3.17.0 in their repo). Check against Arch's `gamescope` version at M7.
+
+**Still true.** NVIDIA under gamescope can only be judged on the real desktop (M8).
 
 ## D-07 · shairport-sync as system or user service
 
@@ -130,7 +128,7 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Status:** Proposed.
 
-**Recommendation.** **Run both, with distinct names and ports.** shairport-sync advertises as `<Host>`. UxPlay advertises as `<Host> Screen` and is moved off its legacy ports with `-p <base>` so it cannot overlap shairport-sync's AirPlay 2 port. Both read `/etc/<distro>/airplay.conf` through a small generator. UxPlay runs as a toggleable user service that opens fullscreen when a client connects.
+**Recommendation.** **Run both, with distinct names and ports.** shairport-sync advertises as `<Host>`. UxPlay advertises as `<Host> Screen` and is moved off its legacy ports with `-p <base>` so it cannot overlap shairport-sync's AirPlay 2 port. Both read `/etc/photon/airplay.conf` through a small generator. UxPlay runs as a toggleable user service that opens fullscreen when a client connects.
 
 **Fallback.** If real-hardware testing shows the two confuse Apple clients, switch to an explicit mode (Speaker or Screen) in the settings UI. The config format allows either.
 
@@ -148,11 +146,11 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Status:** Proposed.
 
-**Recommendation.** **Provide `paru` in `[<distro>]`, do not preinstall it.** AUR packages are outside the update channel, the acceptance test and migrations, so they are the most likely thing to break an update. Offering it as a one-click install keeps it available without making it a default dependency. Roben can flip this to preinstalled; it is his machine.
+**Recommendation.** **Provide `paru` in `[photon]`, do not preinstall it.** AUR packages are outside the update channel, the acceptance test and migrations, so they are the most likely thing to break an update. Offering it as a one-click install keeps it available without making it a default dependency. Roben can flip this to preinstalled; it is his machine.
 
 ## D-11 · Package repo hosting
 
-**Status:** Proposed. **Publishing needs Roben's go-ahead at M1.**
+**Status:** Accepted 2026-11-29 (Roben said yes to publishing signed packages on public GitHub Releases). Hosted in this repository, one rolling pre-release tag per channel: `repo-stable`, `repo-testing`, `repo-dev`.
 
 **Options.** (a) GitHub Releases: one rolling release tag per channel, packages and the repo database as assets. (b) GitHub Pages. (c) Object storage with a CDN (for example Cloudflare R2).
 
@@ -173,9 +171,9 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 **Status:** Proposed.
 
 **Recommendation.**
-- `[<distro>-dev]`: every commit on `main` that passes package builds. Optional on installed systems.
-- `[<distro>-testing]`: built from `main` on demand or nightly, after packages pass `namcap`, clean-chroot builds and the ISO smoke test.
-- `[<distro>]` (stable): promoted **manually** by a workflow run. Promotion copies the exact signed files from testing. Nothing is rebuilt.
+- `[photon-dev]`: every commit on `main` that passes package builds. Optional on installed systems.
+- `[photon-testing]`: built from `main` on demand or nightly, after packages pass `namcap`, clean-chroot builds and the ISO smoke test.
+- `[photon]` (stable): promoted **manually** by a workflow run. Promotion copies the exact signed files from testing. Nothing is rebuilt.
 - **Gate:** the upgrade acceptance test (previous stable in a VM, switch to testing, `pacman -Syu`, reboot, verify services, theme and migrations).
 
 **Open sub-question.** Arch itself keeps rolling underneath all three channels, so an Arch update can break a stable system without any change of ours. The acceptance test catches it only when it runs. Option: stable pins Arch to a dated Arch Linux Archive snapshot that advances with each promotion. That makes stable reproducible but delays security updates. Recommendation: do not pin in v0.1, run the acceptance test nightly against current Arch, and decide after a few months of data.
@@ -184,7 +182,7 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 **Status:** Proposed.
 
-**Recommendation.** **Discover plus a custom "System Update" view.** Discover handles Flatpaks and app browsing. System package updates go through our own small updater, which runs pacman, shows channel, version, pending migrations, changelog and the latest snapshot, and notifies. Reason: Arch has long advised against updating the system through PackageKit, which is what Discover uses for pacman packages (not verified today; confirm at M1). Order: a CLI (`<distro>-update`) and notifier in M1, the graphical view at M9, sharing a look with the AirPlay settings module.
+**Recommendation.** **Discover plus a custom "System Update" view.** Discover handles Flatpaks and app browsing. System package updates go through our own small updater, which runs pacman, shows channel, version, pending migrations, changelog and the latest snapshot, and notifies. Reason: Arch has long advised against updating the system through PackageKit, which is what Discover uses for pacman packages (not verified today; confirm at M1). Order: a CLI (`photon-update`) and notifier in M1, the graphical view at M9, sharing a look with the AirPlay settings module.
 
 ## D-15 · `.exe` handler building blocks
 
@@ -200,7 +198,10 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 ### D-16 · Lightcone and Savefile roles
 
-**Status:** Proposed. **Needs Roben.** Lightcone has no code. Cnema is Savefile, a clip recorder, not a player. Recommendation: no Lightcone package until it exists; a stock video player as default handler; `savefile-bin` built but optional until Wayland capture works. See `app-integration.md`.
+**Status:** Accepted 2026-11-29 (Roben), with changes.
+
+- **Lightcone** is being pushed to its repo now. It is built on Godot, like Luma Modman, so it will follow the same packaging pattern (`lightcone-bin`, tree in `/opt/lightcone`). Check the repo again at each milestone report and analyze it once source and a Linux release exist. Its role (player, client or server) decides the MIME and Game Mode integration.
+- **Savefile must be able to clip on this distro.** Its own Linux capture uses `x11grab`, which does not record a Wayland session. Interim: the distro ships `gpu-screen-recorder` (Arch `extra`) with a replay buffer and a global save-clip shortcut, writing into Savefile's library folder, so Savefile handles everything after capture. Proper fix: upstream request for Wayland capture in Savefile. Savefile is in the default install. Not tested yet: verify the recorder in the VM at M5 and on NVIDIA at M8, including inside the gamescope session.
 
 ### D-17 · App self-updaters under pacman
 

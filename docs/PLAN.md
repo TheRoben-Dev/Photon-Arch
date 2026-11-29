@@ -1,20 +1,22 @@
 # Plan
 
-Personal Arch-based KDE Plasma distribution built around Roben's apps, tuned for gaming, good for everyday use. Target: Roben's desktop PC first. `<distro>` is the name placeholder until D-01 is decided.
+Personal Arch-based KDE Plasma distribution built around Roben's apps, tuned for gaming, good for everyday use. Target: Roben's desktop PC first. Photon Orchestrator is the name placeholder until D-01 is decided.
 
 Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [app-integration.md](app-integration.md).
 
 ## Status
 
-**M0 is written and waiting for review. No packaging or ISO code exists.** Work on M1 starts only after Roben has reviewed this.
+M0 reviewed on 2026-11-29. **M1 in progress.**
 
-## What Roben needs to decide before M1
+## Decided on 2026-11-29
 
-1. **D-01, the name.** Recommendation: Nightgrid OS, slug `ngos`. "Photon Arch" is not usable as the distro name, and "Photon OS" already exists.
-2. **D-11, hosting and publishing.** M1 publishes signed packages to public GitHub Releases. That is a publish step, so it needs an explicit yes, plus which repository hosts the releases (this one, or a separate `…-repo`).
-3. **The signing key.** Roben generates the GPG key and adds it as an Actions secret. Instructions come with M1. It never passes through this project's chat or files.
-4. **D-16, Lightcone and Savefile.** Lightcone has no code and Cnema is a clip recorder, not a player. Confirm the plan to skip Lightcone for now and keep Savefile optional.
-5. **Anything in D-02 to D-15 that should change.** If nothing is said, the recommendations stand.
+- Name: Photon Orchestrator, prefix `photon` (D-01).
+- Publishing signed packages on public GitHub Releases: yes (D-11).
+- Lightcone: source is on its way, Godot-based like Luma. Re-check at each milestone (D-16).
+- Savefile must be able to clip. Interim capture through `gpu-screen-recorder`, upstream fix requested (D-16).
+- D-02 to D-15: recommendations stand unless Roben changes them.
+
+Still needed from Roben: the real GPG signing key as Actions secrets (see `docs/signing.md`). Until then CI signs with a throwaway key and only the dev and testing channels are published.
 
 ## Working rules
 
@@ -32,7 +34,7 @@ From the brief, kept here so every milestone is checked against them.
 | ID | Milestone | Done when | Main risks |
 |---|---|---|---|
 | **M0** | Discovery and plan | Docs written, decisions listed, repo scaffolded. **Review stop.** | None |
-| **M1** | Signed repo + update channel | CI builds, signs and publishes stable and testing. `distro-release`, `distro-keyring`, `distro-migrate` exist. A clean Arch VM adds the repo, switches channel, gets an updated test package and runs a test migration | Release hosting quirks (D-11), key handling |
+| **M1** | Signed repo + update channel | CI builds, signs and publishes stable and testing. `photon-release`, `photon-keyring`, `photon-migrate` exist. A clean Arch VM adds the repo, switches channel, gets an updated test package and runs a test migration | Release hosting quirks (D-11), key handling |
 | **M2** | Bootable live ISO | CI-built ISO boots to a Plasma live session in UTM and in the headless smoke test | Emulation speed, `mkarchiso` in Actions |
 | **M3** | Installer + rollback | Scripted install with Btrfs layout, snapper, bootable snapshots, LTS fallback. A broken update is rolled back from the boot menu | Limine snapshot tooling (D-04) |
 | **M4** | Nightgrid theme | Tokens extracted, generator working, all targets themed, screenshots committed | Chamfer limits without Kvantum (D-09) |
@@ -48,9 +50,9 @@ M1 comes first because every later milestone delivers through the channel. M2 an
 
 ### M1 in more detail
 
-1. `distro-keyring` with a throwaway CI key first, then Roben's real key.
-2. `distro-release`: os-release fields, version, `distro-channel`.
-3. `distro-migrate`: runner, state file, pacman hook, user unit, one test migration.
+1. `photon-keyring` with a throwaway CI key first, then Roben's real key.
+2. `photon-release`: os-release fields, version, `photon-channel`.
+3. `photon-migrate`: runner, state file, pacman hook, user unit, one test migration.
 4. `ci/`: clean-chroot build, `namcap`, sign, build database, publish to a channel.
 5. Workflows: per-commit dev build, testing build, manual promotion.
 6. Verification in CI: a clean Arch container adds the repo, installs the three packages, switches channel, receives an updated test package, runs the test migration.

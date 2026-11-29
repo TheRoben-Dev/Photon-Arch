@@ -1,0 +1,83 @@
+#!/usr/bin/bash
+# photon-migrate: run versioned, idempotent migrations.
+#
+#   photon-migrate --system    pending system migrations (root; pacman hook)
+#   photon-migrate --user      pending migrations for this user (login unit)
+#   photon-migrate --status    what is applied and what is pending
+#
+# A migration is an executable NNNN-name.sh under
+# /usr/share/photon/migrations/{system,user}/. They run in order. The first
+# failure stops the run; that migration is not marked applied and runs again
+# next time, so every migration must be safe to run more than once.
+set -uo pipefail
+
+DIR=${PHOTON_MIGRATIONS_DIR:-/usr/share/photon/migrations}
+
+log() {
+  printf '%s\n' "$*" >&2
+  if command -v logger >/dev/null 2>&1; then
+    logger -t photon-migrate -- "$*" 2>/dev/null || true
+  fi
+}
+
+state_file() {
+  case $1 in
+    system) echo "${PHOTON_STATE_DIR:-/var/lib/photon}/migrate/system.state" ;;
+    user) echo "${XDG_STATE_HOME:-$HOME/.local/state}/photon/migrate/user.state" ;;
+  esac
+}
+
+list() { # scope -> sorted migration paths
+  local f
+  for f in "$DIR/$1"/[0-9][0-9][0-9][0-9]-*.sh; do
+    [[ -x $f ]] && printf '%s\n' "$f"
+  done | sort
+}
+
+is_applied() { [[ -f $2 ]] && grep -qxF "$1" "$2"; }
+
+run_scope() {
+  local scope=$1 state id f rc pending=0
+  state=$(state_file "$scope")
+  if [[ $scope == system && $EUID -ne 0 ]]; then
+    log "system migrations need root"; return 1
+  fi
+  mkdir -p "$(dirname "$state")" || return 1
+  exec 9>"$state.lock"
+  if ! flock -w 120 9; then log "another photon-migrate is running"; return 1; fi
+  while IFS= read -r f; do
+    id=$(basename "$f" .sh)
+    is_applied "$id" "$state" && continue
+    pending=1
+    log "$scope migration $id: running"
+    PHOTON_MIGRATION_ID=$id PHOTON_MIGRATION_SCOPE=$scope "$f"
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+      log "$scope migration $id: FAILED (exit $rc). Stopping; later migrations were not run. It will be retried on the next run. Details: journalctl -t photon-migrate"
+      return 1
+    fi
+    printf '%s\n' "$id" >> "$state"
+    log "$scope migration $id: done"
+  done < <(list "$scope")
+  [[ $pending -eq 0 ]] || log "$scope migrations: up to date"
+  return 0
+}
+
+status() {
+  local scope state id f
+  for scope in system user; do
+    state=$(state_file "$scope")
+    echo "$scope:"
+    while IFS= read -r f; do
+      id=$(basename "$f" .sh)
+      if is_applied "$id" "$state"; then echo "  applied  $id"; else echo "  pending  $id"; fi
+    done < <(list "$scope")
+  done
+}
+
+case ${1:-} in
+  --system) run_scope system ;;
+  --user) run_scope user ;;
+  --status) status ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

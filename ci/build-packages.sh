@@ -1,0 +1,65 @@
+#!/usr/bin/bash
+# Build, check and sign every package into <outdir>.
+#
+#   ci/build-packages.sh <outdir>
+#
+# Environment:
+#   PHOTON_PKGVER, PHOTON_BUILD_ID  override the computed version / build id
+#   PHOTON_CI_TEST_MIGRATION=1      add a test migration (CI upgrade test only)
+#   BUILD_USER                      unprivileged user that runs makepkg (default: builder)
+#
+# Runs as root in a fresh Arch container, so each CI run is a clean build
+# environment. makepkg itself runs as BUILD_USER; signing happens afterwards
+# as root, so the key is never readable by the build.
+. "$(dirname "$0")/lib.sh"
+
+out=$(realpath -m "${1:?usage: build-packages.sh <outdir>}")
+: "${GNUPGHOME:?run ci/setup-signing.sh first}"
+fpr=$(<"$GNUPGHOME/photon-fpr")
+user=${BUILD_USER:-builder}
+pkgver=$(photon_pkgver)
+build_id=$(photon_build_id)
+mkdir -p "$out"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+msg "Building version $pkgver (build $build_id)"
+status=0
+for pkg in "${PACKAGES[@]}"; do
+  msg "$pkg"
+  cp -r "$ROOT/packages/$pkg" "$work/$pkg"
+  if [[ $pkg == photon-migrate ]]; then
+    if [[ ${PHOTON_CI_TEST_MIGRATION:-0} == 1 ]]; then
+      cat > "$work/$pkg/migrations/system/9999-ci-test.sh" <<'M'
+#!/usr/bin/bash
+# CI only: proves that an update delivers and runs a new migration.
+set -euo pipefail
+echo ran >> "${PHOTON_STATE_DIR:-/var/lib/photon}/ci-test-migration"
+M
+      chmod +x "$work/$pkg/migrations/system/9999-ci-test.sh"
+    fi
+    tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/migrations.tar" migrations
+  fi
+  chown -R "$user" "$work/$pkg"
+  (
+    cd "$work/$pkg"
+    # -d: the packages depend on each other and have no build dependencies.
+    runuser -u "$user" -- env PHOTON_PKGVER="$pkgver" PHOTON_BUILD_ID="$build_id" \
+      PKGDEST="$work/dest" PKGEXT=.pkg.tar.zst makepkg --force --nodeps --noconfirm --nosign
+    echo "-- namcap PKGBUILD"
+    PHOTON_PKGVER="$pkgver" namcap PKGBUILD | tee "$work/namcap-$pkg.txt"
+  )
+  for f in "$work"/dest/"$pkg"-"$pkgver"-*.pkg.tar.zst; do
+    echo "-- namcap $(basename "$f")"
+    namcap "$f" | tee -a "$work/namcap-$pkg.txt"
+    gpg --batch --yes --local-user "$fpr" --detach-sign --output "$f.sig" "$f"
+    gpg --batch --verify "$f.sig" "$f" 2>/dev/null || die "signature check failed for $f"
+    cp "$f" "$f.sig" "$out/"
+  done
+  if grep -q ' E: ' "$work/namcap-$pkg.txt"; then
+    echo "namcap reported errors for $pkg" >&2
+    status=1
+  fi
+done
+ls -l "$out"
+exit $status

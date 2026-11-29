@@ -1,0 +1,156 @@
+name: Build and verify
+
+# Every push and pull request: build, check and sign the packages, then prove
+# from a clean Arch container that the repository installs, switches channel,
+# upgrades and runs migrations.
+#
+# Publishing happens only with the real signing key (secret
+# PHOTON_GPG_PRIVATE_KEY), and only:
+#   - push to main            -> dev
+#   - nightly schedule (main) -> testing
+#   - manual run on main      -> the channel picked (dev or testing)
+# Stable is never published here; see promote.yml.
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Channel to publish to (main branch only)
+        type: choice
+        default: none
+        options: [none, dev, testing]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build, check and sign
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    outputs:
+      ephemeral: ${{ steps.signing.outputs.ephemeral }}
+      pkgver: ${{ steps.build.outputs.pkgver }}
+    env:
+      GNUPGHOME: /root/photon-gnupg
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed git namcap
+          useradd -m builder
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Trust the checkout
+        run: git config --global --add safe.directory '*'
+      - name: Signing key
+        id: signing
+        env:
+          PHOTON_GPG_PRIVATE_KEY: ${{ secrets.PHOTON_GPG_PRIVATE_KEY }}
+          PHOTON_GPG_PASSPHRASE: ${{ secrets.PHOTON_GPG_PASSPHRASE }}
+        run: |
+          ci/setup-signing.sh
+          echo "ephemeral=$(cat "$GNUPGHOME/photon-ephemeral")" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Signing key"
+            echo "Fingerprint: \`$(cat "$GNUPGHOME/photon-fpr")\`"
+            if [ "$(cat "$GNUPGHOME/photon-ephemeral")" = 1 ]; then
+              echo "Throwaway key: this run cannot publish."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build packages
+        id: build
+        run: |
+          . ci/lib.sh
+          ver=$(photon_pkgver)
+          echo "pkgver=$ver" >> "$GITHUB_OUTPUT"
+          ci/build-packages.sh out/pkgs
+      - name: Build the next version for the upgrade test
+        run: |
+          . ci/lib.sh
+          PHOTON_PKGVER="$(photon_pkgver).1" PHOTON_CI_TEST_MIGRATION=1 ci/build-packages.sh out/pkgs-next
+      - name: Assemble repositories
+        run: |
+          # What would be published.
+          for c in dev testing stable; do ci/make-repo.sh "$c" out/pkgs "out/publish/$c"; done
+          # Test site: stable holds this version, testing and dev the next one.
+          ci/make-repo.sh stable out/pkgs out/site/repo-stable
+          ci/make-repo.sh testing out/pkgs-next out/site/repo-testing
+          ci/make-repo.sh dev out/pkgs-next out/site/repo-dev
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repos
+          path: |
+            out/publish
+            out/site
+          retention-days: 14
+
+  verify:
+    name: Verify from a clean Arch container
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: repos
+          path: out
+      - name: Install, switch channel, upgrade, migrate
+        run: bash ci/verify-repo.sh upgrade "file://$PWD/out/site"
+
+  publish:
+    name: Publish
+    needs: [build, verify]
+    if: >-
+      needs.build.outputs.ephemeral == '0' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-repo
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: repos
+          path: out
+      - name: Pick the channel
+        id: pick
+        run: |
+          case "${{ github.event_name }}" in
+            push) c=dev ;;
+            schedule) c=testing ;;
+            *) c="${{ inputs.publish }}" ;;
+          esac
+          echo "channel=$c" >> "$GITHUB_OUTPUT"
+      - name: Seed more stable channels that do not exist yet
+        run: |
+          # A channel's pacman config lists every more stable repo below it, so
+          # those must exist. The first publish creates them with this build.
+          # After that, testing and stable only ever change through their own
+          # publish and promote steps.
+          for c in stable testing; do
+            [ "$c" = "${{ steps.pick.outputs.channel }}" ] && break
+            if ! gh release view "repo-$c" >/dev/null 2>&1; then
+              bash ci/publish.sh "$c" "out/publish/$c"
+            fi
+          done
+      - name: Publish ${{ steps.pick.outputs.channel }}
+        run: bash ci/publish.sh "${{ steps.pick.outputs.channel }}" "out/publish/${{ steps.pick.outputs.channel }}"
+      - name: Summary
+        run: echo "Published version ${{ needs.build.outputs.pkgver }} to **${{ steps.pick.outputs.channel }}**." >> "$GITHUB_STEP_SUMMARY"

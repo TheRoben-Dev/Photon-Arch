@@ -1,0 +1,10 @@
+NAME="Photon Orchestrator"
+PRETTY_NAME="Photon Orchestrator"
+ID=photon-orchestrator
+ID_LIKE=arch
+VERSION_ID=@VERSION@
+BUILD_ID=@BUILD_ID@
+ANSI_COLOR="38;2;243;230;0"
+HOME_URL="https://github.com/TheRoben-Dev/Photon-Arch"
+DOCUMENTATION_URL="https://github.com/TheRoben-Dev/Photon-Arch/tree/main/docs"
+BUG_REPORT_URL="https://github.com/TheRoben-Dev/Photon-Arch/issues"
