@@ -6,11 +6,11 @@
 #      session only calls them on Valve boards)
 #   2. photon.patch: the session does not delete games when the disk is
 #      nearly full, and steam-set-session checks its argument
-#   3. pkgrel carries a ".photon" suffix so it never looks like CachyOS's build
+#   3. pkgrel is 3.1 (CachyOS: 3), so it never looks like CachyOS's build
 
 pkgname=gamescope-session-cachyos
 pkgver=1.1.6
-pkgrel=3.photon1
+pkgrel=3.1
 pkgdesc="Steam Big Picture session based on gamescope from SteamOS"
 arch=('any')
 url="https://github.com/CachyOS/gamescope-session"

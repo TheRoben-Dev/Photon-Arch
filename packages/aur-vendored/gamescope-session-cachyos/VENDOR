@@ -2,4 +2,4 @@ source: https://github.com/CachyOS/CachyOS-PKGBUILDS/tree/master/handheld/gamesc
 upstream_commit: d98e8dfd09d9cd817df54fb4f9f2b670f507ef11
 upstream_commit_date: 2026-11-29
 vendored: 2026-11-29
-modified: yes (jupiter-hw-support dependency removed, photon.patch added, pkgrel suffix)
+modified: yes (jupiter-hw-support dependency removed, photon.patch added, pkgrel 3.1)

@@ -30,6 +30,7 @@ for dir in "$ROOT"/packages/aur-vendored/*/ "$ROOT"/packages/*-bin/; do
   work=$(mktemp -d); chmod 755 "$work"
   cp -r "$dir" "$work/$pkg"; chown -R "$user" "$work"
   mapfile -t want < <(cd "$work/$pkg" && runuser -u "$user" -- env PKGDEST="$cache" PKGEXT=.pkg.tar.zst makepkg --packagelist)
+  (( ${#want[@]} )) || die "$pkg: makepkg could not read the PKGBUILD (run 'makepkg --packagelist' in $dir)"
   missing=0
   for f in "${want[@]}"; do [[ -f $f ]] || missing=1; done
   if (( missing )); then
