@@ -90,7 +90,11 @@ if [[ $base == file://* ]]; then
   bad=$(mktemp -d); chmod 755 "$bad"
   cp -r "$src/repo-stable" "$bad/repo-stable"
   pkg=$(ls "$bad"/repo-stable/photon-migrate-*.pkg.tar.zst | head -1)
-  printf 'x' >> "$pkg"
+  # Change one byte in the middle without changing the size, so only the
+  # signature (not the size check) can catch it.
+  size=$(stat -c %s "$pkg")
+  printf '\\x00' | dd of="$pkg" bs=1 seek=$((size / 2)) conv=notrunc status=none
+  cmp -s "$pkg" "$src/repo-stable/$(basename "$pkg")" && printf '\\xff' | dd of="$pkg" bs=1 seek=$((size / 2)) conv=notrunc status=none
   rm -f /var/cache/pacman/pkg/photon-migrate-*
   echo "file://$bad" > /etc/photon/repo-base-url
   photon-channel set stable
