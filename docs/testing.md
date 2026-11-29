@@ -139,4 +139,19 @@ If the screen stays black after the boot menu, pick the **safe graphics** entry 
 
 ## Hardware checklist
 
-To be written at M8.
+More is added at M8 (NVIDIA, Game Mode, suspend).
+
+### AirPlay (M6)
+
+Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPlay speaker (HomePod, Apple TV, AirPort Express or a receiver).
+
+- [ ] `photon-airplay status` shows audio and screen `active`, nqptp and avahi `active`.
+- [ ] The computer appears twice in the AirPlay menu of an iPhone: `<host>` (speaker) and `<host> Screen`.
+- [ ] Music played to `<host>` comes out of the default output, in sync with a second AirPlay speaker in the same group.
+- [ ] Volume from the phone works, and the stream shows as "AirPlay" in Plasma's volume applet.
+- [ ] Screen Mirroring to `<host> Screen` opens full screen, with sound, and closes when mirroring stops.
+- [ ] With `AIRPLAY_SCREEN_PIN` set, the phone asks for the PIN once and not again after a reboot.
+- [ ] Both at once: mirroring from one device while another plays music.
+- [ ] After "AirPlay" in the application menu turns a receiver off, it disappears from the phone within a minute.
+- [ ] AirPlay speakers on the network appear as outputs in Plasma's volume applet, and playing to one works.
+- [ ] The same in Game Mode (M7): both receivers are reachable while the gamescope session runs.

@@ -1,0 +1,14 @@
+[Unit]
+Description=AirPlay audio receiver (shairport-sync)
+Documentation=man:shairport-sync(1)
+After=pipewire.service wireplumber.service pipewire-pulse.service
+Wants=pipewire.service
+
+[Service]
+ExecCondition=/usr/bin/photon-airplay enabled audio
+ExecStart=/usr/bin/photon-airplay run audio
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

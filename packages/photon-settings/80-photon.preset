@@ -14,3 +14,9 @@ enable fstrim.timer
 # old snapshots.
 enable limine-snapper-sync.service
 enable snapper-cleanup.timer
+# AirPlay (photon-airplay): discovery, the timing service that AirPlay 2
+# needs, and the one-time firewall rule. The receivers themselves are user
+# services.
+enable avahi-daemon.service
+enable nqptp.service
+enable photon-airplay-firewall.service

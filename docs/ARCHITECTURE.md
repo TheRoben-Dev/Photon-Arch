@@ -132,8 +132,8 @@ PipeWire and WirePlumber, per user. AirPlay:
 | Receive screen | UxPlay, distinct name and ports | User service, toggleable (D-08) |
 | Send to speakers | PipeWire RAOP discovery (`pipewire-zeroconf`) | User PipeWire |
 | Discovery | Avahi | System service |
-| Firewall | Named firewalld service, enabled on trusted zones | System |
-| Settings | One module writing `/etc/photon/airplay.conf`, from which unit configs are generated | User, with polkit for the system file |
+| Firewall | Named firewalld service, accepted from private source addresses only | System, added once |
+| Settings | `photon-airplay`: packaged defaults, optional `/etc/photon/airplay.conf`, per-user `~/.config/photon/airplay.conf`; unit configurations are generated from them at start | User (no root needed for a user's own choices) |
 
 ## Windows apps
 
@@ -165,7 +165,7 @@ Generated files are committed so reviews show visual changes as diffs, and CI fa
 
 - No secrets in the repository. Signing key and tokens are Actions secrets.
 - The repository is public, so the same applies to anything written in issues, docs and logs.
-- firewalld on by default. mDNS and AirPlay are allowed only on trusted zones.
+- firewalld on by default. AirPlay is accepted only from private source addresses (`packages/photon-airplay/README.md`).
 - Tailscale is installed but not joined.
 - Downloaded Windows executables never run automatically.
 - Autologin is a deliberate trade for passwordless session switching. The lock screen and disk encryption remain available; encryption is an installer option to design at M3.

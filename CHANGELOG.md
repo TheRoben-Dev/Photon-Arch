@@ -4,6 +4,15 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### M6: AirPlay (started 2026-11-29, in progress)
+
+- `photon-airplay`: AirPlay 2 audio receiver (shairport-sync 5 with the PipeWire back end, as a user service), screen mirroring receiver (UxPlay as `<host> Screen` on ports 7200 to 7202, with its own device ID), and AirPlay speakers as sound outputs (PipeWire RAOP discovery). In the default install.
+- One settings tool for all three: `photon-airplay` (`status`, `set`, `apply`) and an "AirPlay" entry in the application menu. A user's choices need no root.
+- firewalld service `photon-airplay`, added once and only for senders with private addresses. `avahi-daemon` and `nqptp` are enabled by the Photon preset.
+- UxPlay 1.73.7 is vendored from the AUR (`packages/aur-vendored/uxplay`); it is not in the Arch repositories.
+- CI: a "Package facts" workflow prints what the Arch repositories hold (the build sandbox cannot reach the mirrors), and the install test has an AirPlay phase (`ci/vm/airplay.sh`).
+- Hardware checklist for AirPlay in `docs/testing.md`. Nothing with a real Apple device is verified yet.
+
 ### M5: app integration (started 2026-11-29, in progress)
 
 - App packages built from pinned release artifacts, nothing compiled: `nightgrid-bin` 1.27.1 (from the `.deb`), `lightcone-bin` 0.12.0-test.83 (only test builds exist), `savefile-bin` 0.54.0, `luma-modman-bin` 0.25.2, `scanline-bin` 0.13.3. Each has a launcher on `PATH`, a desktop entry, an icon, AppStream metadata, its licence files, and the marker `/usr/share/<app>/packaged`.

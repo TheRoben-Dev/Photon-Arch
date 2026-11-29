@@ -1,0 +1,14 @@
+[Unit]
+Description=AirPlay screen mirroring receiver (UxPlay)
+Documentation=man:uxplay(1)
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service
+
+[Service]
+ExecCondition=/usr/bin/photon-airplay enabled screen
+ExecStart=/usr/bin/photon-airplay run screen
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

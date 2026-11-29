@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>AirPlay (Photon)</short>
+  <description>AirPlay 2 audio (shairport-sync with NQPTP), AirPlay screen mirroring (UxPlay on ports 7200 to 7202) and the reply ports PipeWire uses when playing to AirPlay speakers. The 32768 to 60999 range is what shairport-sync needs for AirPlay 2 sessions.</description>
+  <!-- shairport-sync -->
+  <port protocol="tcp" port="3689"/>
+  <port protocol="tcp" port="5000"/>
+  <port protocol="tcp" port="7000"/>
+  <port protocol="udp" port="6000-6009"/>
+  <port protocol="tcp" port="32768-60999"/>
+  <port protocol="udp" port="32768-60999"/>
+  <!-- NQPTP (PTP timing for AirPlay 2) -->
+  <port protocol="udp" port="319-320"/>
+  <!-- UxPlay -->
+  <port protocol="tcp" port="7200-7202"/>
+  <port protocol="udp" port="7200-7202"/>
+  <!-- Discovery -->
+  <include service="mdns"/>
+</service>

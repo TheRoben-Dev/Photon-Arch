@@ -1,0 +1,12 @@
+[Unit]
+Description=Let AirPlay through the firewall (once)
+After=firewalld.service
+Wants=firewalld.service
+ConditionPathExists=!/var/lib/photon/airplay-firewall-applied
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-airplay firewall
+
+[Install]
+WantedBy=multi-user.target

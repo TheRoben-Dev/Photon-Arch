@@ -1,0 +1,10 @@
+[Unit]
+Description=AirPlay sending: apply the on/off setting before PipeWire starts
+Before=pipewire.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-airplay sync-send
+
+[Install]
+WantedBy=pipewire.service

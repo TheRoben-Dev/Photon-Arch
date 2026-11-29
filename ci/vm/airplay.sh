@@ -1,0 +1,91 @@
+#!/usr/bin/bash
+# AirPlay check for ci/install-test.sh. Runs as root inside the installed
+# system once the desktop is up.
+#
+# Enforced: the system services run, the firewall rules were added once, the
+# audio receiver (shairport-sync) listens and is advertised, and switching a
+# receiver off and on in the settings works.
+# Reported only: the screen receiver (UxPlay may refuse a VM without a GPU)
+# and RAOP discovery in PipeWire. Nothing here proves that an Apple device
+# can play to it; that is on the hardware checklist (docs/testing.md).
+set -u
+phase=${1:-airplay}
+out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
+say() { printf 'PHOTON_TEST_%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+dump() { cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true; }
+fail() {
+  say "FAIL $phase: $*"
+  journalctl -b --no-pager -n 25 _COMM=shairport-sync _COMM=nqptp _COMM=uxplay _COMM=photon-airplay 2>/dev/null | dump
+  exit 1
+}
+
+user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
+uid=$(id -u "$user")
+as_user() {
+  runuser -u "$user" -- env "HOME=$(getent passwd "$user" | cut -d: -f6)" "USER=$user" PATH=/usr/bin \
+    "XDG_RUNTIME_DIR=/run/user/$uid" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" "$@"
+}
+listening() { ss -H -ltn "sport = :$1" 2>/dev/null | grep -q .; }
+wait_for() { # wait_for <seconds> <command...>
+  local n=$1; shift
+  for _ in $(seq "$n"); do "$@" && return 0; sleep 1; done
+  return 1
+}
+not() { ! "$@"; }
+
+for unit in avahi-daemon.service nqptp.service firewalld.service; do
+  wait_for 30 systemctl -q is-active "$unit" || fail "$unit is not running"
+done
+
+# Firewall: added once, for private source addresses.
+wait_for 30 test -e /var/lib/photon/airplay-firewall-applied || fail "the firewall rules were not applied"
+rules=$(firewall-cmd --list-rich-rules 2>/dev/null | grep -c 'service name="photon-airplay"')
+[[ $rules -eq 6 ]] || fail "expected 6 firewall rules for AirPlay, found $rules"
+firewall-cmd --info-service=photon-airplay 2>/dev/null | grep -q '7000/tcp' || fail "firewalld does not know the photon-airplay service"
+
+# Audio receiver.
+wait_for 45 listening 7000 || { as_user systemctl --user status photon-airplay-audio.service 2>&1 | tail -n 12 | dump; fail "the audio receiver does not listen on TCP 7000"; }
+as_user systemctl --user -q is-active photon-airplay-audio.service || fail "photon-airplay-audio.service is not active"
+host=$(hostnamectl hostname)
+found=$(timeout 20 avahi-browse -t -p _airplay._tcp 2>/dev/null | cut -d';' -f4 | sort -u | tr '\n' ',')
+say "INFO airplay: advertised as: ${found:-nothing}"
+grep -qF "$host" <<<"$found" || fail "the audio receiver is not advertised (looked for $host)"
+say "INFO airplay: audio receiver $(pacman -Q shairport-sync | cut -d' ' -f2) listening on 7000, firewall rules $rules"
+
+# Screen receiver: report.
+if wait_for 20 listening 7200; then
+  say "INFO airplay: screen receiver listening on 7200"
+  screen=up
+else
+  screen=down
+  say "INFO airplay: screen receiver NOT listening: $(as_user systemctl --user is-active photon-airplay-screen.service 2>&1)"
+  as_user journalctl --user -b --no-pager -n 8 -u photon-airplay-screen.service 2>/dev/null | dump
+fi
+
+# Sending: is RAOP discovery loaded in the user's PipeWire?
+if as_user pw-cli ls Module 2>/dev/null | grep -q raop-discover; then
+  say "INFO airplay: PipeWire RAOP discovery loaded"
+else
+  say "INFO airplay: PipeWire RAOP discovery NOT loaded ($(ls /usr/lib/pipewire-0.3/ 2>/dev/null | grep -c raop) raop modules installed)"
+fi
+
+# Settings: switch the audio receiver off and on again.
+as_user photon-airplay set AIRPLAY_AUDIO no || fail "photon-airplay set failed"
+as_user photon-airplay apply
+wait_for 20 not listening 7000 || fail "the audio receiver still listens after AIRPLAY_AUDIO=no"
+state=$(as_user systemctl --user is-failed photon-airplay-audio.service 2>&1)
+[[ $state != failed ]] || fail "switching the receiver off left the service failed"
+as_user photon-airplay set AIRPLAY_AUDIO yes
+as_user photon-airplay set AIRPLAY_NAME 'Photon Test'
+as_user photon-airplay apply
+wait_for 45 listening 7000 || fail "the audio receiver did not come back after AIRPLAY_AUDIO=yes"
+found=""
+for _ in 1 2 3; do
+  found=$(timeout 15 avahi-browse -t -p _airplay._tcp 2>/dev/null | cut -d';' -f4 | sort -u | tr '\n' ',')
+  grep -q 'Photon.*Test' <<<"$found" && break
+  sleep 3
+done
+grep -q 'Photon.*Test' <<<"$found" || fail "the new name is not advertised (found: $found)"
+say "INFO airplay: off/on and rename work; advertised as: $found; screen=$screen"
+as_user photon-airplay status 2>&1 | dump
+say "PASS $phase"

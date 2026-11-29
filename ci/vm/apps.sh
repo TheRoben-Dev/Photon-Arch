@@ -16,10 +16,15 @@ dump() { cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null
 user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
 uid=$(id -u "$user")
 run=/run/user/$uid
-display=$(basename "$(ls "$run"/wayland-? 2>/dev/null | head -n1)")
+# The session's own environment (Wayland and XWayland displays, D-Bus, X
+# authority), taken from plasmashell: Savefile's toolkit needs DISPLAY.
+envfile=/run/photon-test-env
+tr '\0' '\n' < "/proc/$(pgrep -u "$user" -x plasmashell | head -n1)/environ" 2>/dev/null \
+  | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]+|LANG|LC_[A-Z]+|HOME|USER|PATH|QT_[A-Z_]+|KDE_[A-Z_]+)=' > "$envfile"
+display="$(sed -n 's/^WAYLAND_DISPLAY=//p' "$envfile") x11=$(sed -n 's/^DISPLAY=//p' "$envfile")"
 as_user() {
-  runuser -u "$user" -- env XDG_RUNTIME_DIR="$run" WAYLAND_DISPLAY="$display" \
-    DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus" XDG_SESSION_TYPE=wayland "$@"
+  local -a vars; mapfile -t vars < "$envfile"
+  runuser -u "$user" -- env -i "${vars[@]}" "$@"
 }
 say "INFO apps: user=$user display=${display:-none} installed: $(pacman -Qq | grep -- '-bin$' | tr '\n' ' ')"
 
@@ -45,7 +50,8 @@ launch() { # launch <name> <seconds> <command...>
     wait "$pid"; rc=$?
     say "INFO app $name: exited $rc"
   fi
-  grep -av '^[[:space:]]*$' "$log" | tail -n 6 | dump
+  grep -a -m2 -i 'exception\|error' "$log" | dump
+  grep -av '^[[:space:]]*$' "$log" | tail -n 4 | dump
 }
 
 launch lightcone-probe 30 lightcone probe

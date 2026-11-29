@@ -208,6 +208,10 @@ jobs:
           cat out/smoke/result.txt 2>/dev/null || echo "no boot result"
           echo "--- install test"
           cut -c1-300 out/install/result.txt 2>/dev/null || echo "no install result"
+          # The serial log is long. Print its end only when something failed.
+          if grep -qsx 'result=ok' out/smoke/result.txt && grep -qsx 'result=ok' out/install/result.txt; then
+            exit 0
+          fi
           echo "--- end of the serial log"
           if [ -f out/install/serial-tail.txt ]; then
             cut -c1-200 out/install/serial-tail.txt

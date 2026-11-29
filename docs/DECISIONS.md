@@ -134,7 +134,9 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Trade-off.** No AirPlay receiver at the login screen or before login. With autologin this is not noticeable.
 
-**To verify at M6.** Whether Arch's build includes the MPRIS or D-Bus interface (the package page lists no D-Bus runtime dependency, so probably not). If missing, vendor a rebuild with it enabled.
+**Verified at M6 (2026-11-29, CI "Package facts" run 46309147564).** Arch's `shairport-sync` 5.0.4-4 reports `AirPlay2-smi10-OpenSSL-Avahi-dns_sd-ALSA-jack-PulseAudio-PipeWire-stdout-pipe-soxr-convolution-metadata-mqtt-dbus-mpris`: AirPlay 2, the PipeWire back end, D-Bus and MPRIS are all built in, so no rebuild is needed. The package ships both a system and a user unit; `nqptp` 1.2.8 ships a system unit with `DynamicUser=yes`. Photon uses its own user unit (`photon-airplay-audio`) with a generated configuration, and puts the D-Bus and MPRIS interfaces on the session bus, since a user service cannot own a name on the system bus.
+
+**Built as recommended.** The receivers are linked into the user targets by the package and switched in the settings (the unit asks `photon-airplay enabled audio` before it starts).
 
 ## D-08 · shairport-sync and UxPlay coexistence
 
@@ -144,7 +146,11 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Fallback.** If real-hardware testing shows the two confuse Apple clients, switch to an explicit mode (Speaker or Screen) in the settings UI. The config format allows either.
 
-**To verify at M6.** shairport-sync's exact AirPlay 2 ports (believed TCP 7000 and NQPTP UDP 319/320, not verified), the final port list for the firewalld service, and behaviour with an iPhone and a Mac.
+**Verified at M6 (2026-11-29, from the sources at the packaged versions).** shairport-sync 5.0.4 (`TROUBLESHOOTING.md`) lists for AirPlay 2: TCP 3689, 5000 and 7000, UDP 319 and 320 (NQPTP), UDP 6000 to 6009, mDNS, and TCP and UDP 32768 to 60999. UxPlay 1.73.7 with `-p n` uses TCP and UDP n, n+1, n+2; Photon uses 7200. `-m <mac>` gives UxPlay its own device ID, which Photon derives from the machine ID. UxPlay is not in the Arch repositories and is vendored from the AUR. PipeWire's RAOP sink binds its UDP control and timing ports from 6001 upwards.
+
+**Firewall.** One firewalld service (`photon-airplay`) with those ports, added once as rich rules that accept only private source addresses, because the 32768 to 60999 range is wide. This replaces "trusted zones only" from the plan: it works on a fresh install without the user assigning a zone. **For Roben to confirm**, the alternative is to enable it only in firewalld's `home` zone and pick that zone per network.
+
+**Not verified.** Behaviour with an iPhone and a Mac, and both receivers at once (hardware checklist in `docs/testing.md`).
 
 ## D-09 · Kvantum or Breeze-derived styling
 
