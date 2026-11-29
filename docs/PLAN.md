@@ -22,6 +22,7 @@ Then: the first push to `main` publishes dev and seeds testing and stable, and `
 - Lightcone: source is on its way, Godot-based like Luma. Re-check at each milestone (D-16).
 - Savefile must be able to clip. Interim capture through `gpu-screen-recorder`, upstream fix requested (D-16).
 - D-02 to D-15: recommendations stand unless Roben changes them.
+- Default keyboard layout is Swedish, on the live medium and on installs (Roben, 2026-11-29). Language stays English.
 
 Still needed from Roben: the real GPG signing key as Actions secrets (see `docs/signing.md`). Until then CI signs with a throwaway key and only the dev and testing channels are published.
 

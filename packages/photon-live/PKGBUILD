@@ -11,7 +11,7 @@ pkgdesc='Photon Orchestrator live session setup (live medium only)'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'systemd' 'shadow' 'sudo' 'polkit' 'pacman' 'procps-ng' 'plasma-login-manager')
+depends=('bash' 'systemd' 'shadow' 'sudo' 'polkit' 'pacman' 'procps-ng' 'plasma-login-manager' 'photon-settings')
 source=('photon-live-setup' 'photon-live-setup.service' 'photon-live-smoke' 'photon-live-smoke.service'
         'photon-live-pacman-init.service' 'etc-pacman.d-gnupg.mount' 'LICENSE')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')

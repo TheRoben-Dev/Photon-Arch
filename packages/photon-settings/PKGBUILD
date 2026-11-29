@@ -7,12 +7,18 @@ arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('bash' 'systemd' 'grep')
-source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'keyboard' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 80-photon.preset "$pkgdir/usr/lib/systemd/system-preset/80-photon.preset"
   install -Dm644 photon-presets.hook "$pkgdir/usr/share/libalpm/hooks/photon-presets.hook"
   install -Dm755 photon-apply-presets "$pkgdir/usr/lib/photon/photon-apply-presets"
+  # Default keyboard layout: Swedish. kxkbrc is the system-wide Plasma
+  # default (a user's own choice in System Settings overrides it); the
+  # "keyboard" file is what the live session and the installer read for the
+  # console keymap, which only /etc/vconsole.conf can hold.
+  install -Dm644 kxkbrc "$pkgdir/etc/xdg/kxkbrc"
+  install -Dm644 keyboard "$pkgdir/usr/share/photon/defaults/keyboard"
 }

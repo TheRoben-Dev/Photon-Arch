@@ -16,6 +16,14 @@ if [[ ! -s /etc/hostname ]]; then
 fi
 [[ -s /etc/locale.conf ]] || echo 'LANG=C.UTF-8' > /etc/locale.conf
 
+# Console keymap from the distro default (photon-settings).
+if [[ ! -s /etc/vconsole.conf && -r /usr/share/photon/defaults/keyboard ]]; then
+  # shellcheck source=/dev/null
+  . /usr/share/photon/defaults/keyboard
+  echo "KEYMAP=${CONSOLE_KEYMAP:-us}" > /etc/vconsole.conf
+  systemctl restart systemd-vconsole-setup.service 2>/dev/null || true
+fi
+
 mkdir -p /etc/plasmalogin.conf.d /etc/sudoers.d /etc/polkit-1/rules.d
 cat > /etc/plasmalogin.conf.d/90-photon-live.conf <<C
 [Autologin]

@@ -1,0 +1,4 @@
+# Distro default keyboard. Read by photon-live and by the installer.
+# XKB layout (graphical sessions) and console keymap (virtual consoles).
+XKB_LAYOUT=se
+CONSOLE_KEYMAP=sv-latin1
