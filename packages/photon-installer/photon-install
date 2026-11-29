@@ -325,6 +325,10 @@ step "Installing the boot loader"
 in_target limine-install --fallback
 in_target limine-update
 [[ -s $TARGET/boot/limine.conf ]] || die "the boot loader configuration was not written"
+# Boot menu colours and wallpaper (the package hook ran before limine.conf existed).
+if [[ -x $TARGET/usr/lib/photon/photon-limine-theme ]]; then
+  in_target /usr/lib/photon/photon-limine-theme || echo "warning: could not theme the boot menu"
+fi
 
 step "Taking the first snapshot"
 in_target snapper --no-dbus -c root create --description "Fresh install" --cleanup-algorithm number --userdata important=yes \

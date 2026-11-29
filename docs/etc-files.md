@@ -15,4 +15,5 @@ Photon Orchestrator ships its defaults under `/usr`. This lists every file under
 | `/etc/limine-entry-tool.d/10-photon.conf` | `photon-boot` (package file) | The tool's own `/etc/limine-entry-tool.conf` overrides anything under `/usr/share`, so defaults that must win over it sit here. `/etc/default/limine` still overrides both |
 | `/etc/pacman.d/mirrorlist` (one `Server` line) | migration `0003-pacman-mirror` | Only when no mirror is active |
 | `/etc/kernel/cmdline`, `/etc/fstab`, `/etc/hostname`, `/etc/locale.conf`, `/etc/vconsole.conf`, `/etc/localtime`, `/etc/X11/xorg.conf.d/00-keyboard.conf`, `/etc/snapper/configs/root`, `/etc/conf.d/snapper`, `/etc/plasmalogin.conf.d/10-autologin.conf` (optional) | `photon-install`, once | Per-machine configuration. Not owned by a package; the user's from then on |
+| `/etc/photon/no-boot-theme` (optional) | `photon-limine-theme --remove` | Marks that the user opted out of the boot menu theme |
 | `/etc/photon/repo-base-url` (optional) | The user or CI | Overrides the download location, for a mirror or for tests |

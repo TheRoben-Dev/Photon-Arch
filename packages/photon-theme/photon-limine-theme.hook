@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/share/photon/theme/limine.conf
+
+[Action]
+Description = Applying the Photon boot menu theme...
+When = PostTransaction
+Exec = /usr/lib/photon/photon-limine-theme

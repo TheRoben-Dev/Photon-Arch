@@ -102,6 +102,7 @@ finish() { # finish <stage> <log>
     echo "boot_seconds=${boot_took:-}"
     # The installer's own steps, then each boot of the installed system.
     tr -d '\r' < "$out/install-serial.log" | grep -a '^PHOTON_INSTALL_\(START\|OK\|FAIL\)\|^PHOTON_INSTALL_INFO ==> [A-Z][a-z]* the \|^PHOTON_INSTALL_INFO ==> \(Partitioning\|Done\)' | cut -c1-200 || true
+    echo "${menu:-}"
     for f in "$out"/boot-serial.log "$out"/rollback-*-serial.log; do
       if [[ -f $f ]]; then
         echo "--- $(basename "$f" -serial.log)"
@@ -133,6 +134,23 @@ echo "    installed in ${install_took}s"
 echo "==> Stage 2: first boot of the installed system"
 run_vm "$out/boot-serial.log" -no-reboot \
   -smbios "type=11,value=io.systemd.credential:photon.smoke=1"
+# The boot menu shows for 3 seconds. Sample the screen while it does and keep
+# the frame that matches the Nightgrid palette best (reported, not enforced:
+# the timing depends on the firmware).
+menu="boot-menu: no frame captured"
+for i in $(seq 14); do
+  echo "screendump $out/menu-$i.ppm" | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true
+  sleep 0.5
+done
+best=0
+for f in "$out"/menu-*.ppm; do
+  [[ -s $f ]] || continue
+  line=$(python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1) || true
+  pct=$(sed -n 's/.*surface=\([0-9]*\).*/\1/p' <<<"$line"); pct=${pct:-0}
+  if (( pct >= best )); then best=$pct; menu="boot-menu: $(basename "$f" .ppm) $line"; fi
+done
+rm -f "$out"/menu-*.ppm
+echo "    $menu"
 wait_for "$out/boot-serial.log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" boot.png
 boot_took=$took
 [[ $result == ok ]] && sleep 20

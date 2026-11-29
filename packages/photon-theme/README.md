@@ -18,6 +18,7 @@ The Nightgrid look for Plasma, generated from Nightgrid's design tokens (D-09). 
 | Grid wallpapers, 3840x2160 | `/usr/share/wallpapers/Photon*/` |
 | Look-and-feel package | `/usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/` |
 | System defaults | `/etc/xdg/kdeglobals`, `/etc/xdg/konsolerc`, `/etc/xdg/ksplashrc` |
+| Boot menu options and wallpaper, applied to `limine.conf` by `photon-limine-theme` | `/usr/share/photon/theme/limine.conf`, `boot-wallpaper.png` |
 | The tokens, for tests and other packages | `/usr/share/photon/theme/` |
 
 Widgets keep the Breeze style with Nightgrid colours; GTK apps follow through Plasma's own GTK colour sync. Splash and lock screen fall back to Breeze, tinted by the colour scheme.
@@ -33,4 +34,4 @@ Commit `tokens.json`. The next package build carries the new palette to every sy
 
 ## Not done yet
 
-Aurorae window decoration with chamfered corners, boot menu colours, Plymouth, and the login screen background.
+Aurorae window decoration with chamfered corners, Plymouth, and the login screen background.

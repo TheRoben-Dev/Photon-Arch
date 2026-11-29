@@ -217,6 +217,33 @@ def wallpaper(c, width, height):
     return png(width, height, rows())
 
 
+# --- Boot menu ---------------------------------------------------------------
+
+def limine(c):
+    """Global options for limine.conf; photon-limine-theme puts them in place."""
+    def h(color):
+        return color.lstrip("#")
+    normal = [c["bg-2"], c["danger"], c["ok"], c["accent"], c["cyan"], c["magenta"], c["mint"], c["text-1"]]
+    bright = [c["text-1"], c["magenta"], c["ok"], c["accent"], c["cyan"], c["magenta"], c["mint"], c["text-0"]]
+    opts = {
+        "interface_branding": "Photon Orchestrator",
+        "interface_branding_colour": h(c["accent"]),
+        "interface_help_colour": h(c["text-1"]),
+        "interface_help_colour_bright": h(c["cyan"]),
+        "term_palette": ";".join(h(x) for x in normal),
+        "term_palette_bright": ";".join(h(x) for x in bright),
+        # TTRRGGBB: half transparent, so the grid shows behind the menu.
+        "term_background": "80" + h(c["bg-0"]),
+        "term_foreground": h(c["text-0"]),
+        "term_background_bright": h(c["bg-2"]),
+        "term_foreground_bright": h(c["text-0"]),
+        "wallpaper": "boot():/photon/boot-wallpaper.png",
+        "wallpaper_style": "stretched",
+        "backdrop": h(c["bg-0"]),
+    }
+    return "\n".join(f"{k}: {v}" for k, v in opts.items())
+
+
 # --- Everything --------------------------------------------------------------
 
 def write(root, rel, data):
@@ -303,6 +330,9 @@ def main():
         ("WM", {"activeFont": qfont(display, 12, 600)}),
     ]))
     write(root, "etc/xdg/ksplashrc", ini([("KSplash", {"Engine": "KSplashQML", "Theme": "org.kde.breeze.desktop"})]))
+
+    write(root, "usr/share/photon/theme/limine.conf", limine(c))
+    write(root, "usr/share/photon/theme/boot-wallpaper.png", wallpaper(c, 1920, 1080))
 
     # For tests and for other packages that need the palette at run time.
     write(root, "usr/share/photon/theme/tokens.json", json.dumps(tokens, indent=2))

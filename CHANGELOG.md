@@ -9,6 +9,7 @@ All notable changes to this project. Newest first.
 - `packages/photon-theme/tokens.json`: the design tokens of Nightgrid v1.27.1 (three built-in themes, fonts, chamfer sizes), written by `extract-tokens.py` from a Nightgrid checkout.
 - `generate.py` builds every theme file from the tokens at package build time: KDE colour schemes, Konsole colour schemes and a default profile (same ANSI mapping as Nightgrid's terminal), a 4K grid wallpaper per theme, the look-and-feel package `org.photon.nightgrid.desktop`, and the system defaults in `/etc/xdg` that select them. Nightgrid is the default; Ice and Bloodline are installed as alternatives.
 - `photon-theme` ships Rajdhani (OFL 1.1, from google/fonts, checksums pinned) for window titles. `photon-desktop` depends on the theme.
+- Boot menu: `photon-limine-theme` writes the palette, branding and a grid wallpaper into one marked block of `limine.conf` (pacman hook on theme updates, and the installer after it creates the boot menu). `photon-limine-theme --remove` opts out.
 - CI: the live ISO boot test now also checks the screenshot against the palette (`ci/check-theme.py`), so a desktop that came up with stock Breeze colours fails the run.
 
 ### M3: installer and rollback (started 2026-11-29, in progress)
