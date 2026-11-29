@@ -6,7 +6,14 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISION
 
 ## Status
 
-M0 reviewed on 2026-11-29. **M1 in progress.**
+M0 reviewed on 2026-11-29. **M1: code complete and verified in CI with a throwaway key. Not yet published.**
+
+M1 is finished when two things from Roben are in place and the first real publish has been checked:
+
+1. A `main` branch (the repository started empty, so the only branch is the working branch).
+2. The signing key secrets (`docs/signing.md`).
+
+Then: the first push to `main` publishes dev and seeds testing and stable, and `ci/verify-repo.sh smoke` is run against the real release URL.
 
 ## Decided on 2026-11-29
 
