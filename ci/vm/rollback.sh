@@ -27,6 +27,8 @@ update)
   in_snapshot && fail "booted from a snapshot, expected the normal system"
   mkdir -p "$state"
   before=$(version); echo "$before" > "$state/version-before"
+  # The update comes from the test site that the host serves.
+  mkdir -p /etc/photon; echo "http://10.0.2.2:8037" > /etc/photon/repo-base-url
   photon-channel set testing > /dev/null || fail "could not switch channel"
   pacman -Syu --noconfirm > /run/photon-test-update.log 2>&1 || { tail -n 40 /run/photon-test-update.log | dump; fail "pacman -Syu failed"; }
   after=$(version)

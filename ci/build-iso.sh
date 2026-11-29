@@ -42,6 +42,13 @@ rm "$work/profile/pacman.conf.in"
 # Provider choices must be install targets (see providers.txt).
 grep -v '^#' "$ROOT/packages/photon-desktop/providers.txt" >> "$work/profile/packages.x86_64"
 
+# The medium carries the signed repository it was built from; photon-install
+# installs from it, so an ISO always installs its own version.
+install -d "$work/profile/airootfs/usr/share/photon/iso-repo"
+cp "$repo"/*.pkg.tar.zst "$repo"/*.pkg.tar.zst.sig "$repo"/photon.db "$repo"/photon.db.sig \
+   "$repo"/photon.files "$repo"/photon.files.sig "$work/profile/airootfs/usr/share/photon/iso-repo/"
+du -sh "$work/profile/airootfs/usr/share/photon/iso-repo"
+
 msg "Building ISO version $ver"
 PHOTON_ISO_VERSION=$ver mkarchiso -v -w "$work/build" -o "$out" "$work/profile"
 

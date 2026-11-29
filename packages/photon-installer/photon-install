@@ -23,12 +23,14 @@
 #   KERNELS="linux-zen linux-lts"
 #   EXTRA_PACKAGES="..."
 #   KERNEL_CMDLINE_EXTRA="..."
-#   REPO_BASE_URL=...        fetch the Photon repos from here (mirrors, CI)
+#   REPO_BASE_URL=...        fetch the Photon repos from here instead of
+#                            from the installation medium (mirrors, CI)
 set -euo pipefail
 
 TARGET=/mnt/photon-target
 LOG=/var/log/photon-install.log
 DEFAULTS=/usr/share/photon/defaults
+ISO_REPO=/usr/share/photon/iso-repo
 
 die() { printf '\nphoton-install: %s\n' "$*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
@@ -214,11 +216,30 @@ headers=()
 for k in $KERNELS; do headers+=("$k-headers"); done
 providers=()
 [[ -r $DEFAULTS/desktop-providers ]] && mapfile -t providers < <(grep -v -e '^#' -e '^[[:space:]]*$' "$DEFAULTS/desktop-providers")
-pacman -Sy >/dev/null
+# Where the Photon packages come from: REPO_BASE_URL if given, otherwise the
+# signed copy on the live medium, so that a medium installs exactly the
+# version it was built from. The published channel is the last resort. The
+# installed system follows its channel for updates in every case.
+pacconf=/etc/pacman.conf
+if [[ -z $REPO_BASE_URL && -f $ISO_REPO/photon.db ]]; then
+  echo "Photon packages: from the installation medium ($ISO_REPO)"
+  pacconf=$(mktemp /run/photon-install-pacman.XXXXXX)
+  awk -v dir="$ISO_REPO" '
+    $0 == "Include = /etc/pacman.d/photon-repos.conf" { next }
+    !done && /^\[[^]]+\]/ && $0 != "[options]" {
+      print "[photon]"; print "SigLevel = Required"; print "Server = file://" dir; print ""
+      done = 1
+    }
+    { print }' /etc/pacman.conf > "$pacconf"
+  grep -q '^\[photon\]' "$pacconf" || die "could not prepare the pacman configuration"
+else
+  echo "Photon packages: from ${REPO_BASE_URL:-the published channel}"
+fi
+pacman --config "$pacconf" -Sy >/dev/null
 # -K: the new system gets its own pacman keyring instead of a copy of the
 # live session's.
 # shellcheck disable=SC2086
-pacstrap -K "$TARGET" base $KERNELS "${headers[@]}" linux-firmware amd-ucode intel-ucode \
+pacstrap -C "$pacconf" -K "$TARGET" base $KERNELS "${headers[@]}" linux-firmware amd-ucode intel-ucode \
   photon-desktop photon-boot "${providers[@]}" $EXTRA_PACKAGES
 
 # ------------------------------------------------------------ configuration

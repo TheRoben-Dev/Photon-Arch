@@ -5,10 +5,11 @@
 #
 #   ci/install-test.sh <iso> <site dir> <outdir>
 #
-# <site dir> holds the channels as release tags (repo-stable, repo-testing,
-# repo-dev), as made for the upgrade test. It is served over HTTP to the VM,
-# so the install uses this commit's packages instead of the published ones.
-# Arch packages come from the real mirrors.
+# The install takes the Photon packages from the ISO itself, like a real
+# install; Arch packages come from the real mirrors. <site dir> holds the
+# channels as release tags (repo-stable, repo-testing, repo-dev), as made for
+# the upgrade test. It is served over HTTP to the VM (port 8037, also named
+# in ci/vm/rollback.sh) and provides the update for the rollback test.
 #
 # Leaves in <outdir>: *-serial.log, *.png,
 # result.txt, serial-tail.txt. Needs KVM to finish in reasonable time.
@@ -53,7 +54,6 @@ HOSTNAME=photon-ci
 USERNAME=tester
 PASSWORD=tester
 AUTOLOGIN=yes
-REPO_BASE_URL=http://10.0.2.2:$port
 KERNEL_CMDLINE_EXTRA="console=tty0 console=ttyS0,115200"
 C
 )
@@ -128,7 +128,7 @@ if [[ $result == ok ]]; then
 fi
 stop_vm
 [[ $result == ok ]] || { finish install "$out/install-serial.log"; exit 1; }
-echo "    installed in ${install_took}s; packages served to the VM: $(grep -c 'GET .*\.pkg\.tar\.zst ' "$out/http.log" || true)"
+echo "    installed in ${install_took}s"
 
 echo "==> Stage 2: first boot of the installed system"
 run_vm "$out/boot-serial.log" -no-reboot \

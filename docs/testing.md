@@ -82,10 +82,12 @@ What this proves: the medium boots under UEFI, the login manager autologs the li
 
 `ci/install-test.sh <iso> <site dir> <outdir>`, same job:
 
-1. Serves this commit's channels to the VM over HTTP and boots the ISO with an empty 40 GB virtual disk. The VM gets a `photon-install` config as the systemd credential `photon.autoinstall`; `photon-autoinstall.service` on the live medium (virtual machines only, and only with that credential) runs the installer and writes `PHOTON_INSTALL_OK` or the end of the log to the serial port, then powers off.
+1. Boots the ISO with an empty 40 GB virtual disk. The installer takes the Photon packages from the ISO, as in a real install. The VM gets a `photon-install` config as the systemd credential `photon.autoinstall`; `photon-autoinstall.service` on the live medium (virtual machines only, and only with that credential) runs the installer and writes `PHOTON_INSTALL_OK` or the end of the log to the serial port, then powers off.
 2. Boots the disk with the same UEFI variables and the credential `photon.smoke`, and waits for the desktop of the installed system. The marker lines report the root mount, kernels, boot entries, snapshots and the UEFI boot entry.
 
-Photon packages come from the commit under test; Arch packages come from the real mirrors, so this test also notices when Arch changes something under us.
+3. Rollback, three more boots driven by `ci/vm/rollback.sh` inside the VM: update from the testing channel that the host serves over HTTP (snap-pac takes a pre and a post snapshot), remove the compositor to break the desktop, and point Limine's default entry at the pre-update snapshot; boot that read-only snapshot and restore it with `limine-snapper-sync --restore`; boot normally and check version, channel, root subvolume and desktop.
+
+Photon packages come from the commit under test; Arch packages come from the real mirrors, so this test also notices when Arch changes something under us. Setting the default entry stands in for a person choosing the snapshot in the boot menu; the menu itself is on the manual checklist.
 
 ### Installing by hand
 
