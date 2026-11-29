@@ -69,7 +69,6 @@ tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_LIVE' || true
   tr -d '\r' < "$out/serial.log" | grep -a '^PHOTON_LIVE_\(BOOT\|OK\|INFO\)' || true
 } > "$out/result.txt"
 echo "==> Result: $result after ${took}s ($accel)"
-if [[ $result != ok ]]; then
-  echo "==> Full serial log"; tr -d '\r' < "$out/serial.log" | tail -n 250
-  exit 1
-fi
+# The readable end of the serial log, for the job log and for result.txt.
+tr -d '\r' < "$out/serial.log" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[]P][^\x1b]*\x1b\\//g' | grep -av '^[[:space:]]*$' | tail -n 60 > "$out/serial-tail.txt"
+[[ $result == ok ]] || exit 1

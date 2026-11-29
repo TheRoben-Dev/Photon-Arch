@@ -14,14 +14,20 @@ if [[ ! -s /etc/hostname ]]; then
   echo photon-live > /etc/hostname
   hostname photon-live || true
 fi
+# Locale, console keymap and time zone from the distro defaults
+# (photon-settings). The live medium has no generated locales, so the
+# language is C.UTF-8 here; the installer generates the real one.
+defaults=/usr/share/photon/defaults/locale
+CONSOLE_KEYMAP=us; TIMEZONE=UTC
+# shellcheck source=/dev/null
+[[ -r $defaults ]] && . "$defaults"
 [[ -s /etc/locale.conf ]] || echo 'LANG=C.UTF-8' > /etc/locale.conf
-
-# Console keymap from the distro default (photon-settings).
-if [[ ! -s /etc/vconsole.conf && -r /usr/share/photon/defaults/keyboard ]]; then
-  # shellcheck source=/dev/null
-  . /usr/share/photon/defaults/keyboard
-  echo "KEYMAP=${CONSOLE_KEYMAP:-us}" > /etc/vconsole.conf
+if [[ ! -s /etc/vconsole.conf ]]; then
+  echo "KEYMAP=$CONSOLE_KEYMAP" > /etc/vconsole.conf
   systemctl restart systemd-vconsole-setup.service 2>/dev/null || true
+fi
+if [[ ! -e /etc/localtime && -e /usr/share/zoneinfo/$TIMEZONE ]]; then
+  ln -s "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 fi
 
 mkdir -p /etc/plasmalogin.conf.d /etc/sudoers.d /etc/polkit-1/rules.d
