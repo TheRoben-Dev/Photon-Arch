@@ -1,0 +1,17 @@
+# Prints facts about Arch packages that upcoming work depends on (ci/probe.sh).
+# Runs only when the probe itself changes, apart from the main build.
+name: Package facts
+on:
+  pull_request:
+    paths: ['ci/probe.sh', '.github/workflows/probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Package facts
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/probe.sh

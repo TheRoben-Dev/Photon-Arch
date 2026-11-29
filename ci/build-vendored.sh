@@ -35,6 +35,12 @@ for dir in "$ROOT"/packages/aur-vendored/*/ "$ROOT"/packages/*-bin/; do
   if (( missing )); then
     mapfile -t mdeps < <(cd "$work/$pkg" && runuser -u "$user" -- makepkg --printsrcinfo | awk '$1=="makedepends"{print $3}')
     if (( ${#mdeps[@]} )); then pacman -S --noconfirm --needed "${mdeps[@]}" >/dev/null; fi
+    # Compiled packages need their run-time dependencies' headers too. The
+    # app packages (*-bin) only unpack an archive and skip this.
+    if [[ $dir == */aur-vendored/* ]]; then
+      mapfile -t rdeps < <(cd "$work/$pkg" && runuser -u "$user" -- makepkg --printsrcinfo | awk '$1=="depends"{print $3}' | sed 's/[<>=].*//')
+      for d in "${rdeps[@]}"; do pacman -S --noconfirm --needed "$d" >/dev/null 2>&1 || echo "note: build dependency $d not installed (not in the Arch repositories)"; done
+    fi
     ( cd "$work/$pkg" && runuser -u "$user" -- env PKGDEST="$cache" PKGEXT=.pkg.tar.zst \
         makepkg --force --nodeps --noconfirm --nosign )
   else

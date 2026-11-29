@@ -6,6 +6,7 @@ AUR packages the distro depends on: copied here at a pinned AUR commit, built in
 |---|---|---|
 | `limine-mkinitcpio-hook` | Installs kernels and initramfs to the ESP and keeps Limine's boot entries current (provides `limine-entry-tool`) | <https://gitlab.com/Zesko/limine-entry-tool> |
 | `limine-snapper-sync` | Adds snapper snapshots to the Limine boot menu and restores them (D-04) | <https://gitlab.com/Zesko/limine-snapper-sync> |
+| `uxplay` | AirPlay screen mirroring receiver (D-08). Not in the Arch repositories (checked 2026-11-29) | <https://github.com/FDH2/UxPlay> |
 
 Each directory holds the unmodified `PKGBUILD` and a `VENDOR` file with the AUR commit it came from. Sources are pinned by tag and checksum inside the PKGBUILD.
 
