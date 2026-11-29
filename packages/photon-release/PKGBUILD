@@ -8,8 +8,8 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('bash' 'pacman' 'photon-keyring')
 install=photon-release.install
-source=('os-release.in' 'photon-channel' 'photon-os-release.hook' 'channels.conf')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+source=('os-release.in' 'photon-channel' 'photon-os-release.hook' 'channels.conf' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 build() {
   sed -e "s/@VERSION@/$pkgver/g" \
@@ -19,6 +19,7 @@ build() {
 }
 
 package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 os-release "$pkgdir/usr/lib/photon/os-release"
   install -Dm644 release "$pkgdir/usr/share/photon/release"
   install -Dm644 channels.conf "$pkgdir/usr/share/photon/channels.conf"

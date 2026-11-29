@@ -7,10 +7,11 @@ arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('bash' 'util-linux' 'systemd')
-source=('photon-migrate' 'zz-photon-migrate.hook' 'photon-migrate.service' 'migrations.tar')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+source=('photon-migrate' 'zz-photon-migrate.hook' 'photon-migrate.service' 'migrations.tar' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm755 photon-migrate "$pkgdir/usr/bin/photon-migrate"
   install -Dm644 zz-photon-migrate.hook "$pkgdir/usr/share/libalpm/hooks/zz-photon-migrate.hook"
   install -Dm644 photon-migrate.service "$pkgdir/usr/lib/systemd/user/photon-migrate.service"

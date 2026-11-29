@@ -30,6 +30,7 @@ status=0
 for pkg in "${PACKAGES[@]}"; do
   msg "$pkg"
   cp -r "$ROOT/packages/$pkg" "$work/$pkg"
+  cp "$ROOT/LICENSE" "$work/$pkg/LICENSE"
   if [[ $pkg == photon-migrate ]]; then
     if [[ ${PHOTON_CI_TEST_MIGRATION:-0} == 1 ]]; then
       cat > "$work/$pkg/migrations/system/9999-ci-test.sh" <<'M'
