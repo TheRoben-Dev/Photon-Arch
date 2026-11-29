@@ -89,6 +89,12 @@ Decisions are in DECISIONS.md. Other open items:
 - Secure Boot (after v0.1, D-19).
 - Whether stable pins Arch to a dated snapshot (D-13).
 
+## After v0.1
+
+Not started, and not to be started before a finished working system exists (Roben, 2026-11-29).
+
+- **App store with a Nightgrid front end.** A custom store that installs from the usual sources: the pacman repos (Arch and `[photon]`) and Flatpak. No AUR. Sketch from the discussion, to be checked when the work starts: a Tauri + Svelte front end on Nightgrid's design system, a Rust back end over PackageKit (D-Bus), libflatpak and AppStream metadata. It could later take over the System Update view (D-14). To verify first: the state of PackageKit's pacman backend on Arch, and how its transactions interact with the snapshot and migration hooks.
+
 ## Definition of done for v0.1
 
 On the desktop, a fresh install from the ISO gives: a Nightgrid-themed Plasma desktop; the apps installed, integrated and updating through pacman; Game Mode reachable from login and back without passwords; AirPlay 2 receive (audio and screen) and send with a settings UI; NVIDIA working when chosen at install; Windows apps installable by double-click; updates including migrations arriving through the channel with no reinstall; one-step rollback when an update goes wrong. All reproducible from CI.
