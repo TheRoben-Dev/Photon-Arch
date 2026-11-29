@@ -10,7 +10,7 @@
 
 pkgname=gamescope-session-cachyos
 pkgver=1.1.6
-pkgrel=3.1
+pkgrel=3.2
 pkgdesc="Steam Big Picture session based on gamescope from SteamOS"
 arch=('any')
 url="https://github.com/CachyOS/gamescope-session"
@@ -52,4 +52,9 @@ prepare() {
 package() {
     cd "${pkgname}"
     cp -a usr/ "${pkgdir}/usr"
+    # Photon: CachyOS (handheld) sets the next login to Game Mode at the start
+    # of every graphical session, the desktop included. Photon's default is
+    # the desktop; photon-gamemode decides. The unit stays, switched off.
+    unlink "${pkgdir}/usr/lib/systemd/user/graphical-session.target.wants/cachyos-gamescope-autologin.service"
+    rmdir "${pkgdir}/usr/lib/systemd/user/graphical-session.target.wants"
 }

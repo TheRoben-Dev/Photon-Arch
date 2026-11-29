@@ -22,8 +22,9 @@ confdir=/etc/plasmalogin.conf.d
 fail() {
   say "FAIL $phase: $*"
   { loginctl list-sessions --no-pager 2>&1; grep -r . "$confdir" 2>&1
-    journalctl -b --no-pager -n 30 -u plasmalogin 2>&1
-    journalctl -b --no-pager -n 40 _UID="$uid" -g 'gamescope|photon-gamemode|steam' 2>&1; } | dump
+    journalctl -b --no-pager -n 12 -u plasmalogin 2>&1
+    journalctl -b --no-pager -n 25 _UID="$uid" --user-unit gamescope-session.service 2>&1
+    journalctl -b --no-pager -n 15 _UID="$uid" -g 'photon-gamemode|Set autologin|settle' 2>&1; } | dump
   exit 1
 }
 as_user() {
@@ -38,6 +39,7 @@ for b in steam gamescope mangohud gamemoderun umu-run protontricks start-gamesco
 done
 grep -qx '\[multilib\]' /etc/pacman.conf || fail "multilib is not enabled in the installed system"
 [[ -f /usr/share/wayland-sessions/photon-gamemode.desktop ]] || fail "the Game Mode session file is missing"
+[[ -e /usr/lib/systemd/user/graphical-session.target.wants/cachyos-gamescope-autologin.service ]] && fail "the vendored 'always return to Game Mode' unit is still on"
 pkaction --action-id org.photon.gamemode.session >/dev/null 2>&1 || fail "the polkit action is not registered"
 grep -q 'rm -rf --one-file-system' /usr/lib/steamos/gamescope-session && fail "the vendored session still deletes games when the disk is full"
 say "INFO gamemode: steam $(pacman -Q steam | cut -d' ' -f2), gamescope $(pacman -Q gamescope | cut -d' ' -f2), session $(pacman -Q gamescope-session-cachyos | cut -d' ' -f2), vulkan: $(as_user vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | tr -s ' ' || echo none)"
@@ -71,7 +73,7 @@ done
 [[ -n $outcome ]] || fail "after the switch neither Game Mode nor the desktop came up"
 tried=$(journalctl -b --no-pager _UID="$uid" 2>/dev/null | grep -c 'gamescope-session\|photon-gamemode')
 say "INFO gamemode: outcome $outcome ($([[ $outcome == A ]] && echo 'Game Mode is running' || echo 'gamescope did not start, fallback to the desktop')), session log lines: $tried"
-journalctl -b --no-pager _UID="$uid" -g 'gamescope' -n 6 2>/dev/null | dump
+journalctl -b --no-pager _UID="$uid" --user-unit gamescope-session.service -n 8 2>/dev/null | dump
 
 if [[ $outcome == A ]]; then
   grep -qs '^Session=plasma.desktop$' "$confdir/zz-steamos-autologin.conf" || fail "in Game Mode the next login is not the desktop"

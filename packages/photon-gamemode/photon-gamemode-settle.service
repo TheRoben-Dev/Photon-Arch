@@ -1,8 +1,10 @@
 [Unit]
 Description=Game Mode: settle the login settings when the desktop starts
-PartOf=graphical-session.target
-After=graphical-session.target
-# Not in Game Mode itself (the same test the vendored session uses).
+# Part of the Plasma session only. graphical-session.target is also started
+# by Game Mode, before gamescope has written the file tested below, and
+# settling there would undo the switch.
+PartOf=plasma-workspace.target
+After=plasma-workspace.target
 ConditionPathExists=!%t/gamescope-environment
 
 [Service]
@@ -10,4 +12,4 @@ Type=oneshot
 ExecStart=/usr/bin/photon-gamemode settle
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=plasma-workspace.target

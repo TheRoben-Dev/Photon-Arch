@@ -27,6 +27,6 @@ package() {
   # On for every user, like "systemctl --global enable".
   local u=$pkgdir/usr/lib/systemd/user
   install -Dm644 photon-gamemode-settle.service "$u/photon-gamemode-settle.service"
-  install -d "$u/graphical-session.target.wants"
-  ln -s ../photon-gamemode-settle.service "$u/graphical-session.target.wants/photon-gamemode-settle.service"
+  install -d "$u/plasma-workspace.target.wants"
+  ln -s ../photon-gamemode-settle.service "$u/plasma-workspace.target.wants/photon-gamemode-settle.service"
 }

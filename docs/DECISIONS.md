@@ -125,7 +125,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - `steam-set-session` runs as root for any local user (polkit `allow_any`) and wrote its argument into the login manager's configuration unchecked, so a line break in the argument could add keys such as `User=`. Patched to accept only a plain session name. Worth reporting to CachyOS.
 - Arch's `gamescope` is 3.17.0, the same version CachyOS builds against.
 - Plasma Login Manager reloads its configuration at every login (`Seat::maybeSetupAutoLogin` in its source), which is what makes switching by rewriting the autologin session work. `Relogin` is reread too, so Photon turns it on only while Game Mode is in use.
-- CachyOS's `cachyos-gamescope-autologin.service` (boot into Game Mode every time) is not enabled. Photon's default is the desktop; `photon-gamemode boot game` is the setting.
+- CachyOS's `cachyos-gamescope-autologin.service` (boot into Game Mode every time) is not enabled: the vendored package ships it switched on for every graphical session (it ran in CI run 46318750623), so the PKGBUILD removes that link. Photon's default is the desktop; `photon-gamemode boot game` is the setting.
 
 **Costs.**
 - It depends on `jupiter-hw-support` (Valve's Steam Deck hardware scripts, which CachyOS patches). On a desktop most of it is unused. Either vendor it too or patch the dependency out. Decide at M7 after reading what the session calls from it.
