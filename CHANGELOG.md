@@ -4,6 +4,14 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### M5: app integration (started 2026-11-29, in progress)
+
+- App packages built from pinned release artifacts, nothing compiled: `nightgrid-bin` 1.27.1 (from the `.deb`), `lightcone-bin` 0.12.0-test.83 (only test builds exist), `savefile-bin` 0.54.0, `luma-modman-bin` 0.25.2, `scanline-bin` 0.13.3. Each has a launcher on `PATH`, a desktop entry, an icon, AppStream metadata, its licence files, and the marker `/usr/share/<app>/packaged`.
+- Savefile 0.54.0 already reads that marker (hides its updater) and records through `gpu-screen-recorder` on Wayland, so it is in the default install. Its libVLC dependency is the split packages (`libvlc` and plugins), which keeps the VLC player itself out.
+- `photon-desktop` installs Nightgrid, Lightcone, Savefile and Haruna (the stock player that opens media files until Lightcone can be handed one). Luma Modman and Scanline are built and wait for `photon-gaming` (M7).
+- New users get the stock Plasma panel with Dolphin, Firefox, Konsole, Nightgrid and Lightcone pinned (layout script in the look-and-feel package).
+- CI builds the app packages next to the vendored AUR packages, and the clean-container check resolves every app package's dependencies against the Arch repositories.
+
 ### M4: Nightgrid theme (started 2026-11-29, in progress)
 
 - `packages/photon-theme/tokens.json`: the design tokens of Nightgrid v1.27.1 (three built-in themes, fonts, chamfer sizes), written by `extract-tokens.py` from a Nightgrid checkout.

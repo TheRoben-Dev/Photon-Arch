@@ -153,6 +153,20 @@ Re-read on 2026-11-29 after the source landed on `main` (0.12, test builds).
 
 **Integration.** Recommendation: **do not package it and do not install it by default.** It is meant for servers, the desktop is the machine running the app, and its self-install and self-upgrade model would conflict with pacman ownership. If Roben wants this desktop monitored from another device, Nightgrid can install the node here over SSH exactly as on any other host, into `/usr/local/bin`, which is outside pacman's tree. The firewall and sshd defaults in `photon-settings` should not block that.
 
+## State at M5 (2026-11-29)
+
+Checked against the release artifacts themselves, downloaded and unpacked.
+
+| Package | Version | Installed by | Notes |
+|---|---|---|---|
+| `nightgrid-bin` | 1.27.1 | `photon-desktop` | From the `.deb`: `/usr/bin/nightgrid`, `nightgrid-tailnet`, `Nightgrid.desktop`, icons. `ldd` shows no OpenSSL; depends are WebKitGTK 4.1, GTK 3, libayatana-appindicator, D-Bus. No updater switch upstream yet |
+| `lightcone-bin` | 0.12.0-test.83 | `photon-desktop` | `/opt/lightcone`, launchers `lightcone` (CLI) and `lightcone-app`. Tracks a test build: there is no stable release. No updater switch and no file argument upstream yet |
+| `savefile-bin` | 0.54.0 | `photon-desktop` | `/opt/savefile`. The release ships its own launcher, desktop entry, icon and AppStream file, reads `/usr/share/savefile/packaged`, and records through `gpu-screen-recorder` on Wayland |
+| `luma-modman-bin` | 0.25.2 | Nothing yet (M7, `photon-gaming`) | `/opt/luma`, launchers `luma` (CLI, the path Steam launch options use) and `luma-modman`, `nxm` link handler |
+| `scanline-bin` | 0.13.3 | Nothing yet (M7, `photon-gaming`) | `/opt/scanline`, Vulkan layers kept private, lsfg-vk licence and source pointer shipped |
+
+Not verified yet: that each app starts on the installed system (needs a look at a screen), and Savefile recording on real hardware.
+
 ## Follow-ups for M5
 
 - Confirm `depends` for each package with `namcap` and `ldd` on the real artifacts.

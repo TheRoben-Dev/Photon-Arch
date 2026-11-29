@@ -10,7 +10,7 @@ The app repos are read-only for this project. Changes an app needs for distro in
 | Nightgrid | Optional system-wide default settings file | Ship defaults such as `update_check = false` without touching user data | Low |
 | Luma Modman | Document or add `luma steam-add` behaviour for a system install path | Stable Steam launch options at `/opt/luma/luma` | Medium |
 | Scanline | Update the README to match the multi-emulator state | Accurate AppStream description | Low |
-| Savefile | Wayland capture and hotkeys, see [savefile.md](savefile.md). Prompt handed to Roben 2026-11-29 | Recording does not work on Plasma Wayland or in gamescope | High |
+| Savefile | Wayland capture and hotkeys, see [savefile.md](savefile.md). **Done in 0.54.0** (gpu-screen-recorder backend, packaged marker, desktop entry and AppStream in the release), read from the tag on 2026-11-29 | Recording does not work on Plasma Wayland or in gamescope | High |
 | Savefile | Linux release naming and binary name `savefile` | Avoids a package that installs `Cnema` under a different name | Low |
 | Lightcone | Open a file or URL from the command line, packaged-install switch, NVDEC, desktop entry and AppStream: see [lightcone.md](lightcone.md). Prompt handed to Roben 2026-11-29 | Needed to register it as the default handler for video and audio files | High |
 | Lightcone | NVDEC in the bundled libmpv, or confirm `LIGHTCONE_LIBMPV` with the system libmpv is supported | Hardware decoding on NVIDIA; the policy is VA-API first | Medium, test at M8 |
