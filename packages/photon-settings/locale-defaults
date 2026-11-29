@@ -4,4 +4,4 @@
 XKB_LAYOUT=se
 CONSOLE_KEYMAP=sv-latin1
 TIMEZONE=Europe/Stockholm
-LANG=en_US.UTF-8
+SYSTEM_LANG=en_US.UTF-8
