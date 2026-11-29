@@ -2,7 +2,8 @@
 pkgname=uxplay
 _gitname=UxPlay
 pkgver=1.73.7
-epoch=1
+# Photon: the AUR package has epoch=1. Dropped here, because the colon it puts in
+# the file name is not allowed in GitHub Actions artifacts and release assets.
 pkgrel=1
 pkgdesc="AirPlay Unix mirroring server"
 arch=('any')
