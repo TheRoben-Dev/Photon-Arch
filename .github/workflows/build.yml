@@ -27,9 +27,11 @@ on:
 permissions:
   contents: read
 
+# A newer run waits for the one in progress instead of cancelling it: the ISO
+# boot test is the slow part and its result is worth keeping.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 defaults:
   run:
