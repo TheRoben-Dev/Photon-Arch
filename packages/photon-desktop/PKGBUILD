@@ -17,6 +17,9 @@ depends=(
   'plasma-meta' 'plasma-login-manager' 'qt6-multimedia-ffmpeg'
   # Everyday applications
   'dolphin' 'konsole' 'kate' 'ark' 'gwenview' 'okular' 'kcalc' 'firefox'
+  # Roben's apps (packages/*-bin) and a stock player for opening media files,
+  # until Lightcone can be handed a file (docs/upstream-requests/lightcone.md)
+  'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'
   # Audio
   'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'pipewire-jack' 'wireplumber' 'sof-firmware'
   # Network, Bluetooth, firewall

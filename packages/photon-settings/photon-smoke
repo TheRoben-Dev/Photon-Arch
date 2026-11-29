@@ -42,6 +42,10 @@ system_info() {
   info "root: $(findmnt -no SOURCE,FSTYPE,OPTIONS / 2>/dev/null | tr -s ' ')"
   info "keymap: $(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null) xkb: $(sed -n 's/^LayoutList=//p' /etc/xdg/kxkbrc 2>/dev/null) lang: $(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null) tz: $(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
   info "theme: lnf=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null) scheme=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null) fonts: rajdhani=$(fc-list 2>/dev/null | grep -ci rajdhani) jetbrains=$(fc-list 2>/dev/null | grep -ci 'JetBrains Mono')"
+  local rc; rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
+  # plasmashell writes its layout a few seconds after it starts.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q '^launchers=' "$rc" 2>/dev/null && break; sleep 2; done
+  info "panel: containments=$(grep -c '^\[Containments\]\[[0-9]*\]$' "$rc" 2>/dev/null) launchers=$(sed -n 's/^launchers=//p' "$rc" 2>/dev/null | head -n1 | cut -c1-200)"
   # Installed systems only.
   if [[ -e /boot/limine.conf ]]; then
     info "kernels: $(ls /usr/lib/modules 2>/dev/null | tr '\n' ' ')"
