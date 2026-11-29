@@ -4,13 +4,14 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
-### M2: bootable live ISO (2026-11-29, in progress)
+### M2: bootable live ISO (2026-11-29, passes in CI, UTM check open)
 
 - Added `photon-settings` (service presets applied once per unit by a pacman hook, Swedish keyboard default, locale defaults file), `photon-desktop` (meta: Plasma, login manager, everyday apps, audio, network, fonts) and `photon-live` (live user, autologin, pacman keyring on tmpfs, boot marker).
 - Added system migration `0002-pacman-repos`: selects the stable channel on a fresh system and adds the pacman include, so images and installs follow the channel without any step outside a package.
 - Added the archiso profile in `iso/` (UEFI, systemd-boot, default and safe-graphics entries), `ci/build-iso.sh` and `ci/smoke-iso.sh`, and the job `Live ISO, build and boot` in the `Build and verify` workflow.
 - Changed D-05 from SDDM to Plasma Login Manager: Arch's `plasma-meta` now depends on it and no longer on SDDM.
 - Wrote the Lightcone upstream request as a ready-to-paste prompt (`docs/upstream-requests/lightcone.md`).
+- First green boot: Plasma Wayland session for the live user 20 seconds after boot under KVM, no failed units. An earlier build hung at `systemd-firstboot`'s interactive prompt; the medium now boots with `systemd.firstboot=off`.
 - `docs/testing.md`: live ISO section, UTM settings, live session checklist.
 
 ### M1: signed repo and update channel (2026-11-29, published)

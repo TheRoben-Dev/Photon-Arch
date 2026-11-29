@@ -8,7 +8,7 @@ Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISION
 
 M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three channels are live on GitHub Releases, signed with the real key, and install cleanly from the release URLs. Not exercised yet: the promote workflow.
 
-**M2 in progress**: packages, archiso profile and CI job exist; see the M2 section below.
+**M2: passes in CI on 2026-11-29, waiting for the UTM check.** The ISO (2.1 GB) is built in about 4 minutes and boots headless under UEFI with KVM: KWin and plasmashell run for the live user in a Wayland session 20 seconds after boot, with no failed units. Open: Roben boots it in UTM on the M1 Max (settings and checklist in `docs/testing.md`); nobody has looked at the desktop, the Swedish layout or the safe-graphics entry yet. GitHub-hosted runners do expose KVM, which answers the open point under "Verification approach": VM tests can run on every build.
 
 ## Decided on 2026-11-29
 
@@ -74,7 +74,7 @@ The full VM upgrade acceptance test needs an installable system, so it arrives w
 | Manual VM | Theme, installer UI, services, snapshots | UTM on the M1 Max |
 | Hardware | NVIDIA, Game Mode, AirPlay sync, suspend, performance | Roben's desktop, with checklists |
 
-CI runner limits are an open practical point: GitHub-hosted runners may not expose KVM, in which case VM tests run under TCG and are slow. M2 measures this and decides whether the acceptance test runs per promotion only.
+Measured at M2: GitHub-hosted runners expose KVM (`/dev/kvm` usable, live boot to desktop in about 20 seconds), so VM tests run on every pull request and on `main`.
 
 ## Open items
 
