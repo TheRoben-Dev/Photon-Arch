@@ -110,7 +110,7 @@ finish() { # finish <stage> <log>
     done
   } > "$out/result.txt"
   tr -d '\r' < "$2" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[]P][^\x1b]*\x1b\\//g' | grep -av '^[[:space:]]*$' | tail -n 160 > "$out/serial-tail.txt" || true
-  rm -f "$out/vars.fd" "$disk"
+  rm -f "$out/vars.fd" "$out/script.cred" "$disk"
   echo "==> $1: $result"
   [[ $result == ok ]]
 }
@@ -143,13 +143,16 @@ stop_vm
 # Stages 3 to 5: a broken update is rolled back through a snapshot boot.
 # ci/vm/rollback.sh runs inside the VM, one phase per boot; the VM powers
 # itself off after each phase.
+# The script travels as a second SMBIOS credential, read from a file so its
+# length and characters need no quoting.
+printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/rollback.sh")" > "$out/script.cred"
 n=3
 for phase in update restore verify; do
   echo "==> Stage $n: rollback test, phase '$phase'"
   log=$out/rollback-$phase-serial.log
   run_vm "$log" -no-reboot \
     -smbios "type=11,value=io.systemd.credential:photon.smoke=$phase" \
-    -fw_cfg "name=opt/io.systemd.credentials/photon.smoke-script,file=$here/vm/rollback.sh"
+    -smbios "type=11,path=$out/script.cred"
   wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
   if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
   shot "rollback-$phase.png"
