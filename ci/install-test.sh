@@ -158,15 +158,17 @@ shot boot.png
 stop_vm
 [[ $result == ok ]] || { finish first-boot "$out/boot-serial.log"; exit 1; }
 
-# Stages 3 to 5: a broken update is rolled back through a snapshot boot.
+# Stage 3 starts each packaged app (ci/vm/apps.sh). Stages 4 to 6: a broken
+# update is rolled back through a snapshot boot.
 # ci/vm/rollback.sh runs inside the VM, one phase per boot; the VM powers
 # itself off after each phase.
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
-printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/rollback.sh")" > "$out/script.cred"
 n=3
-for phase in update restore verify; do
-  echo "==> Stage $n: rollback test, phase '$phase'"
+for spec in apps:apps.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+  phase=${spec%%:*}
+  printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
+  echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"
   log=$out/rollback-$phase-serial.log
   run_vm "$log" -no-reboot \
     -smbios "type=11,value=io.systemd.credential:photon.smoke=$phase" \
