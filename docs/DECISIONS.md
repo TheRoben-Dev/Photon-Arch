@@ -83,11 +83,19 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 ## D-05 · Display manager
 
-**Status:** Proposed.
+**Status:** Changed 2026-11-29 at M2. Was "SDDM for v0.1".
 
-**Recommendation.** **SDDM for v0.1.** Reasons: custom QML themes are well understood (R6), and the gamescope session-switching scripts in the ecosystem assume SDDM's autologin configuration. Plasma Login Manager is now packaged by Arch (6.8.3 in `extra-testing`), so it is a real option, not a future one.
+**Decision.** **Plasma Login Manager** (`plasma-login-manager`, service `plasmalogin.service`).
 
-**Re-evaluate at M7**, when session switching exists and can be tested against both. The CachyOS session chosen in D-06 already writes autologin config for either display manager, so the switch is cheap. Questions to answer then, none verified yet: does Plasma Login Manager support per-boot autologin session selection the way the switch script needs, how is it themed, and does KDE still maintain SDDM's Plasma integration.
+**Why it changed.** Checked on archlinux.org on 2026-11-29: `plasma-login-manager` 6.8.3-1 is now in `extra` (it was in `extra-testing` at M0), and `plasma-meta` 6.8-1 depends on it. `plasma-meta` no longer depends on SDDM; `sddm-kcm` is only optional. SDDM 0.21.0-7 was last built in May 2026 and still pulls in `xorg-server`. Staying on SDDM would mean shipping two login managers and an X server for the greeter, against what Plasma and Arch now ship by default.
+
+**Verified from the source** (`KDE/plasma-login-manager`, commit of 2026-11-26): configuration is read from `/etc/plasmalogin.conf`, then `/usr/lib/plasmalogin/plasmalogin.conf.d/`, then `/etc/plasmalogin.conf.d/`. Autologin is `[Autologin]` with `User`, `Session` and `Relogin`, the same shape as SDDM's. A Wayland session is looked up first. The unit carries `Alias=display-manager.service`.
+
+**Consequences.**
+
+- The live medium autologs in through a drop-in in `/etc/plasmalogin.conf.d/`, written at boot by `photon-live`.
+- Session switching (D-06) must write Plasma Login Manager's autologin drop-in. The vendored CachyOS session's `steam-set-session` helper already supports it (read from its source at M0); to be exercised at M7.
+- The login screen theme (M4) targets Plasma Login Manager, not an SDDM QML theme. How far it can be themed is open and must be read from its source at M4.
 
 ## D-06 · gamescope session flavor
 
