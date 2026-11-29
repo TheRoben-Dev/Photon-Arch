@@ -1,0 +1,76 @@
+#!/usr/bin/bash
+# Game Mode on Photon Orchestrator: a full-screen Steam session (gamescope)
+# next to the Plasma desktop.
+#
+#   photon-gamemode switch game      leave the desktop, start Game Mode
+#   photon-gamemode switch desktop   leave Game Mode (same as Steam's "Switch to Desktop")
+#   photon-gamemode boot game        start in Game Mode at every boot
+#   photon-gamemode boot desktop     start in the desktop at every boot (default)
+#   photon-gamemode status
+set -u
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/gamemode.conf
+state=${XDG_STATE_HOME:-$HOME/.local/state}/photon-gamemode
+helper=/usr/lib/photon/photon-session-helper
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+
+die() { printf 'photon-gamemode: %s\n' "$*" >&2; exit 1; }
+boot_mode() {
+  local v
+  v=$(sed -n 's/^BOOT=//p' "$conf" 2>/dev/null | tail -n1)
+  [[ $v == game ]] && echo game || echo desktop
+}
+in_game_mode() { [[ -e $runtime/gamescope-environment ]]; }
+helper() { pkexec "$helper" "$1" || die "could not change the login settings ($1)"; }
+need_stack() {
+  local b
+  for b in steam gamescope start-gamescope-session; do
+    command -v "$b" >/dev/null || die "$b is not installed (sudo pacman -S photon-gaming photon-gamemode)"
+  done
+}
+
+case ${1:-status} in
+  switch)
+    case ${2:-} in
+      game)
+        need_stack
+        in_game_mode && die "already in Game Mode"
+        helper to-game
+        # Ask Plasma to log out; applications with unsaved work can still object.
+        qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout >/dev/null 2>&1 \
+          || loginctl terminate-session "${XDG_SESSION_ID:-}" \
+          || die "could not end the desktop session; log out by hand to enter Game Mode" ;;
+      desktop)
+        in_game_mode || die "not in Game Mode"
+        exec steamos-session-select plasma ;;
+      *) die "usage: photon-gamemode switch game|desktop" ;;
+    esac ;;
+  boot)
+    case ${2:-} in
+      game|desktop)
+        [[ $2 == desktop ]] || need_stack
+        mkdir -p "$(dirname "$conf")"
+        printf '# Written by photon-gamemode.\nBOOT=%s\n' "$2" > "$conf"
+        if [[ $2 == game ]]; then helper to-game
+        elif in_game_mode; then helper to-desktop
+        else helper settle
+        fi
+        echo "This computer now starts in $([[ $2 == game ]] && echo 'Game Mode' || echo 'the desktop')." ;;
+      --get|'') boot_mode ;;
+      *) die "usage: photon-gamemode boot game|desktop" ;;
+    esac ;;
+  settle)
+    # Run at the start of every Plasma session (photon-gamemode-settle.service).
+    in_game_mode && exit 0
+    if [[ -e $state/failed ]]; then
+      unlink "$state/failed"
+      notify-send -a 'Game Mode' -i dialog-warning 'Game Mode did not start' \
+        'The desktop was started instead. Details: journalctl --user -b -u gamescope-session' 2>/dev/null || true
+    fi
+    if [[ $(boot_mode) == game ]]; then helper to-game; else helper settle; fi ;;
+  status)
+    echo "now:   $(in_game_mode && echo 'Game Mode' || echo desktop)"
+    echo "boot:  $(boot_mode)"
+    echo "steam: $(command -v steam >/dev/null && echo installed || echo 'not installed')" ;;
+  -h|--help|help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (try --help)" ;;
+esac

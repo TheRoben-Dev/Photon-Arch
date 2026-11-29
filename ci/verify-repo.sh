@@ -69,6 +69,13 @@ if (( ${#apps[@]} )); then
     check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' >/dev/null"
   done
 fi
+# The meta packages: the same check, with multilib (Steam and the 32-bit
+# libraries), which migration 0004 switched on.
+check "multilib enabled by migration 0004" grep -qx '\[multilib\]' /etc/pacman.conf
+pacman -Sy >/dev/null 2>&1 || true
+for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps; do
+  check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' >/dev/null"
+done
 
 echo "==> Per-user migrations"
 id photon-ci >/dev/null 2>&1 || useradd -m photon-ci

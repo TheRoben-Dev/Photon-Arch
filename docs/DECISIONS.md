@@ -119,6 +119,14 @@ Limits of this environment: `aur.archlinux.org` and `wiki.archlinux.org` refused
 
 The CachyOS session already does most of what R4 asks: `steamos-session-select` with `gamescope`, `plasma`, `persistent` and `oneshot` modes; a polkit-authorized `steam-set-session` helper that writes the autologin session for **SDDM or Plasma Login Manager**, so no password prompt; and it is MIT licensed. Steam's "Switch to Desktop" history of regressions is the main risk in this area, so following the fork that fixes them weekly matters more than taking the original upstream.
 
+**Built at M7 (2026-11-29).** Vendored as `packages/aur-vendored/gamescope-session-cachyos` from CachyOS-PKGBUILDS commit d98e8dfd (tag 1.1.6 plus the two cherry-picks their package applies). Read before vendoring, which changed three things:
+- `jupiter-hw-support` is only called on Valve boards (`steamos-firmware-update`), so the dependency is removed instead of vendoring it.
+- The session script deletes the least recently used games when less than 500 MB is free. Patched out (it warns instead).
+- `steam-set-session` runs as root for any local user (polkit `allow_any`) and wrote its argument into the login manager's configuration unchecked, so a line break in the argument could add keys such as `User=`. Patched to accept only a plain session name. Worth reporting to CachyOS.
+- Arch's `gamescope` is 3.17.0, the same version CachyOS builds against.
+- Plasma Login Manager reloads its configuration at every login (`Seat::maybeSetupAutoLogin` in its source), which is what makes switching by rewriting the autologin session work. `Relogin` is reread too, so Photon turns it on only while Game Mode is in use.
+- CachyOS's `cachyos-gamescope-autologin.service` (boot into Game Mode every time) is not enabled. Photon's default is the desktop; `photon-gamemode boot game` is the setting.
+
 **Costs.**
 - It depends on `jupiter-hw-support` (Valve's Steam Deck hardware scripts, which CachyOS patches). On a desktop most of it is unused. Either vendor it too or patch the dependency out. Decide at M7 after reading what the session calls from it.
 - Names such as `cachyos-gamescope-autologin.service` and the `org.cachyos.set.session` polkit action come along. Keep them as they are in the vendored package so tag bumps stay mechanical; Photon-specific behaviour (fallback to Plasma after a failed Game Mode start, boot-to-Game-Mode setting, theming) goes in `photon-gamemode` on top.
@@ -207,6 +215,8 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Status:** Proposed.
 
 **Recommendation.** **As briefed: Bottles (Flatpak) for apps, `umu-launcher` for games, system `wine` + `winetricks` as fallback.** `umu-launcher` 1.4.4 is in `multilib` (checked).
+
+**Built at M7 (2026-11-29), with one change:** no system `wine`. "Run once" also goes through umu (Proton), which saves about 1 GB of 32-bit Wine packages. The handler is `photon-winapps`; it is written but has not been run anywhere yet.
 
 **To verify at M7.** Bottles' current maintenance state and whether its command-line interface can create a bottle and run an installer unattended from the Flatpak; how Bottles exports desktop entries from the sandbox (it needs access to `~/.local/share/applications`); and that the handler never registers binfmt auto-run.
 

@@ -1,0 +1,7 @@
+# Provider choices for the gaming packages, passed as install targets next to
+# photon-gaming (see packages/photon-desktop/providers.txt for why).
+# 32-bit graphics drivers for AMD and Intel; NVIDIA's come with photon-nvidia.
+lib32-mesa
+lib32-vulkan-radeon
+lib32-vulkan-intel
+lib32-pipewire

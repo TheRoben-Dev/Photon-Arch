@@ -1,0 +1,60 @@
+#!/usr/bin/bash
+# Root helper for Game Mode switching, started through pkexec (polkit action
+# org.photon.gamemode.session, which needs no password). It writes the login
+# manager's autologin settings and nothing else:
+#
+#   to-game     next login: Game Mode, as the calling user, without the greeter
+#   to-desktop  next login: Plasma (the automatic re-login stays as it is)
+#   settle      next login: Plasma, and remove what to-game added
+#
+# Any local user may run it, so it takes one fixed word, never a file name or
+# a session name, and it only ever names the caller as the autologin user.
+set -eu
+die() { echo "photon-session-helper: $*" >&2; exit 1; }
+
+action=${1:-}
+[[ $EUID -eq 0 ]] || die "must run as root (through pkexec)"
+uid=${PKEXEC_UID:-}
+[[ $uid =~ ^[0-9]+$ ]] && (( uid >= 1000 && uid < 60000 )) || die "not called by a regular user"
+user=$(id -nu "$uid") || die "unknown user"
+[[ $user =~ ^[a-z_][a-z0-9_-]*$ ]] || die "unexpected user name"
+
+# Only for someone sitting at this computer: the caller must have a login
+# session on the local seat.
+local_session=no
+for s in $(loginctl show-user "$uid" -p Sessions --value 2>/dev/null); do
+  if [[ $(loginctl show-session "$s" -p Seat --value 2>/dev/null) == seat0 ]]; then local_session=yes; fi
+done
+[[ $local_session == yes ]] || die "the caller has no session on this computer's screen"
+
+dm=$(systemctl show -p Id --value display-manager.service 2>/dev/null || true)
+case ${dm%.service} in
+  plasmalogin) dir=/etc/plasmalogin.conf.d ;;
+  sddm) dir=/etc/sddm.conf.d ;;
+  *) die "unsupported login manager '${dm:-none}'" ;;
+esac
+# The same file the vendored session's own helper (steam-set-session) writes,
+# so the two never disagree about the session.
+session_file=$dir/zz-steamos-autologin.conf
+login_file=$dir/zy-photon-gamemode.conf
+mkdir -p "$dir"
+
+write() { # write <file> <lines...>
+  local f=$1 tmp; shift
+  tmp=$(mktemp "$f.XXXXXX")
+  printf '%s\n' "$@" > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$f"
+}
+
+case $action in
+  to-game)
+    write "$login_file" '# Written by photon-gamemode while Game Mode is in use.' '[Autologin]' "User=$user" 'Relogin=true'
+    write "$session_file" '[Autologin]' 'Session=photon-gamemode.desktop' ;;
+  to-desktop)
+    write "$session_file" '[Autologin]' 'Session=plasma.desktop' ;;
+  settle)
+    [[ -e $login_file ]] && unlink "$login_file"
+    write "$session_file" '[Autologin]' 'Session=plasma.desktop' ;;
+  *) die "usage: photon-session-helper to-game|to-desktop|settle" ;;
+esac

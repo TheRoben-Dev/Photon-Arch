@@ -4,6 +4,15 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### M7: gaming, Game Mode, Windows programs (started 2026-11-29, in progress)
+
+- `photon-gaming`: Steam, gamescope, 32-bit drivers for AMD and Intel, MangoHud, GameMode, umu-launcher, protontricks, Luma Modman and Scanline. Installed by default by the installer (`GAMING=yes`).
+- Migration `0004-multilib` switches on Arch's multilib repository (Steam and 32-bit libraries) on every installed system.
+- `photon-gamemode`: "Game Mode" login session, `photon-gamemode switch game|desktop` and `boot game|desktop`, password-less switching through a small root helper, and a fallback to the desktop when gamescope does not start.
+- The session is CachyOS's `gamescope-session` 1.1.6, vendored with a patch: it no longer deletes games when the disk is nearly full, and its root helper validates its argument.
+- `photon-winapps`: opening a `.exe`, `.msi` or `.bat` shows a dialog (Bottles, Proton with its own prefix under `/games`, or run once). Nothing runs before the choice; no binfmt.
+- CI: the install test has a Game Mode phase (`ci/vm/gamemode.sh`), and the clean-container check resolves the dependencies of every meta package with multilib on.
+
 ### M6: AirPlay (started 2026-11-29, in progress)
 
 - `photon-airplay`: AirPlay 2 audio receiver (shairport-sync 5 with the PipeWire back end, as a user service), screen mirroring receiver (UxPlay as `<host> Screen` on ports 7200 to 7202, with its own device ID), and AirPlay speakers as sound outputs (PipeWire RAOP discovery). In the default install.

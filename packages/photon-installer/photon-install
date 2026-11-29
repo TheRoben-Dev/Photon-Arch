@@ -16,6 +16,7 @@
 #   PASSWORD=...             or PASSWORD_HASH=<crypt(3) hash>
 #   HOSTNAME=photon
 #   AUTOLOGIN=no             yes: log USERNAME in at boot without a password
+#   GAMING=yes               no: leave out Steam, Game Mode and the gaming tools
 #   TIMEZONE, XKB_LAYOUT, CONSOLE_KEYMAP, SYSTEM_LANG, FORMAT_LOCALE
 #                            default: /usr/share/photon/defaults/locale
 #   ESP_SIZE=4G              EFI system partition; it holds the kernels of
@@ -47,7 +48,7 @@ esac
 [[ $EUID -eq 0 ]] || die "run as root: sudo photon-install"
 
 # Defaults, then the distro's locale defaults, then the config file.
-DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no
+DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no; GAMING=yes
 XKB_LAYOUT=us; CONSOLE_KEYMAP=us; TIMEZONE=UTC; SYSTEM_LANG=en_US.UTF-8; FORMAT_LOCALE=
 ESP_SIZE=4G; KERNELS="linux-zen linux-lts"; EXTRA_PACKAGES=; KERNEL_CMDLINE_EXTRA=; REPO_BASE_URL=
 # shellcheck source=/dev/null
@@ -86,6 +87,7 @@ if [[ -z $config ]]; then
     echo "Empty or not the same, try again."
   done
   ask AUTOLOGIN "Log in automatically at boot (yes/no)" "$AUTOLOGIN"
+  ask GAMING "Install Steam, Game Mode and the gaming tools (yes/no)" "$GAMING"
   ask TIMEZONE "Time zone" "$TIMEZONE"
   ask XKB_LAYOUT "Keyboard layout" "$XKB_LAYOUT"
   ask CONSOLE_KEYMAP "Console keymap" "$CONSOLE_KEYMAP"
@@ -124,6 +126,7 @@ echo "  computer   $HOSTNAME"
 echo "  user       $USERNAME$([[ $AUTOLOGIN == yes ]] && echo '  (automatic login)')"
 echo "  time zone  $TIMEZONE, keyboard $XKB_LAYOUT ($CONSOLE_KEYMAP), language $SYSTEM_LANG${FORMAT_LOCALE:+, formats $FORMAT_LOCALE}"
 echo "  kernels    $KERNELS"
+echo "  gaming     $([[ $GAMING == yes ]] && echo "Steam, Game Mode and gaming tools" || echo "not installed")"
 if [[ -z $config ]]; then
   read -r -p "Type 'erase' to continue: " reply
   [[ $reply == erase ]] || die "cancelled, nothing was changed"
@@ -235,12 +238,27 @@ if [[ -z $REPO_BASE_URL && -f $ISO_REPO/photon.db ]]; then
 else
   echo "Photon packages: from ${REPO_BASE_URL:-the published channel}"
 fi
+# Gaming: Steam and the 32-bit libraries live in Arch's multilib repository,
+# which the live system may not have switched on. (The installed system gets
+# it from migration 0004-multilib.)
+gaming=()
+if [[ $GAMING == yes ]]; then
+  gaming=(photon-gaming photon-gamemode)
+  [[ -r $DEFAULTS/gaming-providers ]] && mapfile -t -O "${#gaming[@]}" gaming < <(grep -v -e '^#' -e '^[[:space:]]*$' "$DEFAULTS/gaming-providers")
+  if ! grep -Eq '^[[:space:]]*\[multilib\]' "$pacconf"; then
+    if [[ $pacconf == /etc/pacman.conf ]]; then
+      pacconf=$(mktemp /run/photon-install-pacman.XXXXXX)
+      cat /etc/pacman.conf > "$pacconf"
+    fi
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacconf"
+  fi
+fi
 pacman --config "$pacconf" -Sy >/dev/null
 # -K: the new system gets its own pacman keyring instead of a copy of the
 # live session's.
 # shellcheck disable=SC2086
 pacstrap -C "$pacconf" -K "$TARGET" base $KERNELS "${headers[@]}" linux-firmware amd-ucode intel-ucode \
-  photon-desktop photon-boot "${providers[@]}" $EXTRA_PACKAGES
+  photon-desktop photon-boot "${providers[@]}" "${gaming[@]}" $EXTRA_PACKAGES
 
 # The package database that pacstrap synced may come from the medium. The
 # channel's database is a different file with its own signature, and pacman

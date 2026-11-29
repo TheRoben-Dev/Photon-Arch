@@ -1,0 +1,13 @@
+[Unit]
+Description=Game Mode: settle the login settings when the desktop starts
+PartOf=graphical-session.target
+After=graphical-session.target
+# Not in Game Mode itself (the same test the vendored session uses).
+ConditionPathExists=!%t/gamescope-environment
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-gamemode settle
+
+[Install]
+WantedBy=graphical-session.target

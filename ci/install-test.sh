@@ -165,7 +165,7 @@ stop_vm
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
 n=3
-for spec in apps:apps.sh airplay:airplay.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+for spec in apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
   phase=${spec%%:*}
   printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
   echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"

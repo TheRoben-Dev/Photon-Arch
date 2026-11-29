@@ -155,3 +155,15 @@ Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPl
 - [ ] After "AirPlay" in the application menu turns a receiver off, it disappears from the phone within a minute.
 - [ ] AirPlay speakers on the network appear as outputs in Plasma's volume applet, and playing to one works.
 - [ ] The same in Game Mode (M7): both receivers are reachable while the gamescope session runs.
+
+### Game Mode and gaming (M7)
+
+- [ ] "Game Mode" in the application menu logs out of Plasma and Steam's full-screen UI appears, without a password.
+- [ ] Steam's power menu, "Switch to Desktop", returns to Plasma without a password. Logging out of Plasma afterwards shows the greeter.
+- [ ] Power off while in Game Mode: the next boot starts the desktop.
+- [ ] `photon-gamemode boot game`, reboot: Game Mode starts. `photon-gamemode boot desktop` undoes it.
+- [ ] A game starts in Game Mode and on the desktop; the MangoHud overlay shows from Steam's performance menu.
+- [ ] A controller works in Game Mode (Steam button, navigation).
+- [ ] `gamemoderun` and `mangohud` work as launch options on the desktop.
+- [ ] Luma Modman and Scanline start.
+- [ ] Double-click a `.exe` in Dolphin: the Windows program dialog appears, and each of its three choices works.

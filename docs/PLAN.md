@@ -12,6 +12,8 @@ M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three ch
 
 **M4: started 2026-11-29.** `photon-theme` generates colour schemes, Konsole profile, wallpapers and the look-and-feel package from Nightgrid's tokens. Open: window decoration, boot menu, Plymouth, login background, screenshots.
 
+**M7: started 2026-11-29.** `photon-gaming`, `photon-gamemode` (vendored CachyOS session, switching, boot setting, fallback) and `photon-winapps` are written, with a VM check of the session switch. Open: Steam shortcuts for Roben's apps, everything that needs a GPU (M8), and a real test of the Windows program handler.
+
 **M6: started 2026-11-29.** `photon-airplay` is written (audio receiver, screen receiver, sending, settings tool, firewall) and has a VM check. Open: everything that needs an Apple device (checklist in `docs/testing.md`), and Game Mode (M7).
 
 **M5: started 2026-11-29.** The five app packages are written and built in CI; Nightgrid, Lightcone and Savefile are in the default install. Open: Nightgrid autostart to tray (needs `--hidden` upstream), Steam shortcuts (with M7), a launch test of each app.

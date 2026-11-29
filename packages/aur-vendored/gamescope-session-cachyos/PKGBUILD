@@ -1,0 +1,53 @@
+# Maintainer: Eric Naim <dnaim@cachyos.org>
+#
+# Vendored for Photon Orchestrator from CachyOS-PKGBUILDS (see VENDOR), with
+# three changes, each marked "Photon" below:
+#   1. no dependency on jupiter-hw-support (Steam Deck hardware scripts; the
+#      session only calls them on Valve boards)
+#   2. photon.patch: the session does not delete games when the disk is
+#      nearly full, and steam-set-session checks its argument
+#   3. pkgrel carries a ".photon" suffix so it never looks like CachyOS's build
+
+pkgname=gamescope-session-cachyos
+pkgver=1.1.6
+pkgrel=3.photon1
+pkgdesc="Steam Big Picture session based on gamescope from SteamOS"
+arch=('any')
+url="https://github.com/CachyOS/gamescope-session"
+license=('MIT') # this is what Valve put on their gamescope package
+depends=(
+    'bash'
+    'coreutils'
+    'dbus'
+    'gamescope'
+    'ibus'
+    'python'
+    'steam'
+    'systemd'
+    'util-linux'
+)
+makedepends=('git')
+optdepends=(
+    'galileo-mura: Mura compensation for Steam Deck OLED'
+    'mangohud: Mangoapp'
+)
+provides=('gamescope-session-git' 'gamescope-session-steam-git')
+conflicts=('gamescope-session-git' 'gamescope-session-steam-git')
+source=("${pkgname}::git+${url}.git#tag=${pkgver}"
+        'photon.patch')
+sha256sums=('6ade88ca4c6e66713010ccfcbc57be82037721f2ac13486b20a14f67267a7da1'
+            '8146c76d022dee7f428571729dfb2bbf813bc68a377a0929fc7608ab74b7c141')
+
+prepare() {
+    cd "${pkgname}"
+    git cherry-pick -n aea6a6cced80
+    # steam-short-session-tracker: Don't reset Steam on session switches
+    git cherry-pick -n ef4a5b2c1c4b
+    # Photon
+    patch -Np1 -i "${srcdir}/photon.patch"
+}
+
+package() {
+    cd "${pkgname}"
+    cp -a usr/ "${pkgdir}/usr"
+}

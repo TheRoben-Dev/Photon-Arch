@@ -1,0 +1,94 @@
+#!/usr/bin/bash
+# Game Mode check for ci/install-test.sh. Runs as root inside the installed
+# system once the desktop is up.
+#
+# The test VM has no GPU, so gamescope may or may not start. Both outcomes
+# are accepted, and both must end in a working desktop:
+#   A  Game Mode comes up; then "Switch to Desktop" must bring Plasma back
+#   B  Game Mode fails; the fallback must bring Plasma back by itself
+# What is enforced either way: the stack is installed, the helper refuses
+# bad callers, switching logs out of Plasma and into the Game Mode session
+# without a password, and afterwards the login settings are back to normal.
+set -u
+phase=${1:-gamemode}
+out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
+say() { printf 'PHOTON_TEST_%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+dump() { cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true; }
+user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
+uid=$(id -u "$user")
+home=$(getent passwd "$user" | cut -d: -f6)
+run=/run/user/$uid
+confdir=/etc/plasmalogin.conf.d
+fail() {
+  say "FAIL $phase: $*"
+  { loginctl list-sessions --no-pager 2>&1; grep -r . "$confdir" 2>&1
+    journalctl -b --no-pager -n 30 -u plasmalogin 2>&1
+    journalctl -b --no-pager -n 40 _UID="$uid" -g 'gamescope|photon-gamemode|steam' 2>&1; } | dump
+  exit 1
+}
+as_user() {
+  runuser -u "$user" -- env "HOME=$home" "USER=$user" PATH=/usr/bin "XDG_RUNTIME_DIR=$run" \
+    "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus" "$@"
+}
+plasma_pid() { pgrep -u "$user" -x plasmashell | head -n1; }
+
+# Installed and wired up.
+for b in steam gamescope mangohud gamemoderun umu-run protontricks start-gamescope-session steamos-session-select photon-gamemode luma scanline photon-winapps; do
+  command -v "$b" >/dev/null || fail "$b is not installed"
+done
+grep -qx '\[multilib\]' /etc/pacman.conf || fail "multilib is not enabled in the installed system"
+[[ -f /usr/share/wayland-sessions/photon-gamemode.desktop ]] || fail "the Game Mode session file is missing"
+pkaction --action-id org.photon.gamemode.session >/dev/null 2>&1 || fail "the polkit action is not registered"
+grep -q 'rm -rf --one-file-system' /usr/lib/steamos/gamescope-session && fail "the vendored session still deletes games when the disk is full"
+say "INFO gamemode: steam $(pacman -Q steam | cut -d' ' -f2), gamescope $(pacman -Q gamescope | cut -d' ' -f2), session $(pacman -Q gamescope-session-cachyos | cut -d' ' -f2), vulkan: $(as_user vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | tr -s ' ' || echo none)"
+
+# The root helper refuses anything but its three words and a real caller.
+/usr/lib/photon/photon-session-helper to-game 2>/dev/null && fail "the helper ran without pkexec"
+as_user pkexec /usr/lib/photon/photon-session-helper 'x
+User=root' 2>/dev/null && fail "the helper accepted a bad action"
+as_user pkexec /usr/lib/steamos/steam-set-session 'x
+User=root' 2>/dev/null && fail "steam-set-session accepted a session name with a line break"
+grep -rqs 'User=root' "$confdir" && fail "a login setting for root was written"
+[[ $(as_user photon-gamemode boot --get) == desktop ]] || fail "the default boot target is not the desktop"
+
+# Switch to Game Mode.
+before=$(plasma_pid)
+[[ -n $before ]] || fail "plasmashell is not running before the switch"
+as_user photon-gamemode switch game || fail "photon-gamemode switch game failed"
+grep -qs "^User=$user$" "$confdir/zy-photon-gamemode.conf" || fail "the switch did not set the automatic login"
+
+outcome=
+for _ in $(seq 240); do
+  if [[ -e $run/gamescope-environment ]]; then outcome=A; break; fi
+  now=$(plasma_pid)
+  if [[ -n $now && $now != "$before" && ! -e $confdir/zy-photon-gamemode.conf ]]; then outcome=B; break; fi
+  sleep 1
+done
+[[ -n $outcome ]] || fail "after the switch neither Game Mode nor the desktop came up"
+tried=$(journalctl -b --no-pager _UID="$uid" 2>/dev/null | grep -c 'gamescope-session\|photon-gamemode')
+say "INFO gamemode: outcome $outcome ($([[ $outcome == A ]] && echo 'Game Mode is running' || echo 'gamescope did not start, fallback to the desktop')), session log lines: $tried"
+journalctl -b --no-pager _UID="$uid" -g 'gamescope' -n 6 2>/dev/null | dump
+
+if [[ $outcome == A ]]; then
+  grep -qs '^Session=plasma.desktop$' "$confdir/zz-steamos-autologin.conf" || fail "in Game Mode the next login is not the desktop"
+  sleep 10
+  # What Steam's "Switch to Desktop" runs.
+  as_user timeout 90 steamos-session-select plasma > /run/photon-test-switch.log 2>&1 || { dump < /run/photon-test-switch.log; say "INFO gamemode: steamos-session-select returned an error"; }
+  ok=no
+  for _ in $(seq 180); do
+    now=$(plasma_pid)
+    if [[ -n $now && $now != "$before" && ! -e $confdir/zy-photon-gamemode.conf && ! -e $run/gamescope-environment ]]; then ok=yes; break; fi
+    sleep 1
+  done
+  [[ $ok == yes ]] || fail "Switch to Desktop did not bring Plasma back"
+else
+  (( tried > 0 )) || fail "Plasma restarted but the Game Mode session never ran"
+fi
+
+# Back on the desktop with normal login settings.
+sleep 5
+pgrep -u "$user" -x kwin_wayland >/dev/null || fail "kwin is not running after the round trip"
+grep -qs '^Session=plasma.desktop$' "$confdir/zz-steamos-autologin.conf" || fail "the next login is not the desktop"
+[[ ! -e $home/.local/state/photon-gamemode/starting ]] || fail "a stale start marker was left behind"
+say "INFO gamemode: back on the desktop, login settings: $(grep -rh . "$confdir" 2>/dev/null | grep -v '^#' | tr '\n' ' ')"
+say "PASS $phase"

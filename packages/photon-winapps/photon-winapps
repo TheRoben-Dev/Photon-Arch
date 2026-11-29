@@ -1,0 +1,68 @@
+#!/usr/bin/bash
+# Opens a Windows program (.exe, .msi, .bat) that the user double-clicked.
+#
+# Nothing runs before the user has picked what to do in a dialog, and there is
+# no binfmt registration: a Windows file is never started just by being
+# "executed" (D-15).
+#
+#   app    hand the file to Bottles (Flatpak), which keeps it in a bottle
+#   game   run it with Proton (umu-launcher) in its own prefix under /games
+#   once   run it with Proton in a shared scratch prefix
+set -u
+title='Windows program'
+die() { kdialog --title "$title" --error "$*" 2>/dev/null || printf 'photon-winapps: %s\n' "$*" >&2; exit 1; }
+
+file=${1:-}
+[[ -n $file ]] || die 'No file given.'
+file=${file#file://}
+[[ -f $file && -r $file ]] || die "Cannot read $file"
+file=$(realpath -- "$file")
+name=$(basename -- "$file")
+ext=${name##*.}; ext=${ext,,}
+case $ext in exe|msi|bat|cmd) ;; *) die "$name is not a Windows program (.exe, .msi, .bat)." ;; esac
+command -v kdialog >/dev/null || { echo 'photon-winapps: kdialog is not installed' >&2; exit 1; }
+
+choice=$(kdialog --title "$title" --radiolist \
+  "<b>$(sed 's/&/\&amp;/g; s/</\&lt;/g' <<<"$name")</b><br>in $(sed 's/&/\&amp;/g; s/</\&lt;/g' <<<"$(dirname -- "$file")")<br><br>Windows programs can damage your files. Continue only if you trust where this one came from." \
+  app 'Install as an app (Bottles)' off \
+  game 'Run as a game (Proton, own folder under /games)' off \
+  once 'Run once (Proton)' off) || exit 0
+[[ -n $choice ]] || exit 0
+
+# How Proton starts each kind of file.
+proton_args() {
+  case $ext in
+    msi) args=(msiexec /i "$file") ;;
+    bat|cmd) args=(cmd /c "$file") ;;
+    *) args=("$file") ;;
+  esac
+}
+
+run_proton() { # run_proton <prefix dir>
+  command -v umu-run >/dev/null || die 'umu-launcher is not installed (sudo pacman -S photon-gaming).'
+  mkdir -p "$1" || die "Cannot create $1"
+  proton_args
+  cd "$(dirname -- "$file")" || exit 1
+  # The first start downloads Proton, which can take minutes; show the output.
+  WINEPREFIX=$1 GAMEID=${GAMEID:-umu-default} exec konsole --hold -e umu-run "${args[@]}"
+}
+
+case $choice in
+  app)
+    if ! flatpak info com.usebottles.bottles >/dev/null 2>&1; then
+      kdialog --title "$title" --yesno 'Bottles is not installed yet. Install it from Flathub now (about 1 GB)?' || exit 0
+      konsole -e bash -c 'flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && flatpak install --user -y flathub com.usebottles.bottles; echo; read -r -p "Press Enter to close."'
+      flatpak info com.usebottles.bottles >/dev/null 2>&1 || die 'Bottles was not installed.'
+    fi
+    # Bottles asks which bottle to use. It must be able to read the file.
+    exec flatpak run --file-forwarding com.usebottles.bottles -e @@ "$file" @@ ;;
+  game)
+    base=/games
+    [[ -d $base && -w $base ]] || base=$HOME/Games
+    default=${name%.*}; default=${default//[^A-Za-z0-9._-]/_}
+    folder=$(kdialog --title "$title" --inputbox "Folder name for this game under $base" "$default") || exit 0
+    [[ $folder =~ ^[A-Za-z0-9._-]+$ && $folder != .* ]] || die 'Use letters, digits, dot, dash and underscore for the folder name.'
+    run_proton "$base/$folder/prefix" ;;
+  once)
+    run_proton "${XDG_DATA_HOME:-$HOME/.local/share}/photon-winapps/scratch" ;;
+esac
