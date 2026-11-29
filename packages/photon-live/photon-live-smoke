@@ -14,7 +14,21 @@ say() { printf '%s\r\n' "$*" > "$out" 2>/dev/null || true; }
 . /etc/os-release
 say "PHOTON_LIVE_BOOT version=${VERSION_ID:-?} build=${BUILD_ID:-?} kernel=$(uname -r) virt=$(systemd-detect-virt 2>/dev/null)"
 
-good=0; start=$SECONDS
+diagnostics() {
+  {
+    echo "--- failed units"; systemctl --failed --no-pager 2>&1
+    echo "--- enabled by preset"; cat /var/lib/photon/presets-applied 2>&1
+    echo "--- display manager"; systemctl status plasmalogin --no-pager -n 0 2>&1 | head -n 6
+    echo "--- sessions"; loginctl list-sessions --no-pager 2>&1
+    echo "--- processes of $user"; pgrep -u "$user" -l 2>&1 | head -n 40
+    echo "--- plasmalogin"; journalctl -b -u plasmalogin --no-pager 2>&1 | tail -n 60
+    echo "--- photon-live-setup"; journalctl -b -u photon-live-setup --no-pager 2>&1 | tail -n 30
+    echo "--- errors"; journalctl -b -p err --no-pager 2>&1 | tail -n 120
+    echo "--- end"
+  } | sed 's/$/\r/' > "$out" 2>/dev/null || true
+}
+
+good=0; start=$SECONDS; warned=0
 while (( SECONDS - start < timeout )); do
   if pgrep -u "$user" -x kwin_wayland >/dev/null 2>&1 && pgrep -u "$user" -x plasmashell >/dev/null 2>&1; then
     good=$((good + 1))
@@ -29,16 +43,15 @@ while (( SECONDS - start < timeout )); do
     say "PHOTON_LIVE_INFO enabled: $(tr '\n' ' ' < /var/lib/photon/presets-applied 2>/dev/null)"
     exit 0
   fi
+  if (( warned == 0 && SECONDS - start >= ${PHOTON_SMOKE_WARN:-240} )); then
+    warned=1
+    say "PHOTON_LIVE_SLOW no Plasma session yet after $((SECONDS - start))s; still waiting"
+    diagnostics
+  fi
   sleep 2
 done
 
 say "PHOTON_LIVE_FAIL no Plasma session for '$user' after ${timeout}s"
-{
-  echo "--- failed units"; systemctl --failed --no-pager 2>&1
-  echo "--- sessions"; loginctl list-sessions --no-pager 2>&1
-  echo "--- plasmalogin"; journalctl -b -u plasmalogin --no-pager 2>&1 | tail -n 80
-  echo "--- photon-live-setup"; journalctl -b -u photon-live-setup --no-pager 2>&1 | tail -n 30
-  echo "--- warnings"; journalctl -b -p warning --no-pager 2>&1 | tail -n 200
-} | sed 's/$/\r/' > "$out" 2>/dev/null || true
+diagnostics
 say "PHOTON_LIVE_FAIL_END"
 exit 1

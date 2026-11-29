@@ -35,6 +35,7 @@ qemu-system-x86_64 -name photon-smoke \
   -drive if=pflash,format=raw,readonly=on,file="$code" \
   -drive if=pflash,format=raw,file="$out/vars.fd" \
   -cdrom "$iso" -boot d \
+  -smbios "type=11,value=io.systemd.boot.kernel-cmdline-extra=console=tty0 console=ttyS0,,115200" \
   -device virtio-vga -display none \
   -serial "file:$out/serial.log" \
   -monitor "unix:$out/mon.sock,server,nowait" \
@@ -60,7 +61,7 @@ kill $qpid 2>/dev/null || true
 rm -f "$out/vars.fd" "$out/mon.sock"
 
 echo "==> Serial log"
-tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_LIVE\|^---' || true
+tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_LIVE' || true
 {
   echo "result=$result"
   echo "accel=$accel"
@@ -69,6 +70,6 @@ tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_LIVE\|^---' || true
 } > "$out/result.txt"
 echo "==> Result: $result after ${took}s ($accel)"
 if [[ $result != ok ]]; then
-  echo "==> Full serial log"; tr -d '\r' < "$out/serial.log" | tail -n 400
+  echo "==> Full serial log"; tr -d '\r' < "$out/serial.log" | tail -n 250
   exit 1
 fi
