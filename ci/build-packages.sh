@@ -22,6 +22,8 @@ build_id=$(photon_build_id)
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+chmod 755 "$work"
+install -d -o "$user" "$work/dest"
 
 msg "Building version $pkgver (build $build_id)"
 status=0

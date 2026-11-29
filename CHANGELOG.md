@@ -4,6 +4,15 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### M1: signed repo and update channel (in progress, 2026-11-29)
+
+- Named the distro Photon Orchestrator, package and repo prefix `photon` (D-01).
+- Added `photon-keyring`, `photon-release` (os-release, `photon-channel`) and `photon-migrate` (runner, pacman hook, user unit, baseline migrations).
+- Added CI scripts and workflows: build, `namcap`, sign, assemble per-channel repositories, publish to GitHub Releases, promote, and a clean-container verification of install, channel switch, upgrade and migrations.
+- Added `docs/signing.md`, `docs/migrations.md`, `docs/etc-files.md`, `docs/testing.md`.
+- Changed D-06 to the CachyOS gamescope session after comparing upstream activity.
+- Wrote the Savefile Wayland capture request (`docs/upstream-requests/savefile.md`); Savefile is in the default install (D-16).
+
 ### M0: discovery and plan (2026-11-29)
 
 - Read the six linked app repos (Nightgrid, Lightcone, Luma Modman, Scanline, Cnema/Savefile, Nightgrid Node) and wrote `docs/app-integration.md`.
