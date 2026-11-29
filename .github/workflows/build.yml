@@ -119,6 +119,10 @@ jobs:
           path: out
       - name: Install, switch channel, upgrade, migrate
         run: bash ci/verify-repo.sh upgrade "file://$PWD/out/site"
+      - name: Package facts for the next milestones
+        if: always()
+        continue-on-error: true
+        run: bash ci/probe.sh
 
   iso:
     name: Live ISO, build, boot and install
