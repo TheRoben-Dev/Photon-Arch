@@ -1,6 +1,7 @@
 #!/usr/bin/bash
-# Install from the live ISO to a virtual disk, unattended, then boot the
-# installed system and wait for the desktop.
+# Install from the live ISO to a virtual disk, unattended, boot the installed
+# system and wait for the desktop, then break an update and roll it back
+# through a snapshot boot (ci/vm/rollback.sh).
 #
 #   ci/install-test.sh <iso> <site dir> <outdir>
 #
@@ -9,7 +10,7 @@
 # so the install uses this commit's packages instead of the published ones.
 # Arch packages come from the real mirrors.
 #
-# Leaves in <outdir>: install-serial.log, boot-serial.log, *.png,
+# Leaves in <outdir>: *-serial.log, *.png,
 # result.txt, serial-tail.txt. Needs KVM to finish in reasonable time.
 #
 # Environment: INSTALL_TIMEOUT (default 2400), BOOT_TIMEOUT (default 600),
@@ -18,6 +19,7 @@ set -euo pipefail
 iso=$(realpath "${1:?usage: install-test.sh <iso> <site dir> <outdir>}")
 site=$(realpath "${2:?site dir}")
 out=$(realpath -m "${3:?outdir}")
+here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 [[ -d $site/repo-stable ]] || { echo "$site has no repo-stable" >&2; exit 2; }
 
@@ -98,8 +100,13 @@ finish() { # finish <stage> <log>
     echo "accel=$accel"
     echo "install_seconds=${install_took:-}"
     echo "boot_seconds=${boot_took:-}"
-    for f in "$out"/install-serial.log "$out"/boot-serial.log; do
-      if [[ -f $f ]]; then tr -d '\r' < "$f" | grep -a '^PHOTON_\(INSTALL\|SMOKE\)_\(START\|OK\|INFO\|BOOT\|DONE\)' | cut -c1-400 || true; fi
+    # The installer's own steps, then each boot of the installed system.
+    tr -d '\r' < "$out/install-serial.log" | grep -a '^PHOTON_INSTALL_\(START\|OK\|FAIL\)\|^PHOTON_INSTALL_INFO ==> [A-Z][a-z]* the \|^PHOTON_INSTALL_INFO ==> \(Partitioning\|Done\)' | cut -c1-200 || true
+    for f in "$out"/boot-serial.log "$out"/rollback-*-serial.log; do
+      if [[ -f $f ]]; then
+        echo "--- $(basename "$f" -serial.log)"
+        tr -d '\r' < "$f" | grep -a 'PHOTON_SMOKE_\(OK\|INFO\|FAIL\)\|^PHOTON_TEST_' | sed 's/^.*PHOTON_SMOKE_OK/PHOTON_SMOKE_OK/' | cut -c1-300 || true
+      fi
     done
   } > "$out/result.txt"
   tr -d '\r' < "$2" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[]P][^\x1b]*\x1b\\//g' | grep -av '^[[:space:]]*$' | tail -n 160 > "$out/serial-tail.txt" || true
@@ -131,4 +138,26 @@ boot_took=$took
 [[ $result == ok ]] && sleep 20
 shot boot.png
 stop_vm
-finish first-boot "$out/boot-serial.log"
+[[ $result == ok ]] || { finish first-boot "$out/boot-serial.log"; exit 1; }
+
+# Stages 3 to 5: a broken update is rolled back through a snapshot boot.
+# ci/vm/rollback.sh runs inside the VM, one phase per boot; the VM powers
+# itself off after each phase.
+n=3
+for phase in update restore verify; do
+  echo "==> Stage $n: rollback test, phase '$phase'"
+  log=$out/rollback-$phase-serial.log
+  run_vm "$log" -no-reboot \
+    -smbios "type=11,value=io.systemd.credential:photon.smoke=$phase" \
+    -fw_cfg "name=opt/io.systemd.credentials/photon.smoke-script,file=$here/vm/rollback.sh"
+  wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
+  if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
+  shot "rollback-$phase.png"
+  if [[ $result == ok ]]; then
+    for _ in $(seq 45); do kill -0 "$qpid" 2>/dev/null || break; sleep 2; done
+  fi
+  stop_vm
+  [[ $result == ok ]] || { finish "rollback-$phase" "$log"; exit 1; }
+  n=$((n + 1))
+done
+finish rollback "$out/rollback-verify-serial.log"

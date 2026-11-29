@@ -9,5 +9,5 @@ After=photon-live-setup.service
 
 [Service]
 Type=simple
-ImportCredential=photon.smoke
+ImportCredential=photon.smoke*
 ExecStart=/usr/lib/photon/photon-smoke

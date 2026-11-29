@@ -61,12 +61,20 @@ while (( SECONDS - start < timeout )); do
     type=$(loginctl show-user "$user" -p Display --value 2>/dev/null | xargs -r loginctl show-session -p Type --value 2>/dev/null)
     say "PHOTON_SMOKE_OK kwin_wayland plasmashell user=$user session=${type:-unknown} after=$((SECONDS - start))s uptime=$(cut -d' ' -f1 /proc/uptime)s"
     system_info
-    # A test scenario shipped by another package (for example the rollback
-    # test) can continue from here; it is named by the credential's value.
-    scenario=$(cat "${CREDENTIALS_DIRECTORY:-/nonexistent}/photon.smoke" 2>/dev/null | tr -cd 'a-z0-9-')
-    if [[ -n $scenario && -x /usr/lib/photon/smoke.d/$scenario ]]; then
-      info "scenario: $scenario"
-      PHOTON_SMOKE_OUT=$out "/usr/lib/photon/smoke.d/$scenario" || { say "PHOTON_SMOKE_FAIL scenario $scenario failed"; say "PHOTON_SMOKE_FAIL_END"; exit 1; }
+    # A test can hand the VM a script (credential photon.smoke-script) that
+    # continues from here, as root; the value of photon.smoke is its argument.
+    script=${CREDENTIALS_DIRECTORY:-/nonexistent}/photon.smoke-script
+    if [[ -r $script ]]; then
+      arg=$(tr -cd 'a-z0-9-' < "$CREDENTIALS_DIRECTORY/photon.smoke" 2>/dev/null)
+      info "script: $arg"
+      if ! PHOTON_SMOKE_OUT=$out bash "$script" "$arg"; then
+        say "PHOTON_SMOKE_FAIL test script failed ($arg)"; say "PHOTON_SMOKE_FAIL_END"
+        exit 1
+      fi
+      say "PHOTON_SMOKE_DONE"
+      sync
+      systemctl poweroff
+      exit 0
     fi
     say "PHOTON_SMOKE_DONE"
     exit 0
