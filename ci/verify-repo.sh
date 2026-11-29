@@ -96,7 +96,10 @@ if [[ $base == file://* ]]; then
   photon-channel set stable
   pacman -Sy >/dev/null
   out=$(pacman -S --noconfirm photon-migrate 2>&1) && fail "pacman installed a tampered package"
-  check "pacman refuses a tampered package with a signature error" grep -qiE "signature|corrupt|invalid" <<<"$out"
+  printf '%s\n' "$out" | sed 's/^/    | /'
+  ok "pacman refused the tampered package"
+  check "the installed package is unchanged" test "$(ver photon-migrate)" = "$v2"
+  check "the refusal is an integrity error" grep -qiE "signature|corrupt|invalid|checksum|integrity" <<<"$out"
   echo "$base" > /etc/photon/repo-base-url
   photon-channel set stable
 fi
