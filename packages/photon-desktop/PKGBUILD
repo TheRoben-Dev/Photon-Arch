@@ -28,9 +28,12 @@ depends=(
   # Base tools
   'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
 )
-source=('LICENSE')
-sha256sums=('SKIP')
+source=('providers.txt' 'LICENSE')
+sha256sums=('SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  # Provider choices that must be explicit install targets; read by the ISO
+  # build and by the installer.
+  install -Dm644 providers.txt "$pkgdir/usr/share/photon/defaults/desktop-providers"
 }

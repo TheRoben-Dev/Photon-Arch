@@ -1,0 +1,86 @@
+#!/usr/bin/bash
+# Boot marker for the automated VM tests. Writes to the first serial port:
+#   PHOTON_SMOKE_BOOT ...   the system reached multi-user
+#   PHOTON_SMOKE_OK ...     KWin (Wayland) and plasmashell run for the desktop user
+#   PHOTON_SMOKE_INFO ...   facts about the booted system
+#   PHOTON_SMOKE_FAIL ...   they did not appear in time; diagnostics follow
+#   PHOTON_SMOKE_DONE       the last line of a successful run
+# The desktop user is the first regular account (the live user on the live
+# medium), which the test expects to be logged in automatically.
+set -u
+out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
+timeout=${PHOTON_SMOKE_TIMEOUT:-1500}
+[[ -c $out || -n ${PHOTON_SMOKE_OUT:-} ]] || exit 0
+say() { printf '%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+info() { say "PHOTON_SMOKE_INFO $*"; }
+
+# shellcheck source=/dev/null
+. /etc/os-release
+say "PHOTON_SMOKE_BOOT version=${VERSION_ID:-?} build=${BUILD_ID:-?} kernel=$(uname -r) virt=$(systemd-detect-virt 2>/dev/null)"
+
+user=
+find_user() { user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }'); [[ -n $user ]]; }
+
+diagnostics() {
+  {
+    echo "--- failed units"; systemctl --failed --no-pager 2>&1
+    echo "--- enabled by preset"; cat /var/lib/photon/presets-applied 2>&1
+    echo "--- display manager"; systemctl status plasmalogin --no-pager -n 0 2>&1 | head -n 6
+    echo "--- sessions"; loginctl list-sessions --no-pager 2>&1
+    echo "--- processes of ${user:-(no user)}"; [[ -n $user ]] && pgrep -u "$user" -l 2>&1 | head -n 40
+    echo "--- plasmalogin"; journalctl -b -u plasmalogin --no-pager 2>&1 | tail -n 60
+    echo "--- photon-live-setup"; journalctl -b -u photon-live-setup --no-pager 2>&1 | tail -n 30
+    echo "--- errors"; journalctl -b -p err --no-pager 2>&1 | tail -n 120
+    echo "--- end"
+  } | sed 's/$/\r/' > "$out" 2>/dev/null || true
+}
+
+system_info() {
+  info "failed-units: $(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')"
+  info "channel: $(photon-channel get 2>/dev/null) migrations: $(tr '\n' ' ' < /var/lib/photon/migrate/system.state 2>/dev/null)"
+  info "enabled: $(tr '\n' ' ' < /var/lib/photon/presets-applied 2>/dev/null)"
+  info "root: $(findmnt -no SOURCE,FSTYPE,OPTIONS / 2>/dev/null | tr -s ' ')"
+  info "keymap: $(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null) xkb: $(sed -n 's/^LayoutList=//p' /etc/xdg/kxkbrc 2>/dev/null) lang: $(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null) tz: $(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
+  # Installed systems only.
+  if [[ -e /boot/limine.conf ]]; then
+    info "kernels: $(ls /usr/lib/modules 2>/dev/null | tr '\n' ' ')"
+    info "limine-entries: $(grep -c '^ *//*[^/ ]' /boot/limine.conf 2>/dev/null) snapshot-entries: $(limine-snapper-list 2>/dev/null | grep -c '^ *[0-9]')"
+    info "snapper: $(snapper --no-dbus -c root list --columns number,type,description 2>/dev/null | tail -n +3 | tr -s ' ' | tr '\n' ';')"
+    info "efi: $(efibootmgr 2>/dev/null | grep -i -m1 limine | cut -c1-60)"
+  fi
+}
+
+good=0; start=$SECONDS; warned=0
+while (( SECONDS - start < timeout )); do
+  if find_user && pgrep -u "$user" -x kwin_wayland >/dev/null 2>&1 && pgrep -u "$user" -x plasmashell >/dev/null 2>&1; then
+    good=$((good + 1))
+  else
+    good=0
+  fi
+  if (( good >= 5 )); then
+    type=$(loginctl show-user "$user" -p Display --value 2>/dev/null | xargs -r loginctl show-session -p Type --value 2>/dev/null)
+    say "PHOTON_SMOKE_OK kwin_wayland plasmashell user=$user session=${type:-unknown} after=$((SECONDS - start))s uptime=$(cut -d' ' -f1 /proc/uptime)s"
+    system_info
+    # A test scenario shipped by another package (for example the rollback
+    # test) can continue from here; it is named by the credential's value.
+    scenario=$(cat "${CREDENTIALS_DIRECTORY:-/nonexistent}/photon.smoke" 2>/dev/null | tr -cd 'a-z0-9-')
+    if [[ -n $scenario && -x /usr/lib/photon/smoke.d/$scenario ]]; then
+      info "scenario: $scenario"
+      PHOTON_SMOKE_OUT=$out "/usr/lib/photon/smoke.d/$scenario" || { say "PHOTON_SMOKE_FAIL scenario $scenario failed"; say "PHOTON_SMOKE_FAIL_END"; exit 1; }
+    fi
+    say "PHOTON_SMOKE_DONE"
+    exit 0
+  fi
+  if (( warned == 0 && SECONDS - start >= ${PHOTON_SMOKE_WARN:-240} )); then
+    warned=1
+    say "PHOTON_SMOKE_SLOW no Plasma session yet after $((SECONDS - start))s; still waiting"
+    diagnostics
+  fi
+  sleep 2
+done
+
+say "PHOTON_SMOKE_FAIL no Plasma session for '${user:-(no user)}' after ${timeout}s"
+system_info
+diagnostics
+say "PHOTON_SMOKE_FAIL_END"
+exit 1

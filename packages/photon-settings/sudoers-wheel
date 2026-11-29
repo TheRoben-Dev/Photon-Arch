@@ -1,0 +1,2 @@
+# Photon Orchestrator: members of the wheel group may use sudo.
+%wheel ALL=(ALL:ALL) ALL

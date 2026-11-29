@@ -1,0 +1,27 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Boot and rollback for installed systems: Limine, boot entries generated per
+# kernel, snapper snapshots of / around every pacman transaction, and a boot
+# menu entry for each snapshot (D-04). Not installed on the live medium.
+pkgname=photon-boot
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator boot loader and snapshot rollback setup'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('limine' 'limine-mkinitcpio-hook' 'limine-snapper-sync' 'mkinitcpio' 'efibootmgr'
+         'btrfs-progs' 'snapper' 'snap-pac' 'inotify-tools' 'photon-settings')
+source=('mkinitcpio-photon.conf' 'limine-photon.conf' 'snapper-root' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  # mkinitcpio and limine-entry-tool only read drop-ins from /etc for these
+  # settings (docs/etc-files.md). A user's /etc/default/limine and a
+  # later-sorting mkinitcpio drop-in still win.
+  install -Dm644 mkinitcpio-photon.conf "$pkgdir/etc/mkinitcpio.conf.d/10-photon.conf"
+  install -Dm644 limine-photon.conf "$pkgdir/etc/limine-entry-tool.d/10-photon.conf"
+  # Template for /etc/snapper/configs/root; the installer copies it.
+  install -Dm644 snapper-root "$pkgdir/usr/share/photon/defaults/snapper-root"
+}

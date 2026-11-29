@@ -6,9 +6,10 @@ pkgdesc='Photon Orchestrator system defaults'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'systemd' 'grep')
-source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux')
+source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults'
+        'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -21,4 +22,13 @@ package() {
   # the console keymap and time zone, which only files in /etc can hold.
   install -Dm644 kxkbrc "$pkgdir/etc/xdg/kxkbrc"
   install -Dm644 locale-defaults "$pkgdir/usr/share/photon/defaults/locale"
+  # sudo for the wheel group. The directory mode matches the sudo package.
+  install -dm750 "$pkgdir/etc/sudoers.d"
+  install -Dm440 sudoers-wheel "$pkgdir/etc/sudoers.d/10-photon-wheel"
+  # Boot marker for the automated VM tests. Inert outside a VM, and on an
+  # installed system unless the VM passes the credential "photon.smoke".
+  install -Dm755 photon-smoke "$pkgdir/usr/lib/photon/photon-smoke"
+  install -Dm644 photon-smoke.service "$pkgdir/usr/lib/systemd/system/photon-smoke.service"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../photon-smoke.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/photon-smoke.service"
 }

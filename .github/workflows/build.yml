@@ -121,7 +121,7 @@ jobs:
         run: bash ci/verify-repo.sh upgrade "file://$PWD/out/site"
 
   iso:
-    name: Live ISO, build and boot
+    name: Live ISO, build, boot and install
     needs: [build, verify]
     # Branch pushes are covered by their pull request run; main always builds.
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
@@ -168,12 +168,26 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
-      - name: Upload the boot log and screenshot
+      - name: Install to a virtual disk and boot the result
+        run: |
+          rc=0
+          sudo bash ci/install-test.sh out/iso/photon-orchestrator-*.iso out/site out/install || rc=$?
+          sudo chown -R "$USER" out/install
+          {
+            echo "### Install test"
+            echo '```'
+            cat out/install/result.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: Upload the boot logs and screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-test
-          path: out/smoke
+          path: |
+            out/smoke
+            out/install
           if-no-files-found: ignore
           retention-days: 14
       - name: Upload the ISO
@@ -192,8 +206,14 @@ jobs:
         if: always()
         run: |
           cat out/smoke/result.txt 2>/dev/null || echo "no boot result"
+          echo "--- install test"
+          cut -c1-300 out/install/result.txt 2>/dev/null || echo "no install result"
           echo "--- end of the serial log"
-          cut -c1-200 out/smoke/serial-tail.txt 2>/dev/null || true
+          if [ -f out/install/serial-tail.txt ]; then
+            cut -c1-200 out/install/serial-tail.txt
+          else
+            cut -c1-200 out/smoke/serial-tail.txt 2>/dev/null || true
+          fi
 
   publish:
     name: Publish

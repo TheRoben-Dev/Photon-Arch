@@ -10,3 +10,7 @@ enable bluetooth.service
 enable firewalld.service
 enable systemd-timesyncd.service
 enable fstrim.timer
+# Rollback (photon-boot): keep the boot menu in step with snapper, and prune
+# old snapshots.
+enable limine-snapper-sync.service
+enable snapper-cleanup.timer

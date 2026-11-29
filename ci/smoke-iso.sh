@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Boot the live ISO headless in QEMU (UEFI) and wait for the marker that
-# photon-live-smoke writes to the serial port once KWin and plasmashell run
+# photon-smoke writes to the serial port once KWin and plasmashell run
 # for the live user.
 #
 #   ci/smoke-iso.sh <iso> <outdir>
@@ -48,8 +48,8 @@ shot() { echo "screendump $out/screen.png -f png" | socat - "UNIX-CONNECT:$out/m
 start=$SECONDS; result=timeout; n=0
 while (( SECONDS - start < timeout )); do
   if ! kill -0 $qpid 2>/dev/null; then result=qemu-exited; break; fi
-  if grep -q 'PHOTON_LIVE_OK' "$out/serial.log"; then result=ok; break; fi
-  if grep -q 'PHOTON_LIVE_FAIL_END' "$out/serial.log"; then result=fail; break; fi
+  if grep -q 'PHOTON_SMOKE_DONE' "$out/serial.log"; then result=ok; break; fi
+  if grep -q 'PHOTON_SMOKE_FAIL_END' "$out/serial.log"; then result=fail; break; fi
   sleep 5; n=$((n + 1))
   (( n % 12 == 0 )) && { shot; echo "    $((SECONDS - start))s: waiting ($(grep -c . "$out/serial.log") serial lines)"; }
 done
@@ -61,12 +61,12 @@ kill $qpid 2>/dev/null || true
 rm -f "$out/vars.fd" "$out/mon.sock"
 
 echo "==> Serial log"
-tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_LIVE' || true
+tr -d '\r' < "$out/serial.log" | grep -a 'PHOTON_SMOKE' || true
 {
   echo "result=$result"
   echo "accel=$accel"
   echo "seconds=$took"
-  tr -d '\r' < "$out/serial.log" | grep -a '^PHOTON_LIVE_\(BOOT\|OK\|INFO\)' || true
+  tr -d '\r' < "$out/serial.log" | grep -a '^PHOTON_SMOKE_\(BOOT\|OK\|INFO\)' || true
 } > "$out/result.txt"
 echo "==> Result: $result after ${took}s ($accel)"
 # The readable end of the serial log, for the job log and for result.txt.

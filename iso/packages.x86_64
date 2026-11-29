@@ -8,3 +8,4 @@ mkinitcpio-archiso
 efibootmgr
 photon-desktop
 photon-live
+photon-installer
