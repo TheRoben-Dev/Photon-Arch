@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.theroben_dev.Scanline</id>
+  <name>Scanline</name>
+  <summary>Controller-first frontend for emulators</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND GPL-3.0-only</project_license>
+  <description>
+    <p>One couch-friendly library for your emulators, with an overlay and a CRT effect. Scanline downloads and manages the emulators itself. It never ships or downloads keys, firmware or games: use your own dumps.</p>
+  </description>
+  <launchable type="desktop-id">scanline.desktop</launchable>
+  <url type="homepage">https://github.com/TheRoben-Dev/Scanline</url>
+  <developer id="io.github.theroben_dev"><name>TheRoben</name></developer>
+  <categories><category>Game</category><category>Emulator</category></categories>
+  <content_rating type="oars-1.1"/>
+</component>

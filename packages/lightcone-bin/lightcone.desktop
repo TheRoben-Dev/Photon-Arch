@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lightcone
+GenericName=Media hub
+Comment=Controller-first media hub
+Exec=lightcone-app
+Icon=lightcone
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=movies;tv;music;jellyfin;plex;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Scanline
+GenericName=Emulator frontend
+Comment=Controller-first frontend for emulators
+Exec=scanline-app
+Icon=scanline
+Terminal=false
+Categories=Game;Emulator;
+Keywords=emulator;retro;roms;

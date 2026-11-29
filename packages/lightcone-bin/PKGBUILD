@@ -1,0 +1,42 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Lightcone from its GitHub release. Only test builds exist so far, so this
+# tracks a named one (_tag). To update: set _tag, pkgver and the sha256 from
+# the release's SHA256SUMS. Tags starting with web- or server- are other
+# products in the same repo.
+pkgname=lightcone-bin
+_tag=v0.12.0-test.83
+pkgver=0.12.0.test83
+pkgrel=1
+pkgdesc='Controller-first media hub for local files, Jellyfin and Plex'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Lightcone'
+# Bundles an LGPL build of libmpv (lib/libmpv-NOTICE.txt).
+license=('MIT' 'LGPL-2.1-or-later' 'LGPL-3.0-or-later')
+depends=('gcc-libs' 'libglvnd' 'vulkan-icd-loader' 'icu' 'openssl' 'zlib' 'fontconfig' 'hicolor-icon-theme')
+optdepends=('steam: Game Mode shortcut'
+            'libva-mesa-driver: hardware video decoding on AMD'
+            'intel-media-driver: hardware video decoding on Intel')
+provides=("lightcone=$pkgver")
+conflicts=('lightcone')
+options=('!strip' '!debug')
+source=("Lightcone-$pkgver-linux-x86_64.tar.gz::$url/releases/download/$_tag/Lightcone-linux-x86_64.tar.gz"
+        'lightcone' 'lightcone-app' 'lightcone.desktop' 'io.github.theroben_dev.Lightcone.metainfo.xml')
+sha256sums=('5b182b18424a4689f7376f8a572e3d03f9450e4d9867bdbcdf1965da4aeb6069'
+            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -d "$pkgdir/opt"
+  cp -a Lightcone "$pkgdir/opt/lightcone"
+  chown -R root:root "$pkgdir/opt/lightcone"
+  rm -f "$pkgdir/opt/lightcone/install.sh"   # per-user installer; the package replaces it
+  install -Dm755 lightcone "$pkgdir/usr/bin/lightcone"
+  install -Dm755 lightcone-app "$pkgdir/usr/bin/lightcone-app"
+  install -Dm644 lightcone.desktop "$pkgdir/usr/share/applications/lightcone.desktop"
+  install -Dm644 Lightcone/steam-art/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/lightcone.png"
+  install -Dm644 io.github.theroben_dev.Lightcone.metainfo.xml \
+    "$pkgdir/usr/share/metainfo/io.github.theroben_dev.Lightcone.metainfo.xml"
+  install -Dm644 Lightcone/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 Lightcone/lib/libmpv-NOTICE.txt "$pkgdir/usr/share/licenses/$pkgname/libmpv-NOTICE.txt"
+  install -Dm644 /dev/null "$pkgdir/usr/share/lightcone/packaged"
+}

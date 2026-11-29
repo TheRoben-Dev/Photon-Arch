@@ -79,12 +79,12 @@ jobs:
           ver=$(photon_pkgver)
           echo "pkgver=$ver" >> "$GITHUB_OUTPUT"
           ci/build-packages.sh out/pkgs
-      - name: Cache vendored AUR builds
+      - name: Cache vendored AUR and app package builds
         uses: actions/cache@v4
         with:
           path: out/vendored-cache
-          key: vendored-${{ hashFiles('packages/aur-vendored/**') }}
-      - name: Build vendored AUR packages
+          key: vendored-${{ hashFiles('packages/aur-vendored/**', 'packages/*-bin/**') }}
+      - name: Build vendored AUR and app packages
         run: ci/build-vendored.sh out/vendored-cache out/pkgs
       - name: Build the next version for the upgrade test
         run: |

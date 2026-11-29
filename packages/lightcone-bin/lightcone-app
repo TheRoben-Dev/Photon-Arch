@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lightcone, the graphical app.
+exec /opt/lightcone/Lightcone.x86_64 "$@"

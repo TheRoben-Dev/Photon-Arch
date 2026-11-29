@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.theroben_dev.LumaModman</id>
+  <name>Luma Modman</name>
+  <summary>Controller-first mod manager</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Manages mods for games installed through Steam, Heroic, Lutris and Flatpak, with a controller layout for the couch and a desktop layout for mouse and keyboard.</p>
+  </description>
+  <launchable type="desktop-id">luma-modman.desktop</launchable>
+  <url type="homepage">https://github.com/TheRoben-Dev/Luma-Modman</url>
+  <developer id="io.github.theroben_dev"><name>TheRoben</name></developer>
+  <categories><category>Game</category><category>Utility</category></categories>
+  <content_rating type="oars-1.1"/>
+</component>

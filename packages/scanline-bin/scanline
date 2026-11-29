@@ -1,0 +1,3 @@
+#!/bin/sh
+# Scanline's launcher (scanline help); per-game Steam shortcuts call it.
+exec /opt/scanline/scanline "$@"

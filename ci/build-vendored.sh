@@ -1,10 +1,12 @@
 #!/usr/bin/bash
-# Build the vendored AUR packages and sign them into <outdir>.
+# Build the packages that are not our own code and sign them into <outdir>:
+# the vendored AUR packages (packages/aur-vendored/) and the app packages
+# made from release artifacts (packages/*-bin/).
 #
 #   ci/build-vendored.sh <cache dir> <outdir>
 #
 # <cache dir> holds unsigned packages from earlier runs (CI caches it, keyed
-# on packages/aur-vendored). A package whose file is already there is not
+# on those directories). A package whose file is already there is not
 # rebuilt. Unlike our own packages these need the network (sources, Gradle
 # dependencies) and their make dependencies, which this script installs.
 #
@@ -20,7 +22,7 @@ mkdir -p "$cache" "$out"
 chmod 755 "$cache"; chown "$user" "$cache"
 
 shopt -s nullglob
-for dir in "$ROOT"/packages/aur-vendored/*/; do
+for dir in "$ROOT"/packages/aur-vendored/*/ "$ROOT"/packages/*-bin/; do
   pkg=$(basename "$dir")
   [[ -f $dir/PKGBUILD ]] || continue
   if [[ -n ${PHOTON_VENDORED:-} && " $PHOTON_VENDORED " != *" $pkg "* ]]; then continue; fi

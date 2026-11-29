@@ -61,6 +61,14 @@ photon-channel set stable
 pacman -Sy >/dev/null
 check "channel is stable" test "$(photon-channel get)" = stable
 check "only [photon] is enabled on stable" bash -c '[[ "$(grep -c "^\[" /etc/pacman.d/photon-repos.conf)" == 1 ]] && grep -qx "\[photon\]" /etc/pacman.d/photon-repos.conf'
+# App packages are built from release artifacts with hand-written depends:
+# make sure every dependency exists in the repos (nothing is installed).
+mapfile -t apps < <(pacman -Slq photon | grep -- '-bin$' || true)
+if (( ${#apps[@]} )); then
+  for a in "${apps[@]}"; do
+    check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' >/dev/null"
+  done
+fi
 
 echo "==> Per-user migrations"
 id photon-ci >/dev/null 2>&1 || useradd -m photon-ci

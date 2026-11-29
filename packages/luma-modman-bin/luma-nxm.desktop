@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Luma Modman (Nexus Mods links)
+Exec=luma nxm %u
+Icon=luma-modman
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/nxm;
