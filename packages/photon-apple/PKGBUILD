@@ -11,7 +11,7 @@ pkgdesc='Photon Orchestrator: Apple keyboards, trackpads and Mac-style shortcuts
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify' 'bluez' 'procps-ng')
+depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify' 'bluez' 'procps-ng' 'iproute2')
 # Installed on demand by "photon-apple icloud ..." through the root helper:
 optdepends=('akonadi: iCloud calendars and contacts'
             'kdepim-runtime: iCloud calendars and contacts (DAV resource)'
@@ -19,10 +19,11 @@ optdepends=('akonadi: iCloud calendars and contacts'
             'merkuro: calendar and contacts app'
             'rclone: iCloud Drive and Photos'
             'fuse3: iCloud Drive and Photos'
-            'librepods: AirPods battery, ear detection and noise control')
+            'librepods: AirPods battery, ear detection and noise control'
+            'krfb: iPad as a second screen (krfb-virtualmonitor)')
 source=('photon-apple' 'photon-apple-root' 'keyd-mac.conf' 'org.photon.apple.policy' 'apple-devices.json'
-        'icloud.desktop' 'photon-icloud-mount@.service' 'photon-icloud-check.service' 'photon-icloud-check.timer' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'icloud.desktop' 'photon-icloud-mount@.service' 'photon-icloud-check.service' 'photon-icloud-check.timer' 'photon-ipad-display.xml' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 photon-apple "$pkgdir/usr/bin/photon-apple"
@@ -33,5 +34,6 @@ package() {
   # iCloud in KDE's DAV setup list, next to Nextcloud and Fastmail
   install -Dm644 icloud.desktop "$pkgdir/usr/share/akonadi/davgroupware-providers/icloud.desktop"
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user" photon-icloud-mount@.service photon-icloud-check.service photon-icloud-check.timer
+  install -Dm644 photon-ipad-display.xml "$pkgdir/usr/lib/firewalld/services/photon-ipad-display.xml"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

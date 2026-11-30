@@ -25,6 +25,10 @@ symbols. iCloud, AirPods, the iPad display and AirDrop follow.
   photon-apple airpods status --json     paired AirPods, battery, features on or off
   photon-apple airpods on|off            LibrePods: battery per bud, ear detection,
                                          noise control (installs it on first use)
+  photon-apple ipad models --json        iPad models and their screen sizes
+  photon-apple ipad status --json        running?, address, password
+  photon-apple ipad start [MODEL] | stop iPad as an extra screen (krfb virtual
+                                         monitor over VNC, home network only)
 
 System changes go through /usr/lib/photon/photon-apple-root with pkexec.
 """
@@ -591,9 +595,95 @@ def cmd_airpods(argv):
         die("airpods status [--json]|on|off", 2)
 
 
+# ---------- iPad as a second screen (D-25 part 4) ----------
+IPAD_UNIT = "photon-ipad-display.service"
+IPAD_PORT = 5901
+# Native resolutions in pixels; Plasma scales the virtual screen 2x like iPadOS.
+IPAD_MODELS = [
+    {"id": "pro13", "name": "iPad Pro 13-inch (M4 and later)", "w": 2752, "h": 2064},
+    {"id": "pro129", "name": "iPad Pro 12.9-inch / iPad Air 13-inch", "w": 2732, "h": 2048},
+    {"id": "pro11", "name": "iPad Pro 11-inch (M4 and later)", "w": 2420, "h": 1668},
+    {"id": "pro11old", "name": "iPad Pro 11-inch (earlier)", "w": 2388, "h": 1668},
+    {"id": "air11", "name": "iPad Air 11-inch / iPad (10th gen and later)", "w": 2360, "h": 1640},
+    {"id": "mini", "name": "iPad mini (6th gen and later)", "w": 2266, "h": 1488},
+    {"id": "ipad9", "name": "iPad (9th gen and earlier)", "w": 2160, "h": 1620},
+]
+IPAD_STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "photon" / "ipad.json"
+
+
+def ipad_state():
+    try:
+        return json.loads(IPAD_STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def ipad_save(d):
+    IPAD_STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = IPAD_STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d))
+    os.chmod(tmp, 0o600)
+    tmp.replace(IPAD_STATE)
+
+
+def local_addresses():
+    try:
+        r = subprocess.run(["ip", "-j", "-4", "addr", "show", "scope", "global"], capture_output=True, text=True)
+        return [a["local"] for i in json.loads(r.stdout) for a in i.get("addr_info", [])]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def cmd_ipad(argv):
+    sub = argv[0] if argv else ""
+    st = ipad_state()
+    if sub == "models":
+        print(json.dumps(IPAD_MODELS))
+    elif sub == "status":
+        status = {
+            "installed": have("krfb-virtualmonitor"),
+            "running": unit_active(IPAD_UNIT),
+            "model": st.get("model", "air11"),
+            "password": st.get("password", ""),
+            "port": IPAD_PORT,
+            "addresses": local_addresses(),
+            "hostname": os.uname().nodename,
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "start":
+        model_id = argv[1] if len(argv) > 1 else st.get("model", "air11")
+        model = next((m for m in IPAD_MODELS if m["id"] == model_id), None)
+        if not model:
+            die(f"unknown iPad model {model_id!r}; see 'photon-apple ipad models'", 2)
+        if not have("krfb-virtualmonitor"):
+            as_root("install", "ipad")
+        if not st.get("firewall"):
+            as_root("ipad-firewall", "on")
+            st["firewall"] = True
+        if not st.get("password"):
+            import secrets
+            st["password"] = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8))
+        st["model"] = model_id
+        ipad_save(st)
+        subprocess.run(["systemctl", "--user", "stop", IPAD_UNIT], capture_output=True)
+        subprocess.run(["systemctl", "--user", "reset-failed", IPAD_UNIT], capture_output=True)
+        # A transient user unit: stops with the session, restarted by "start".
+        r = subprocess.run(["systemd-run", "--user", "--unit", IPAD_UNIT.removesuffix(".service"),
+                            "--description", "iPad as a second screen", "--property=Restart=on-failure",
+                            "krfb-virtualmonitor", "--name", "iPad", "--resolution", f"{model['w']}x{model['h']}",
+                            "--scale", "2", "--password", st["password"], "--port", str(IPAD_PORT)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            die(r.stderr.strip() or "could not start the virtual screen")
+    elif sub == "stop":
+        subprocess.run(["systemctl", "--user", "stop", IPAD_UNIT], capture_output=True)
+    else:
+        die("ipad models|status [--json]|start [MODEL]|stop", 2)
+
+
 COMMANDS = {
     "devices": cmd_devices, "detect": cmd_detect, "status": cmd_status, "keyboard": cmd_keyboard,
-    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad, "icloud": cmd_icloud, "airpods": cmd_airpods,
+    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad, "icloud": cmd_icloud, "airpods": cmd_airpods, "ipad": cmd_ipad,
 }
 
 if __name__ == "__main__":

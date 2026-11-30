@@ -11,6 +11,7 @@ All notable changes to this project. Newest first.
 - Apple key symbols (off by default): `org.photon.ui`'s new `Prefs` shows shortcuts as ⌘ ⌥ ⌃ ⇧ in Photon's own apps, matching whether Mac-style shortcuts are on.
 - iCloud (part 2): iCloud in KDE's calendar and contacts setup, installed on first use; iCloud Drive and Photos in `~/iCloud` through rclone, with one 2FA code and a reminder when Apple's 30-day sign-in runs out. Control Center page "iCloud".
 - AirPods (part 3): LibrePods built for Photon; one switch on the "AirPods" page turns on battery per bud and case, ear detection and noise control (BlueZ and WirePlumber set up, undone when switched off).
+- iPad as a second screen (part 4): KDE's virtual monitor at the iPad's resolution over VNC, home network only, with the address and password on the "iPad as a Display" page.
 - Control Center page "Magic Keyboard & Trackpad" (`kcm_photon_apple_keyboard`, section "Apple devices"), with Mac-style trackpad defaults in one click.
 
 ### M8: NVIDIA and real hardware (started 2026-11-30)

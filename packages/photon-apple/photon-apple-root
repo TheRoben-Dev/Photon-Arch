@@ -83,7 +83,8 @@ install_feature() {
     pim) pkgs=(akonadi kdepim-runtime kdepim-addons merkuro) ;;
     rclone) pkgs=(rclone fuse3) ;;
     airpods) pkgs=(librepods) ;;
-    *) die 'install pim|rclone|airpods' ;;
+    ipad) pkgs=(krfb) ;;
+    *) die 'install pim|rclone|airpods|ipad' ;;
   esac
   pacman -S --needed --noconfirm "${pkgs[@]}" || die "could not install ${pkgs[*]}"
 }
@@ -115,10 +116,22 @@ airpods() {
   $SYSTEMCTL try-restart bluetooth.service >/dev/null 2>&1 || true
 }
 
+# The iPad display's VNC port, on the home network only (like AirPlay, D-08).
+ipad_firewall() {
+  command -v firewall-cmd >/dev/null || return 0
+  case ${1:-} in
+    on) firewall-cmd --permanent --zone=home --add-service=photon-ipad-display >/dev/null ;;
+    off) firewall-cmd --permanent --zone=home --remove-service=photon-ipad-display >/dev/null 2>&1 || true ;;
+    *) die 'ipad-firewall on|off' ;;
+  esac
+  firewall-cmd --reload >/dev/null 2>&1 || true
+}
+
 case ${1:-} in
   keyboard) shift; keyboard "$@" ;;
+  ipad-firewall) shift; ipad_firewall "$@" ;;
   airpods) shift; airpods "$@" ;;
   install) shift; install_feature "$@" ;;
   mac-shortcuts) shift; mac_shortcuts "$@" ;;
-  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | airpods on|off | install pim|rclone|airpods' ;;
+  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | airpods on|off | ipad-firewall on|off | install pim|rclone|airpods|ipad' ;;
 esac
