@@ -334,24 +334,19 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-24 · Photon Control Center
 
-**Status:** Asked for by Roben 2026-11-30: "these update channels should also be in our control center app (id like a custom system settings app similar to Windows Control Center)". The shape below is Claude's proposal, waiting on Roben. Changes D-21's "settings pages live in KDE System Settings".
+**Status:** Decided 2026-11-30 by Roben: "these update channels should also be in our control center app (id like a custom system settings app similar to Windows Control Center)" and "it should essentially replace the base settings app, every setting + our own settings in one place". How it is built (below) is Claude's plan, open to change. Replaces D-21's "settings pages live in KDE System Settings".
 
-**What it is.** One Photon app, "Control Center", in Nightgrid's style (Kirigami window, sidebar of sections, `org.photon.ui` components), for everything that is Photon's own. Its first screen is an overview: update state and channel, the network and whether it is home, AirPlay and SSH on or off, Secure Boot and GPU driver state.
+**What it is.** Photon Control Center replaces KDE System Settings as the one settings app: every desktop setting and Photon's own, in one Nightgrid-style window (Kirigami, sidebar, `org.photon.ui`). It opens on an overview: update state and channel, the network and whether it is home, AirPlay and SSH, Secure Boot and the GPU driver.
 
-**Sections.**
-- Updates and channel: what is waiting, the channel (stable, testing) and switching it, snapshots and "go back to before this update", update schedule. This replaces the separate Photon Update app; the tray notifier opens this section.
-- Network and home network: the networks this computer is on, which one is home (D-08), what the home network allows (AirPlay, SSH).
-- AirPlay: the page built so far.
-- Remote access (SSH): on or off, keys (paste or `github:USER`), password login (D-23).
-- Gaming: Game Mode at boot, default Proton, MangoHud and gamescope presets.
-- Graphics and drivers: NVIDIA driver state (D-19/M8), Secure Boot state and setup (D-19).
-- Photon apps: Roben's apps and their OS integrations (KRunner, shortcuts, Steam entries), each on or off.
-- Appearance: Nightgrid theme, accent, wallpaper and splash, Kvantum on or off.
-- About: version, channel, hardware, a "copy system report" button for support.
-- More settings: the usual desktop settings (display, sound, keyboard, mouse, Bluetooth, users, power) as tiles that open KDE System Settings at that page.
+**How: one shell, KDE's modules inside.** Every KDE settings page is a KCM plugin, and KCMUtils can host any KCM in any window. Control Center is a shell that lists Photon's own pages and KDE's pages (display, sound, network, Bluetooth, keyboard, mouse, users, power, printers and the rest) in one sidebar, under Photon's own grouping and search. Nothing has to be rebuilt to have every setting on day one, and KDE's pages keep getting KDE's fixes.
 
-**How it is built.** Each Photon section is a KCM plugin (QML plus a small C++ part), the format of the AirPlay page. Control Center loads them itself (KCMUtils can host a KCM in any window), so nothing built so far is thrown away, and the same pages can also be listed in System Settings or left out of it.
+**The cost.** KDE's pages are drawn with Kirigami and the desktop style, so inside Control Center they get Photon's colours and fonts (D-09) but keep Breeze shapes: no chamfers. Photon's own pages are fully Nightgrid. Pages people use most can be rebuilt in Photon's style over time (candidates: sound, display, network); that is optional polish, not needed for v0.1.
 
-**KDE System Settings stays** for the desktop's own settings, with Photon colours (D-09). Control Center links to it instead of embedding KDE's pages, because embedded KDE pages would keep Breeze shapes inside a Nightgrid window.
+**Sections (Photon pages, Nightgrid style).**
+- Updates and channel: what is waiting, the channel (stable, testing) and switching it, snapshots and "go back to before this update", schedule. Replaces the separate Photon Update app; the tray notifier opens this section.
+- Network and home network: which network is home (D-08) and what home allows (AirPlay, SSH), next to KDE's network page.
+- AirPlay (built). Remote access (SSH, D-23). Gaming (Game Mode at boot, Proton, MangoHud, gamescope). Graphics and drivers (NVIDIA, Secure Boot; D-19). Photon apps (Roben's apps and their OS integrations, each on or off). Appearance (Nightgrid theme, accent, wallpaper, splash, next to KDE's appearance pages). About (version, channel, hardware, "copy system report").
 
-**Alternatives.** Embed KDE's pages too, so everything is in one window, at the cost of a mixed look. Or replace System Settings in the menu entirely, which needs every desktop setting rebuilt: not realistic for v0.1.
+**System Settings itself.** Stays installed, because it ships with Plasma and other parts of Plasma open it, but its menu entry is hidden and "Settings" in the menu, the panel and KRunner opens Control Center. Plasma's own shortcuts into a specific page (for example "Configure display settings" in the display applet) still open System Settings at first; sending those to Control Center is a later step, to check how Plasma 6 launches them before relying on it.
+
+**Not verified.** That every KDE KCM loads cleanly outside System Settings (a few rely on System Settings' sidebar or are sub-pages); CI will open each one in the shell and list those that fail. That hiding the menu entry survives Plasma updates (done with a desktop file in a Photon data directory earlier in XDG_DATA_DIRS, not by editing Plasma's file).
