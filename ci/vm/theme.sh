@@ -38,6 +38,8 @@ if [[ $phase == theme ]]; then
   deco=$(as_user kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)
   scheme=$(as_user kreadconfig6 --file kdeglobals --group General --key ColorScheme)
   say "INFO theme: icons=$icons plasma=$style decoration=$deco scheme=$scheme"
+  # For the Screening integration: who pulls Spectacle in (it also claims Print).
+  say "INFO theme: spectacle required by: $(LC_ALL=C pacman -Qi spectacle 2>/dev/null | sed -n 's/^Required By *: *//p' | tr -s " " || echo "not installed")"
   [[ $icons == Photon ]] || fail "the icon theme is '$icons', not Photon"
   [[ $style == Photon ]] || fail "the Plasma style is '$style', not Photon"
   [[ $deco == __aurorae__svg__Photon ]] || fail "the window decoration is '$deco'"
