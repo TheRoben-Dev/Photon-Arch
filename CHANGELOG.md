@@ -25,6 +25,11 @@ All notable changes to this project. Newest first.
 - D-23 (Roben's decision): OpenSSH ships installed, off until switched on in Photon Welcome, and reachable only from the home network. The package side is built (`photon-ssh`); the Welcome step comes with Welcome.
 - `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
 
+### Peripherals (2026-11-30)
+
+- `photon-peripherals` (D-26): recognises Logitech, Razer, gaming headsets, Corsair, RGB controllers, liquid coolers and Stream Decks, and offers the open-source app for each. At login and when one is plugged in, a notification offers Install, Not now or Don't ask again. Welcome and Control Center will list the same. `photon-peripherals detect` shows what it finds.
+- `openlogi-bin` 0.9.0 in `[photon]`: OpenLogi, an open-source Logi Options+, repackaged from its signed Arch release, offered for Logitech devices. Its agent runs for each user once installed.
+
 ### App integration, batch 2 (2026-11-30)
 
 - Savefile 0.55.0: its own Plasma notifications (Open, Trim, Show in folder) and "Open with" for videos. The KRunner runner now reads `savefile status --json`: clipping on or off with the buffer length, the session and its bookmarks, and "Play last clip" with Trim and Show in folder.

@@ -1,0 +1,200 @@
+{
+  "_comment": "Peripherals Photon recognises, and the open-source app it offers for each. Read by photon-peripherals (Welcome, Control Center). match: USB or Bluetooth vendor id, optional product ids, optional regex on the product name. install: how the app is installed: pacman (Arch or [photon]) or flatpak. CI checks that every pacman package exists.",
+  "entries": [
+    {
+      "id": "logitech",
+      "brand": "Logitech",
+      "match": [
+        {
+          "vendor": "046d"
+        }
+      ],
+      "skipNames": "(?i)webcam|camera|brio|streamcam|c9[0-9]{2}|headset|g ?pro x|astro",
+      "app": "OpenLogi",
+      "summary": "Buttons, DPI and SmartShift for Logitech mice and keyboards, on Unifying and Bolt receivers and Bluetooth. An open-source Logi Options+.",
+      "install": {
+        "pacman": [
+          "openlogi-bin"
+        ]
+      },
+      "desktop": "openlogi.desktop"
+    },
+    {
+      "id": "razer",
+      "brand": "Razer",
+      "match": [
+        {
+          "vendor": "1532"
+        }
+      ],
+      "app": "OpenRazer with Polychromatic",
+      "summary": "Lighting, DPI, polling rate and battery for Razer mice, keyboards and headsets.",
+      "install": {
+        "pacman": [
+          "openrazer-daemon",
+          "openrazer-driver-dkms",
+          "polychromatic"
+        ]
+      },
+      "note": "Adds you to the openrazer group; takes effect at the next login.",
+      "desktop": "polychromatic.desktop"
+    },
+    {
+      "id": "corsair-peripherals",
+      "brand": "Corsair",
+      "match": [
+        {
+          "vendor": "1b1c",
+          "names": "(?i)k[0-9]{2}|keyboard|m65|harpoon|dark core|ironclaw|glaive|scimitar|sabre|nightsword|katar|mouse"
+        }
+      ],
+      "app": "ckb-next",
+      "summary": "Lighting, macros and DPI for Corsair keyboards and mice.",
+      "install": {
+        "pacman": [
+          "ckb-next"
+        ]
+      },
+      "desktop": "ckb-next.desktop"
+    },
+    {
+      "id": "headsets",
+      "brand": "Gaming headset",
+      "match": [
+        {
+          "vendor": "1038",
+          "names": "(?i)arctis|headset|nova"
+        },
+        {
+          "vendor": "1b1c",
+          "names": "(?i)void|virtuoso|hs[0-9]{2}|headset"
+        },
+        {
+          "vendor": "0951",
+          "names": "(?i)cloud|headset"
+        },
+        {
+          "vendor": "03f0",
+          "names": "(?i)hyperx|cloud"
+        },
+        {
+          "vendor": "046d",
+          "names": "(?i)headset|g ?pro x|astro|g[0-9]{3}"
+        },
+        {
+          "vendor": "1532",
+          "names": "(?i)kraken|barracuda|blackshark|headset"
+        }
+      ],
+      "app": "HeadsetControl",
+      "summary": "Sidetone, battery level, lights and auto-off for wireless gaming headsets from SteelSeries, Corsair, HyperX, Logitech and Razer.",
+      "install": {
+        "pacman": [
+          "headsetcontrol"
+        ]
+      }
+    },
+    {
+      "id": "steelseries-mice",
+      "brand": "SteelSeries",
+      "match": [
+        {
+          "vendor": "1038",
+          "names": "(?i)rival|sensei|prime|aerox|kana"
+        }
+      ],
+      "app": "OpenRGB",
+      "summary": "Lighting for SteelSeries mice and keyboards.",
+      "install": {
+        "pacman": [
+          "openrgb"
+        ]
+      },
+      "desktop": "org.openrgb.OpenRGB.desktop"
+    },
+    {
+      "id": "rgb",
+      "brand": "RGB lighting",
+      "match": [
+        {
+          "vendor": "0b05",
+          "names": "(?i)aura|led controller"
+        },
+        {
+          "vendor": "0b05",
+          "products": [
+            "19af",
+            "1867",
+            "1872",
+            "18f3",
+            "1939"
+          ]
+        },
+        {
+          "vendor": "1462",
+          "names": "(?i)mystic light|led"
+        },
+        {
+          "vendor": "048d",
+          "names": "(?i)rgb|fusion|led"
+        },
+        {
+          "vendor": "2516",
+          "names": "(?i)rgb"
+        },
+        {
+          "vendor": "1b1c",
+          "names": "(?i)lighting node|commander|icue|rgb"
+        }
+      ],
+      "app": "OpenRGB",
+      "summary": "One app for the RGB lighting on the motherboard, memory, graphics card, fans and peripherals (ASUS Aura, MSI Mystic Light, Gigabyte RGB Fusion, Corsair and more).",
+      "install": {
+        "pacman": [
+          "openrgb"
+        ]
+      },
+      "desktop": "org.openrgb.OpenRGB.desktop"
+    },
+    {
+      "id": "coolers",
+      "brand": "Liquid cooler or fan hub",
+      "match": [
+        {
+          "vendor": "1e71"
+        },
+        {
+          "vendor": "1b1c",
+          "names": "(?i)hydro|h[0-9]{3}i|cooler|commander pro"
+        },
+        {
+          "vendor": "2433",
+          "names": "(?i)kraken|cooler"
+        }
+      ],
+      "app": "CoolerControl",
+      "summary": "Fan curves and pump speed for NZXT, Corsair and other liquid coolers and fan hubs, from temperatures you choose.",
+      "install": {
+        "pacman": [
+          "coolercontrol"
+        ]
+      },
+      "desktop": "org.coolercontrol.CoolerControl.desktop"
+    },
+    {
+      "id": "streamdeck",
+      "brand": "Elgato Stream Deck",
+      "match": [
+        {
+          "vendor": "0fd9",
+          "names": "(?i)stream ?deck"
+        }
+      ],
+      "app": "StreamController",
+      "summary": "Buttons, pages and plugins for the Stream Deck: OBS, media keys, apps and scripts.",
+      "install": {
+        "flatpak": "com.core447.StreamController"
+      }
+    }
+  ]
+}

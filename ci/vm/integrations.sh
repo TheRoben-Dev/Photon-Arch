@@ -70,6 +70,12 @@ if command -v scanline >/dev/null; then
   done
   info "iso opens with: $(as_user xdg-mime query default application/x-cd-image 2>/dev/null)"
 fi
+# Peripherals (D-26): detection runs and the hotplug rule is in place (enforced)
+pj=$(as_user photon-peripherals detect --json 2>&1)
+python3 -c 'import json,sys; assert isinstance(json.loads(sys.argv[1]), list)' "$pj" 2>/dev/null || fail "photon-peripherals detect --json is not a JSON list: $(cut -c1-160 <<<"$pj")"
+[[ -s /usr/lib/udev/rules.d/70-photon-peripherals.rules ]] || fail "peripherals udev rule missing"
+udevadm verify /usr/lib/udev/rules.d/70-photon-peripherals.rules >/dev/null 2>&1 || info "udevadm verify: $(udevadm verify /usr/lib/udev/rules.d/70-photon-peripherals.rules 2>&1 | tail -2 | tr '\n' ' ')"
+info "peripherals found in the VM: $(cut -c1-200 <<<"$pj")"
 # 5. System apps (D-21): the AirPlay page in System Settings
 so=/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_photon_airplay.so
 [[ -e $so ]] || fail "missing $so"

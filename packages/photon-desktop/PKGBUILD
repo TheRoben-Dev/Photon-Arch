@@ -24,6 +24,7 @@ depends=(
   'photon-integrations'
   # Photon's own system apps and System Settings pages (D-21)
   'photon-kcms'
+  'photon-peripherals'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
   # Audio
