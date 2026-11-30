@@ -23,6 +23,26 @@ for c in /usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd \
 done
 [[ -n $code ]] || { echo "OVMF firmware not found" >&2; exit 2; }
 cp "$vars" "$out/vars.fd"
+# SMOKE_SECUREBOOT=<certificate, DER>: boot with Secure Boot enforced. The
+# firmware gets Microsoft's keys (which trust shim) and the medium's own
+# certificate as an enrolled machine owner key, i.e. the state after the user
+# has been through MokManager once. MokManager's screens are not tested.
+machine_extra=; sb_args=()
+if [[ -n ${SMOKE_SECUREBOOT:-} ]]; then
+  sbcode=; msvars=
+  for c in /usr/share/OVMF/OVMF_CODE_4M.secboot.fd:/usr/share/OVMF/OVMF_VARS_4M.ms.fd \
+           /usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd; do
+    if [[ -f ${c%%:*} && -f ${c##*:} ]]; then sbcode=${c%%:*}; msvars=${c##*:}; break; fi
+  done
+  [[ -n $sbcode ]] || { echo "no Secure Boot firmware on this host" >&2; exit 2; }
+  command -v virt-fw-vars >/dev/null || { echo "virt-fw-vars not found (pip install virt-firmware)" >&2; exit 2; }
+  openssl x509 -inform DER -in "$SMOKE_SECUREBOOT" -out "$out/mok.pem"
+  virt-fw-vars --input "$msvars" --output "$out/vars.fd" --secure-boot \
+    --add-mok 605dab50-e046-4300-abb6-3dd810dd8b23 "$out/mok.pem" > "$out/virt-fw-vars.log" 2>&1 \
+    || { cat "$out/virt-fw-vars.log" >&2; exit 2; }
+  code=$sbcode; machine_extra=,smm=on
+  sb_args=(-global driver=cfi.pflash01,property=secure,value=on)
+fi
 
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=kvm; cpu=host; timeout=${SMOKE_TIMEOUT:-900}
 else accel=tcg; cpu=max; timeout=${SMOKE_TIMEOUT:-3000}; fi
@@ -31,7 +51,7 @@ echo "==> QEMU: accel=$accel cpus=$cpus mem=${SMOKE_MEM:-6144}M timeout=${timeou
 : > "$out/serial.log"
 
 qemu-system-x86_64 -name photon-smoke \
-  -machine q35,accel=$accel -cpu $cpu -smp "$cpus" -m "${SMOKE_MEM:-6144}" \
+  -machine "q35,accel=$accel$machine_extra" "${sb_args[@]}" -cpu $cpu -smp "$cpus" -m "${SMOKE_MEM:-6144}" \
   -drive if=pflash,format=raw,readonly=on,file="$code" \
   -drive if=pflash,format=raw,file="$out/vars.fd" \
   -cdrom "$iso" -boot d \
@@ -86,4 +106,8 @@ rm -f "$out/screen.ppm"
 echo "==> Result: $result after ${took}s ($accel), theme check: $theme"
 # The readable end of the serial log, for the job log and for result.txt.
 tr -d '\r' < "$out/serial.log" | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b[]P][^\x1b]*\x1b\\//g' | grep -av '^[[:space:]]*$' | tail -n 60 > "$out/serial-tail.txt"
+if [[ -n ${SMOKE_SECUREBOOT:-} ]]; then
+  grep -q 'PHOTON_SMOKE_INFO secure-boot: on' "$out/serial.log" || { echo "==> Secure Boot was not on in the booted system"; echo "secureboot=not-on" >> "$out/result.txt"; exit 1; }
+  echo "secureboot=on" >> "$out/result.txt"
+fi
 [[ $result == ok && $theme == ok ]] || exit 1

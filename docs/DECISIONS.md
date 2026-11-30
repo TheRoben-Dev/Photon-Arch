@@ -249,7 +249,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-19 · Firmware and boot mode
 
-**Status:** Changed 2026-11-30. UEFI only stands. "No Secure Boot" is replaced by the plan below, after Roben's install on his desktop stopped at a Secure Boot error (Secure Boot was on; the ISO and the installed boot chain are unsigned). Nothing of it is built yet. Roben decided on 2026-11-30 that both parts are in v0.1.
+**Status:** Changed 2026-11-30. UEFI only stands. "No Secure Boot" is replaced by the plan below, after Roben's install on his desktop stopped at a Secure Boot error (Secure Boot was on; the ISO and the installed boot chain are unsigned). Roben decided on 2026-11-30 that both parts are in v0.1. Both are built (see "Built" below); neither has run on hardware.
 
 **Why it matters here.** A gaming desktop that dual boots Windows often has Secure Boot on, because Windows 11 and some anti-cheat on the Windows side expect it. Turning it off to install works, but it is the first thing a new install runs into.
 
@@ -261,6 +261,14 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Checked 2026-11-30 (source of `limine-entry-tool` 1.41.0, the vendored version).** The tool has the pieces: it signs boot files through `sbctl` when that is installed (optional dependency), `ENABLE_UKI=yes` builds unified kernel images in `EFI/Linux/`, `ENABLE_ENROLL_LIMINE_CONFIG=yes` with the hooks `limine-reset-enroll` and `limine-enroll-config` re-enrolls the config checksum after each kernel change, and its notes cover Snapper together with Secure Boot (snapshot entries pass the command line from `limine.conf`). Its warning stands: with enrollment on, a `limine.conf` edited by hand without `limine-enroll-config` does not boot. Not run yet.
 
 **Not verified, to check when the work starts.** Whether `limine-snapper-sync` re-enrolls after it rewrites the snapshot entries. Whether Arch's kernel refuses unsigned DKMS modules under Secure Boot (expected: no, Arch does not enforce module signatures or lockdown by default, which would make the NVIDIA concern in the first version of this decision moot). Whether Roben's board offers Setup Mode and which Microsoft CA generation it trusts (2011 or 2023), which decides which third-party shim still boots. Testing: OVMF with Secure Boot and enrolled keys in CI for part 1; the firmware steps themselves only on his hardware (M8).
+
+**Built 2026-11-30, part 1.** `photon-secureboot status|setup|disable` in `photon-boot`: own keys with `sbctl`, Microsoft's keys kept, Limine and the kernels signed, `limine.conf` carries file hashes and its own hash is enrolled into Limine after every change (the same hooks serve `limine-snapper-sync`). Not unified kernel images after all: Limine's enrolled config with per-file hashes covers kernel, initramfs and command line. Off until the user runs `setup` with the firmware in Setup Mode.
+
+**Built 2026-11-30, part 2 (`ci/iso-shim.sh`, `ci/build-iso.sh`).** The live medium starts as: firmware, then Fedora's shim 16.1-7 (the version and checksum the AUR package `shim-signed` pins, downloaded from Fedora's build server at ISO build time), then systemd-boot under the name `grubx64.efi`, then one unified kernel image per menu entry. Shim refuses anything without an SBAT section, which a bare kernel lacks, so the entries became unified kernel images. systemd-boot and the images are signed with a key made for that one ISO build; the private half is deleted when the build ends, and the certificate is on the medium as `EFI/BOOT/PHOTON-MOK.cer`. With Secure Boot on, the first start shows shim's blue MokManager screen: "Enroll key from disk", pick `EFI/BOOT/PHOTON-MOK.cer`, reboot. With Secure Boot off nothing changes. `mkarchiso` has no hook for this, so the build patches a copy of it in two places and stops if a new archiso no longer matches.
+
+*Choices by Claude, open to change.* (a) A key per ISO build means one enrollment per ISO, and no long-lived signing secret exists anywhere. A fixed key in a GitHub Actions secret would mean one enrollment for all future ISOs, at the price of a secret that can sign boot code for every machine that enrolled it. (b) The shim download is a build-time dependency on Fedora's server; it cannot block OS updates (D-32), only an ISO build. (c) The installed system does not use shim: after the install, `photon-secureboot setup` (part 1) is the path, or Secure Boot stays off.
+
+*Not verified.* Whether Fedora's shim 16.1-7 is signed by Microsoft's 2011 or 2023 third-party CA (the build log prints the signer); a board that trusts only the other one refuses it. MokManager on real firmware.
 
 ### D-20 · System-level Proton
 

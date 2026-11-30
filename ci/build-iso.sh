@@ -24,6 +24,9 @@ out=$(realpath -m "${2:?outdir}")
 command -v mkarchiso >/dev/null || die "mkarchiso not found (pacman -S archiso)"
 work=$(realpath -m "${PHOTON_ISO_WORK:-$out/../iso-work}")
 ver=$(photon_pkgver)
+# Fedora's shim, as the AUR package shim-signed pins it (2026-07-31).
+shim_ver=16.1-7
+shim_sha512=642f7bd66f9d420fed5d5686d968a2065af445b4e7ba3d27a0a4f5852aefadd1835c485968e7bdc7cea5f377095bd3efcc8636837e3059a19cfab1c777e218f0
 
 msg "Trusting the repository key for this build"
 pacman-key --init >/dev/null 2>&1
@@ -49,8 +52,40 @@ cp "$repo"/*.pkg.tar.zst "$repo"/*.pkg.tar.zst.sig "$repo"/photon.db "$repo"/pho
    "$repo"/photon.files "$repo"/photon.files.sig "$work/profile/airootfs/usr/share/photon/iso-repo/"
 du -sh "$work/profile/airootfs/usr/share/photon/iso-repo"
 
+# Secure Boot (D-19, part 2, ci/iso-shim.sh): shim in front of systemd-boot.
+# PHOTON_ISO_SHIM=0 builds the medium without it.
+mkarchiso=mkarchiso
+if [[ ${PHOTON_ISO_SHIM:-1} != 0 ]]; then
+  msg "Fetching shim (Fedora ${shim_ver}, signed by Microsoft)"
+  command -v sbsign >/dev/null && command -v ukify >/dev/null || die "sbsign or ukify not found (pacman -S sbsigntools systemd-ukify)"
+  shim=$work/shim; mkdir -p "$shim/rpm"
+  curl -fsSL --retry 3 -o "$shim/shim.rpm" "https://kojipkgs.fedoraproject.org/packages/shim/${shim_ver%-*}/${shim_ver#*-}/x86_64/shim-x64-${shim_ver}.x86_64.rpm"
+  echo "$shim_sha512  $shim/shim.rpm" | sha512sum -c - >/dev/null || die "the shim download does not match its pinned checksum"
+  bsdtar -xf "$shim/shim.rpm" -C "$shim/rpm"
+  cp "$shim/rpm/usr/lib/efi/shim/$shim_ver/EFI/fedora/shimx64.efi" "$shim/rpm/usr/lib/efi/shim/$shim_ver/EFI/fedora/mmx64.efi" "$shim/"
+  sbverify --list "$shim/shimx64.efi" 2>/dev/null | grep -i 'subject\|issuer' | sed 's/^/  /' || true
+  # A key for this medium only. Its certificate goes on the medium for the
+  # user to enroll; the private half is deleted when the build ends.
+  openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+    -subj "/CN=Photon Orchestrator live medium $ver/" \
+    -addext 'extendedKeyUsage=codeSigning' \
+    -keyout "$shim/mok.key" -out "$shim/mok.crt" 2>/dev/null
+  # mkarchiso has no hook for this, so a copy of it gets two lines changed.
+  # If a new archiso moves them, the build stops here instead of making a
+  # medium without shim.
+  mkarchiso=$work/mkarchiso
+  sed -e "2i . '$ROOT/ci/iso-shim.sh'" \
+      -e '/^_make_bootmode_uefi.systemd-boot() {/,/^}/ s|^    # Collect a list of files to calculate the required FAT image size|    photon_shim_hook\n&|' \
+      -e '/^_make_bootmode_uefi.systemd-boot() {/,/^}/ s|^    _run_once _make_boot_on_fat|    [[ -n ${PHOTON_SHIM_DONE:-} ]] \|\| _run_once _make_boot_on_fat|' \
+      "$(command -v mkarchiso)" > "$mkarchiso"
+  chmod +x "$mkarchiso"
+  [[ $(grep -c 'photon_shim_hook\|PHOTON_SHIM_DONE' "$mkarchiso") == 2 ]] || die "could not patch mkarchiso for shim (archiso changed); see ci/build-iso.sh"
+  export PHOTON_SHIM_DIR=$shim
+fi
+
 msg "Building ISO version $ver"
-PHOTON_ISO_VERSION=$ver mkarchiso -v -w "$work/build" -o "$out" "$work/profile"
+PHOTON_ISO_VERSION=$ver "$mkarchiso" -v -w "$work/build" -o "$out" "$work/profile"
+[[ -f ${shim:-}/mok.crt ]] && openssl x509 -in "$shim/mok.crt" -outform DER -out "$out/PHOTON-MOK.cer"
 
 iso=$(ls "$out"/photon-orchestrator-*.iso | head -1)
 [[ -f $iso ]] || die "no ISO produced"

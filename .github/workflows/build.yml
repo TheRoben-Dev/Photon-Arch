@@ -145,7 +145,7 @@ jobs:
             -e PHOTON_PKGVER="${{ needs.build.outputs.pkgver }}" \
             archlinux:base-devel bash -c '
               set -euo pipefail
-              pacman -Syu --noconfirm --needed archiso >/dev/null
+              pacman -Syu --noconfirm --needed archiso sbsigntools systemd-ukify openssl libarchive >/dev/null
               ci/build-iso.sh out/publish/stable out/iso'
           sudo chown -R "$USER" out/iso
           {
@@ -170,6 +170,24 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      - name: Boot it with Secure Boot on (reported, not enforced)
+        run: |
+          rc=0
+          sudo apt-get install -y -qq python3-pip >/dev/null
+          sudo pip install --quiet --break-system-packages virt-firmware || true
+          if [ -f out/iso/PHOTON-MOK.cer ]; then
+            sudo SMOKE_SECUREBOOT="$PWD/out/iso/PHOTON-MOK.cer" bash ci/smoke-iso.sh out/iso/photon-orchestrator-*.iso out/smoke-sb || rc=$?
+            sudo chown -R "$USER" out/smoke-sb || true
+          else
+            mkdir -p out/smoke-sb; echo "result=skipped (the medium was built without shim)" > out/smoke-sb/result.txt
+          fi
+          {
+            echo "### Headless boot with Secure Boot on (exit $rc, not enforced)"
+            echo '```'
+            cat out/smoke-sb/result.txt 2>/dev/null || echo "no result"
+            tail -n 25 out/smoke-sb/serial-tail.txt 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Install to a virtual disk and boot the result
         run: |
           rc=0
@@ -189,6 +207,7 @@ jobs:
           name: smoke-test
           path: |
             out/smoke
+            out/smoke-sb
             out/install
           if-no-files-found: ignore
           retention-days: 14
