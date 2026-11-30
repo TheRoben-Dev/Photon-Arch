@@ -324,7 +324,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Shipped.** `openssh` is installed on every Photon system, so `ssh` works as a client and the server is ready to switch on.
 
-**Off until chosen.** `sshd.service` is not enabled by the preset. Photon Welcome has a "Remote access" step: leave it off, or turn it on. Turning it on enables `sshd` and offers to paste a public key (or import one from GitHub by user name). It can be changed later from the same place in System Settings or with a small `photon-ssh on|off` command.
+**Off until chosen.** `sshd.service` is not enabled by the preset. Photon Welcome has a "Remote access" step: leave it off, or turn it on. Turning it on enables `sshd` and offers to paste a public key (or import one from GitHub by user name). It can be changed later with `photon-ssh` (`status`, `on`, `off`, `passwords on|off`, `add-key <key | file | github:USER>`), built in `photon-settings`.
 
 **Home network only.** Like AirPlay (D-08), the `ssh` service is opened only in firewalld's `home` zone, so a café or hotel network cannot reach it.
 
