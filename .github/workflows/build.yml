@@ -202,6 +202,22 @@ jobs:
           if-no-files-found: ignore
           compression-level: 0
           retention-days: 7
+      # The artifacts above need a signed-in browser. For a review without one,
+      # the screenshots that show the theme are also printed into the log,
+      # scaled down and base64-encoded between PHOTON_SHOT markers.
+      - name: Screenshots for review
+        if: always()
+        run: |
+          for f in out/smoke/screen.png out/install/rollback-theme.png out/install/rollback-launcher.png out/install/boot.png; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f" .png)
+            if command -v convert >/dev/null; then
+              convert "$f" -resize '1280x1280>' -quality 86 "/tmp/$name.jpg" && f="/tmp/$name.jpg"
+            fi
+            echo "PHOTON_SHOT_BEGIN $name ${f##*.} $(stat -c %s "$f")"
+            base64 -w 120 "$f"
+            echo "PHOTON_SHOT_END $name"
+          done
       - name: Boot result
         if: always()
         run: |

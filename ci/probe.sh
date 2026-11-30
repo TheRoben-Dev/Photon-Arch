@@ -40,5 +40,6 @@ done
 echo "PROBE aurorae required by: $(pacman -Sii aurorae 2>/dev/null | sed -n 's/^Required By *: //p' | cut -c1-300)"
 echo "PROBE aurorae files: $(pacman -Fl aurorae 2>/dev/null | awk '{print $2}' | grep -E 'kdecoration|aurorae/themes|kwin/aurorae' | tr '\n' ' ' | cut -c1-700)"
 echo "PROBE plasma-login-manager files: $(pacman -Fl plasma-login-manager 2>/dev/null | awk '{print $2}' | grep -vE '/$|locale|/doc/' | tr '\n' ' ' | cut -c1-1500)"
+echo "PROBE owners of /etc/xdg files photon-theme writes: $(for f in kwinrc plasmarc kscreenlockerrc kdeglobals ksplashrc konsolerc; do printf '%s=%s ' "$f" "$(pacman -Fq "etc/xdg/$f" 2>/dev/null | tr '\n' ',')"; done)"
 echo "PROBE kvantum files: $(pacman -Fl kvantum 2>/dev/null | awk '{print $2}' | grep -E 'Kvantum/Kv(Flat|Dark)/|styles/' | tr '\n' ' ' | cut -c1-500)"
 exit 0

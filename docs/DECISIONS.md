@@ -168,6 +168,11 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **What this gives up.** Chamfered buttons and inputs inside Qt apps. Those would need Kvantum or a custom QStyle. Kvantum is a third-party engine with a history of breaking on Plasma and Qt updates, which conflicts with R10. The chamfer shows in decorations, panels, the login screen, the boot path and wallpapers. Revisit after M4 screenshots if it looks too stock.
 
+**Changed 2026-11-30 (Roben, after booting the ISO):** "too yellow as opposed to cyan & red. and it doesnt feel very deep-going" and "icons etc should also be redesigned to fit the theme, as much as possible should have Nightgrids unique style". So:
+- Colour roles on the desktop: cyan leads, magenta and red second, yellow out of the chrome (Nightgrid's own accent stays yellow inside Nightgrid).
+- Pass 1 (built): Aurorae decoration, Plasma style for panel, popups and tooltips, an icon theme with folders and the main applications redrawn, wallpaper, splash, login and lock background. All generated from `tokens.json` by `photon-theme`.
+- Pass 2: a Kvantum theme for the controls inside applications. This reverses "no Kvantum" above; Roben's "as much as possible" outweighs the maintenance risk, which is contained by shipping Breeze as the fallback style. Kvantum 1.1.9 is in Arch `extra` (probe, 2026-11-30).
+
 ## D-10 · AUR helper
 
 **Status:** Proposed.

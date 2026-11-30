@@ -1,0 +1,61 @@
+#!/usr/bin/bash
+# Theme check for ci/install-test.sh. Runs as root inside the installed
+# system once the desktop is up. Two phases, one boot each:
+#   theme     checks that the Nightgrid parts are installed and selected,
+#             then leaves a file manager, System Settings and a terminal open
+#   launcher  opens the application launcher over the desktop
+# install-test.sh takes the screenshot when the phase reports done, so
+# whatever this script leaves on the screen is what a reviewer sees.
+set -u
+phase=${1:-theme}
+out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
+say() { printf 'PHOTON_TEST_%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+dump() { cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true; }
+fail() { say "FAIL $phase: $*"; exit 1; }
+
+user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
+envfile=/run/photon-test-env
+tr '\0' '\n' < "/proc/$(pgrep -u "$user" -x plasmashell | head -n1)/environ" 2>/dev/null \
+  | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]+|LANG|LC_[A-Z]+|HOME|USER|PATH|QT_[A-Z_]+|KDE_[A-Z_]+)=' > "$envfile"
+as_user() {
+  local -a vars; mapfile -t vars < "$envfile"
+  runuser -u "$user" -- env -i "${vars[@]}" "$@"
+}
+open() { as_user setsid "$@" > /dev/null 2>&1 & }
+
+if [[ $phase == theme ]]; then
+  for f in /usr/share/aurorae/themes/Photon/decoration.svg /usr/share/aurorae/themes/Photon/Photonrc \
+           /usr/share/plasma/desktoptheme/Photon/widgets/panel-background.svg \
+           /usr/share/icons/Photon/index.theme /usr/share/icons/Photon/places/scalable/folder.svg \
+           /usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/contents/splash/Splash.qml \
+           /usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.kwin.aurorae.so; do
+    [[ -e $f ]] || fail "missing $f"
+  done
+  icons=$(as_user kreadconfig6 --file kdeglobals --group Icons --key Theme)
+  style=$(as_user kreadconfig6 --file plasmarc --group Theme --key name)
+  deco=$(as_user kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)
+  scheme=$(as_user kreadconfig6 --file kdeglobals --group General --key ColorScheme)
+  say "INFO theme: icons=$icons plasma=$style decoration=$deco scheme=$scheme"
+  [[ $icons == Photon ]] || fail "the icon theme is '$icons', not Photon"
+  [[ $style == Photon ]] || fail "the Plasma style is '$style', not Photon"
+  [[ $deco == __aurorae__svg__Photon ]] || fail "the window decoration is '$deco'"
+  # Nightgrid's yellow must not be a desktop role any more.
+  grep -q '243,230,0' /usr/share/color-schemes/PhotonNightgrid.colors && fail "the colour scheme still uses the yellow accent"
+
+  open dolphin --new-window /usr/share
+  sleep 6
+  open systemsettings
+  sleep 8
+  open konsole --hold -e bash -c 'printf "\033[36m// PHOTON.ORCHESTRATOR\033[0m\n\n"; ls --color=always -la /usr/share/photon/theme /usr/share/icons/Photon; printf "\n\033[35m> \033[0mready\n"'
+  sleep 12
+  as_user qdbus6 org.kde.KWin /KWin supportInformation 2>/dev/null | grep -i -m3 'decoration\|plugin:' | dump
+  journalctl -b --no-pager -g 'aurorae|kdecoration' -n 6 2>/dev/null | dump
+  for p in dolphin systemsettings konsole; do
+    pgrep -u "$user" -x "$p" >/dev/null || say "INFO theme: $p is not running"
+  done
+else
+  as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
+    || say "INFO launcher: could not open the application launcher"
+  sleep 10
+fi
+say "PASS $phase"

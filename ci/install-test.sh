@@ -148,7 +148,7 @@ best=0
 for f in "$out"/menu-*.ppm; do
   [[ -s $f ]] || continue
   line=$(python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1) || true
-  pct=$(sed -n 's/.*surface=\([0-9]*\).*/\1/p' <<<"$line"); pct=${pct:-0}
+  pct=$(sed -n 's/.* bg-0=\([0-9]*\).*/\1/p' <<<"$line"); pct=${pct:-0}   # black firmware frames score 0 here
   if (( pct >= best )); then best=$pct; menu="boot-menu: $(basename "$f" .ppm) $line"; fi
 done
 rm -f "$out"/menu-*.ppm
@@ -167,7 +167,7 @@ stop_vm
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
 n=3
-for spec in apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+for spec in theme:theme.sh launcher:theme.sh apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
   phase=${spec%%:*}
   printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
   echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"
