@@ -381,3 +381,18 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Why it matters for Game Mode.** Game Mode's "Switch to Desktop" is in Steam's menu, which needs a signed-in Steam. Signing in during Welcome, on the desktop, means the first Game Mode boot is never stuck at Steam's sign-in screen.
 
 **Not verified.** That `loginusers.vdf` is written as soon as sign-in completes (to check with a real account), and how Steam's sign-in window can be brought to the front from Welcome on Plasma 6 Wayland.
+
+### D-30 · Apple Music in Welcome: Cider recommended, Sidra as the free choice
+
+**Status:** Decided 2026-11-30 by Roben: "Cider is indeed paid, recommend it on welcome but offer a free Apple Music alternative". The free app and how it is installed are Claude's choice, open to change. Numbered after D-28 and D-29 (Game Mode resolution and Zen Browser, from the Game Mode thread).
+
+**The step.** A Welcome page "Apple Music", shown to everyone (it is not tied to finding an Apple device). Two cards side by side:
+- **Cider** (recommended): the fuller app (its own player, lyrics, themes, plugins). Paid, so the card says so and links to its store page. Installed from Flathub (`sh.cider.Cider`); Cider's terms don't allow Photon to ship it.
+- **Sidra** (free, open source, Blue Oak licence): Apple's own music.apple.com in a desktop window, with media keys and the Plasma player (MPRIS), notifications and tray controls. Installed from `[photon]` as `sidra-bin`.
+- "Not now". Both stay available later on the Apple Music page in Control Center.
+
+Either app needs an Apple Music subscription. Photon never handles the Apple ID: sign-in happens inside the app.
+
+**One implementation.** Welcome and the Apple Music page in Control Center (`kcm_photon_apple_music`) both call `photon-apple music` from the Apple devices work (D-25): `status --json` reports Flatpak, Cider and Sidra; `install cider` (Flathub, per user) or `install sidra` (`sidra-bin` through pkexec); `open cider|sidra`.
+
+**Not verified.** Sidra's playback on Linux uses CastLabs' Widevine without Apple's production signing, so Apple may limit it to lower quality (no lossless); to try with a real subscription.
