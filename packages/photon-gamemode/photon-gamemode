@@ -6,6 +6,7 @@
 #   photon-gamemode switch desktop   leave Game Mode (same as Steam's "Switch to Desktop")
 #   photon-gamemode boot game        start in Game Mode at every boot
 #   photon-gamemode boot desktop     start in the desktop at every boot (default)
+#   photon-gamemode hdr on|off|auto  offer HDR in Game Mode (auto: off with the NVIDIA driver)
 #   photon-gamemode status
 set -u
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/gamemode.conf
@@ -18,6 +19,22 @@ boot_mode() {
   local v
   v=$(sed -n 's/^BOOT=//p' "$conf" 2>/dev/null | tail -n1)
   [[ $v == game ]] && echo game || echo desktop
+}
+hdr_mode() { # the setting: auto, on or off
+  local v
+  v=$(sed -n 's/^HDR=//p' "$conf" 2>/dev/null | tail -n1)
+  [[ $v == on || $v == off ]] && echo "$v" || echo auto
+}
+hdr_effective() { # what Game Mode gets: on or off
+  local v; v=$(hdr_mode)
+  if [[ $v == auto ]]; then [[ -d /sys/module/nvidia ]] && v=off || v=on; fi
+  echo "$v"
+}
+set_conf() { # set_conf KEY value
+  mkdir -p "$(dirname "$conf")"
+  [[ -e $conf ]] || echo '# Written by photon-gamemode.' > "$conf"
+  sed -i "/^$1=/d" "$conf"
+  printf '%s=%s\n' "$1" "$2" >> "$conf"
 }
 in_game_mode() { [[ -e $runtime/gamescope-environment ]]; }
 helper() { pkexec "$helper" "$1" || die "could not change the login settings ($1)"; }
@@ -95,8 +112,7 @@ case ${1:-status} in
     case ${2:-} in
       game|desktop)
         [[ $2 == desktop ]] || need_stack
-        mkdir -p "$(dirname "$conf")"
-        printf '# Written by photon-gamemode.\nBOOT=%s\n' "$2" > "$conf"
+        set_conf BOOT "$2"
         if [[ $2 == game ]]; then helper to-game
         elif in_game_mode; then helper to-desktop
         else helper settle
@@ -104,6 +120,14 @@ case ${1:-status} in
         echo "This computer now starts in $([[ $2 == game ]] && echo 'Game Mode' || echo 'the desktop')." ;;
       --get|'') boot_mode ;;
       *) die "usage: photon-gamemode boot game|desktop" ;;
+    esac ;;
+  hdr)
+    case ${2:-} in
+      on|off|auto)
+        set_conf HDR "$2"
+        echo "HDR in Game Mode: $2$([[ $2 == auto ]] && echo " (here: $(hdr_effective))"). Applies the next time Game Mode starts." ;;
+      --get|'') hdr_effective ;;
+      *) die "usage: photon-gamemode hdr on|off|auto" ;;
     esac ;;
   settle)
     # Run at the start of every Plasma session (photon-gamemode-settle.service).
@@ -118,7 +142,8 @@ case ${1:-status} in
   status)
     echo "now:   $(in_game_mode && echo 'Game Mode' || echo desktop)"
     echo "boot:  $(boot_mode)"
+    echo "hdr:   $(hdr_effective) (setting: $(hdr_mode))"
     echo "steam: $(command -v steam >/dev/null && echo installed || echo 'not installed')" ;;
-  -h|--help|help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$1' (try --help)" ;;
 esac
