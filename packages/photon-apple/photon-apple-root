@@ -4,6 +4,7 @@
 #
 #   photon-apple-root keyboard KEY=VALUE...   hid_apple options, now and at boot
 #   photon-apple-root mac-shortcuts on|off    the keyd remap
+#   photon-apple-root install pim|rclone      packages for iCloud, on demand
 set -euo pipefail
 umask 022
 
@@ -74,8 +75,20 @@ mac_shortcuts() {
   esac
 }
 
+# Optional parts, installed when the user turns the feature on.
+install_feature() {
+  local pkgs
+  case ${1:-} in
+    pim) pkgs=(akonadi kdepim-runtime kdepim-addons merkuro) ;;
+    rclone) pkgs=(rclone fuse3) ;;
+    *) die 'install pim|rclone' ;;
+  esac
+  pacman -S --needed --noconfirm "${pkgs[@]}" || die "could not install ${pkgs[*]}"
+}
+
 case ${1:-} in
   keyboard) shift; keyboard "$@" ;;
+  install) shift; install_feature "$@" ;;
   mac-shortcuts) shift; mac_shortcuts "$@" ;;
-  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off' ;;
+  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | install pim|rclone' ;;
 esac

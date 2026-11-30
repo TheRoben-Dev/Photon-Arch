@@ -2,7 +2,8 @@
 #
 # Apple devices on Photon (D-25): Magic Keyboard, Trackpad and Mouse settings,
 # Mac-style shortcuts (keyd), Apple key symbols. The Control Center pages are
-# in photon-kcms. iCloud, AirPods, the iPad display and AirDrop come next.
+# in photon-kcms. iCloud calendars, contacts, Drive and Photos. AirPods, the
+# iPad display and AirDrop come next.
 pkgname=photon-apple
 pkgver=${PHOTON_PKGVER:-0.1.0}
 pkgrel=1
@@ -10,9 +11,17 @@ pkgdesc='Photon Orchestrator: Apple keyboards, trackpads and Mac-style shortcuts
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig')
-source=('photon-apple' 'photon-apple-root' 'keyd-mac.conf' 'org.photon.apple.policy' 'apple-devices.json' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify')
+# Installed on demand by "photon-apple icloud ..." through the root helper:
+optdepends=('akonadi: iCloud calendars and contacts'
+            'kdepim-runtime: iCloud calendars and contacts (DAV resource)'
+            'kdepim-addons: iCloud events in the panel calendar'
+            'merkuro: calendar and contacts app'
+            'rclone: iCloud Drive and Photos'
+            'fuse3: iCloud Drive and Photos')
+source=('photon-apple' 'photon-apple-root' 'keyd-mac.conf' 'org.photon.apple.policy' 'apple-devices.json'
+        'icloud.desktop' 'photon-icloud-mount@.service' 'photon-icloud-check.service' 'photon-icloud-check.timer' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 photon-apple "$pkgdir/usr/bin/photon-apple"
@@ -20,5 +29,8 @@ package() {
   install -Dm644 keyd-mac.conf "$pkgdir/usr/share/photon/apple/keyd-mac.conf"
   install -Dm644 org.photon.apple.policy "$pkgdir/usr/share/polkit-1/actions/org.photon.apple.policy"
   install -Dm644 apple-devices.json "$pkgdir/usr/share/photon/control-center/sections/apple-devices.json"
+  # iCloud in KDE's DAV setup list, next to Nextcloud and Fastmail
+  install -Dm644 icloud.desktop "$pkgdir/usr/share/akonadi/davgroupware-providers/icloud.desktop"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/user" photon-icloud-mount@.service photon-icloud-check.service photon-icloud-check.timer
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -13,6 +13,15 @@ symbols. iCloud, AirPods, the iPad display and AirDrop follow.
   photon-apple mac-shortcuts on|off      ⌘C copies, ⌘Tab switches apps (keyd)
   photon-apple symbols on|off            show ⌘ ⌥ ⌃ ⇧ in Photon's shortcut hints
   photon-apple trackpad defaults         tap to click, natural scrolling
+  photon-apple icloud status --json      calendars, Drive and Photos state
+  photon-apple icloud calendars add      install KDE's calendar parts if needed and
+                                         open the DAV setup (pick "iCloud")
+  photon-apple icloud connect APPLE_ID   sign in for Drive and Photos; the password
+                                         is read from stdin. Prints {"state": ...}
+  photon-apple icloud code CODE          the 2FA code shown on an Apple device
+  photon-apple icloud enable|disable drive|photos
+  photon-apple icloud disconnect         sign out, unmount, remove the remotes
+  photon-apple icloud check              notify when the sign-in needs renewing
 
 System changes go through /usr/lib/photon/photon-apple-root with pkexec.
 """
@@ -282,9 +291,229 @@ def cmd_trackpad(argv):
     print(f"Mac-style defaults applied to {len(pads)} trackpad(s).")
 
 
+# ---------- iCloud (D-25 part 2) ----------
+REMOTE = {"drive": "photon-icloud-drive", "photos": "photon-icloud-photos"}
+STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "photon" / "icloud.json"
+DAV_AGENT = "akonadi_davgroupware_resource"
+
+
+def have(cmd):
+    return subprocess.run(["sh", "-c", f"command -v {cmd}"], capture_output=True).returncode == 0
+
+
+def busctl_user(*args):
+    r = subprocess.run(["busctl", "--user", "--json=short", *args], capture_output=True, text=True)
+    if r.returncode or not r.stdout.strip():
+        return None
+    return json.loads(r.stdout).get("data")
+
+
+def akonadi_running():
+    """Without starting it: asking Akonadi over D-Bus would launch it."""
+    r = subprocess.run(["busctl", "--user", "--json=short", "list"], capture_output=True, text=True)
+    try:
+        return any(n.get("name") == "org.freedesktop.Akonadi.Control" and n.get("pid")
+                   for n in json.loads(r.stdout))
+    except ValueError:
+        return False
+
+
+def dav_accounts():
+    data = busctl_user("call", "org.freedesktop.Akonadi.Control", "/AgentManager",
+                       "org.freedesktop.Akonadi.AgentManager", "agentInstances")
+    ids = data[0] if data else []
+    out = []
+    for i in ids:
+        if not i.startswith(DAV_AGENT):
+            continue
+        name = busctl_user("call", "org.freedesktop.Akonadi.Control", "/AgentManager",
+                           "org.freedesktop.Akonadi.AgentManager", "agentInstanceName", "ss", i, "")
+        out.append({"id": i, "name": name[0] if name else i})
+    return out
+
+
+def rclone_remotes():
+    if not have("rclone"):
+        return {}
+    r = subprocess.run(["rclone", "config", "dump"], capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout) if r.returncode == 0 else {}
+    except ValueError:
+        return {}
+
+
+def unit_active(unit):
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def state_read():
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def state_write(d):
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d))
+    os.chmod(tmp, 0o600)
+    tmp.replace(STATE_FILE)
+
+
+def rclone_config_step(args):
+    """One step of rclone's non-interactive config: returns its JSON answer."""
+    r = subprocess.run(["rclone", "config", *args, "--non-interactive"], capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        if r.returncode == 0:
+            return {}  # finished: rclone printed the saved remote instead of a question
+        return {"Error": (r.stderr or r.stdout).strip() or "rclone config failed"}
+
+
+def icloud_answer(ans):
+    """Turn rclone's answer into Photon's: connected, needs-code or error."""
+    st = state_read()
+    if ans.get("Error"):
+        print(json.dumps({"state": "error", "error": ans["Error"]}))
+        sys.exit(1)
+    if ans.get("State"):
+        opt = (ans.get("Option") or {}).get("Name", "")
+        st["pending"] = ans["State"]
+        state_write(st)
+        print(json.dumps({"state": "needs-code" if "2fa" in opt else "needs-input", "question": opt}))
+        return
+    st.pop("pending", None)
+    st["connectedAt"] = int(__import__("time").time())
+    state_write(st)
+    copy_to_photos()
+    print(json.dumps({"state": "connected"}))
+
+
+def copy_to_photos():
+    """Photos uses the same sign-in as Drive: copy the remote with service=photos,
+    so the user enters one 2FA code, not two."""
+    drive = rclone_remotes().get(REMOTE["drive"])
+    if not drive:
+        return
+    subprocess.run(["rclone", "config", "delete", REMOTE["photos"]], capture_output=True)
+    kv = [f"{k}={v}" for k, v in drive.items() if k not in ("type", "service")]
+    subprocess.run(["rclone", "config", "create", REMOTE["photos"], "iclouddrive", *kv, "service=photos",
+                    "--no-obscure", "--non-interactive"], capture_output=True)
+
+
+def cmd_icloud(argv):
+    sub = argv[0] if argv else ""
+    if sub == "status":
+        remotes = rclone_remotes()
+        st = state_read()
+        status = {
+            "pimInstalled": have("akonadictl") and Path("/usr/bin/" + DAV_AGENT).exists(),
+            "calendarApp": have("merkuro-calendar") or have("merkuro"),
+            "calendars": dav_accounts() if akonadi_running() else [],
+            "rcloneInstalled": have("rclone"),
+            "appleId": (remotes.get(REMOTE["drive"]) or {}).get("apple_id", st.get("appleId", "")),
+            "connected": REMOTE["drive"] in remotes and "pending" not in st,
+            "pendingCode": "pending" in st,
+            "connectedAt": st.get("connectedAt"),
+            "expired": st.get("expired", False),
+            "drive": unit_active("photon-icloud-mount@drive.service"),
+            "photos": unit_active("photon-icloud-mount@photos.service"),
+            "folder": str(Path.home() / "iCloud"),
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "calendars" and argv[1:2] == ["add"]:
+        if not Path("/usr/bin/" + DAV_AGENT).exists():
+            as_root("install", "pim")
+        subprocess.run(["akonadictl", "start"], capture_output=True)
+        for _ in range(30):  # Akonadi takes a few seconds to come up
+            if akonadi_running():
+                break
+            __import__("time").sleep(1)
+        data = busctl_user("call", "org.freedesktop.Akonadi.Control", "/AgentManager",
+                           "org.freedesktop.Akonadi.AgentManager", "createAgentInstance", "s", DAV_AGENT)
+        if not data:
+            die("could not create the calendar account (is Akonadi running?)")
+        inst = data[0]
+        # Opens the resource's own setup: "Add", then "iCloud" from the provider list.
+        subprocess.run(["busctl", "--user", "call", f"org.freedesktop.Akonadi.Agent.{inst}", "/",
+                        "org.freedesktop.Akonadi.Agent.Control", "configure", "x", "0"], capture_output=True)
+        print(json.dumps({"id": inst}))
+    elif sub == "connect" and len(argv) == 2:
+        apple_id = argv[1].strip()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", apple_id):
+            die("that does not look like an Apple ID (an email address)", 2)
+        password = sys.stdin.readline().rstrip("\n")
+        if not password:
+            die("no password on stdin", 2)
+        if not have("rclone"):
+            as_root("install", "rclone")
+        # Obscure through stdin, so the password never appears in a process list.
+        ob = subprocess.run(["rclone", "obscure", "-"], input=password, capture_output=True, text=True)
+        if ob.returncode:
+            die("rclone obscure failed")
+        for r in REMOTE.values():
+            subprocess.run(["rclone", "config", "delete", r], capture_output=True)
+        state_write({"appleId": apple_id})
+        icloud_answer(rclone_config_step(["create", REMOTE["drive"], "iclouddrive", f"apple_id={apple_id}",
+                                          f"password={ob.stdout.strip()}", "--no-obscure"]))
+    elif sub == "code" and len(argv) == 2:
+        st = state_read()
+        if "pending" not in st:
+            die("no sign-in is waiting for a code; connect first")
+        code = argv[1].strip()
+        if not re.fullmatch(r"\d{6}|sms", code):
+            die("the code is six digits", 2)
+        icloud_answer(rclone_config_step(["update", REMOTE["drive"], "--continue", "--state", st["pending"],
+                                          "--result", code]))
+    elif sub in ("enable", "disable") and argv[1:2] in (["drive"], ["photos"]):
+        unit = f"photon-icloud-mount@{argv[1]}.service"
+        if sub == "enable":
+            if REMOTE[argv[1]] not in rclone_remotes():
+                die("sign in to iCloud first")
+            r = subprocess.run(["systemctl", "--user", "enable", "--now", unit])
+        else:
+            r = subprocess.run(["systemctl", "--user", "disable", "--now", unit])
+        if sub == "enable" and r.returncode == 0:
+            subprocess.run(["systemctl", "--user", "enable", "--now", "photon-icloud-check.timer"], capture_output=True)
+        sys.exit(r.returncode)
+    elif sub == "disconnect":
+        for k in REMOTE:
+            subprocess.run(["systemctl", "--user", "disable", "--now", f"photon-icloud-mount@{k}.service"], capture_output=True)
+        subprocess.run(["systemctl", "--user", "disable", "--now", "photon-icloud-check.timer"], capture_output=True)
+        for r in REMOTE.values():
+            subprocess.run(["rclone", "config", "delete", r], capture_output=True)
+        try:
+            STATE_FILE.unlink()
+        except OSError:
+            pass
+    elif sub == "check":
+        if REMOTE["drive"] not in rclone_remotes():
+            return
+        r = subprocess.run(["timeout", "60", "rclone", "lsd", f"{REMOTE['drive']}:", "--max-depth", "1"],
+                           capture_output=True, text=True)
+        st = state_read()
+        expired = r.returncode != 0 and re.search(r"(?i)auth|401|403|421|trust|cookie|2fa|login", r.stderr or "")
+        if bool(expired) != st.get("expired", False):
+            st["expired"] = bool(expired)
+            state_write(st)
+        if expired:
+            # Clicking the notification opens the iCloud page to sign in again.
+            n = subprocess.run(["notify-send", "--app-name=Photon", "--icon=folder-cloud", "--wait",
+                                "--action=open=Sign in again", "iCloud needs you to sign in again",
+                                "Apple asks for a new code every 30 days. Until then iCloud Drive and Photos are not updated."],
+                               capture_output=True, text=True)
+            if n.stdout.strip() == "open":
+                subprocess.Popen(["kcmshell6", "kcm_photon_apple_icloud"])
+    else:
+        die("icloud status|calendars add|connect APPLE_ID|code CODE|enable|disable drive|photos|disconnect|check", 2)
+
+
 COMMANDS = {
     "devices": cmd_devices, "detect": cmd_detect, "status": cmd_status, "keyboard": cmd_keyboard,
-    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad,
+    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad, "icloud": cmd_icloud,
 }
 
 if __name__ == "__main__":

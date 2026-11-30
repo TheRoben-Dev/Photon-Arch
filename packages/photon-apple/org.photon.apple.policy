@@ -4,8 +4,8 @@
 <policyconfig>
   <vendor>Photon Orchestrator</vendor>
   <action id="org.photon.apple.configure">
-    <description>Change Apple keyboard and shortcut settings</description>
-    <message>Authentication is required to change Apple keyboard settings for all users</message>
+    <description>Change Apple device settings</description>
+    <message>Authentication is required to change Apple device settings or install the parts they need</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

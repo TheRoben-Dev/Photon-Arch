@@ -99,6 +99,9 @@ if keyd help 2>&1 | grep -qw check; then
 else
   echo "  skip keyd has no 'check' command in this version"
 fi
+check "iCloud is in KDE's DAV provider list" grep -qx 'X-DavGroupware-CalDavHost=caldav.icloud.com' /usr/share/akonadi/davgroupware-providers/icloud.desktop
+check "photon-apple icloud status is JSON" bash -c "photon-apple icloud status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"connected\"] is False'"
+check "photon-apple icloud refuses a bad code" bash -c "! photon-apple icloud code 12 2>/dev/null"
 check "Control Center section file installed" python3 -c "import json; assert json.load(open('/usr/share/photon/control-center/sections/apple-devices.json'))['title']"
 
 echo "==> Per-user migrations"
