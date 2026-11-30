@@ -65,12 +65,15 @@ if [[ $phase == theme ]]; then
   [[ $(photon-boot-splash status) == "boot splash: on" ]] || fail "the boot splash is off after the install ($(photon-boot-splash status 2>&1))"
   grep -qw splash /proc/cmdline || fail "'splash' is not on the kernel command line: $(cut -c1-160 /proc/cmdline)"
   [[ $(plymouth-set-default-theme) == photon ]] || fail "the Plymouth theme is '$(plymouth-set-default-theme)', not photon"
-  img=$(ls /boot/*/*/initramfs-* /boot/initramfs-*.img 2>/dev/null | grep -v fallback | head -n1)
-  if [[ -n $img ]]; then
-    lsinitcpio "$img" 2>/dev/null | grep -q 'plymouth/themes/photon/photon.script' || fail "the initramfs ($img) does not hold the splash theme"
-  else
-    say "INFO theme: no initramfs found under /boot to look into"
-  fi
+  # limine-entry-tool keeps them as /boot/<machine id>/<kernel>/initramfs.
+  n=0
+  for img in /boot/*/*/initramfs; do
+    [[ -f $img ]] || continue
+    n=$((n + 1))
+    lsinitcpio "$img" 2>/dev/null | grep -q 'plymouth/themes/photon/photon.script' || fail "the initramfs $img does not hold the splash theme"
+  done
+  (( n > 0 )) || fail "found no initramfs under /boot/*/*/ to look into: $(ls /boot /boot/*/ 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+  say "INFO theme: other images on the ESP: $(ls /boot/*.img 2>/dev/null | tr '\n' ' ')"
   say "INFO theme: splash: $(photon-boot-splash status) plymouth-start=$(systemctl show plymouth-start.service -p ActiveState,Result --value | tr '\n' ' ') renderer: $(journalctl -b -t plymouthd --no-pager -o cat 2>/dev/null | tail -n 2 | tr '\n' ' ' | cut -c1-160)"
   # GTK applications take their colours from the colour scheme (kde-gtk-config writes them at login).
   home=$(getent passwd "$user" | cut -d: -f6)
