@@ -246,7 +246,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-19 · Firmware and boot mode
 
-**Status:** Changed 2026-11-30. UEFI only stands. "No Secure Boot" is replaced by the plan below, after Roben's install on his desktop stopped at a Secure Boot error (Secure Boot was on; the ISO and the installed boot chain are unsigned). Nothing of it is built yet. Whether part 1 is in v0.1 is Roben's call.
+**Status:** Changed 2026-11-30. UEFI only stands. "No Secure Boot" is replaced by the plan below, after Roben's install on his desktop stopped at a Secure Boot error (Secure Boot was on; the ISO and the installed boot chain are unsigned). Nothing of it is built yet. Roben decided on 2026-11-30 that both parts are in v0.1.
 
 **Why it matters here.** A gaming desktop that dual boots Windows often has Secure Boot on, because Windows 11 and some anti-cheat on the Windows side expect it. Turning it off to install works, but it is the first thing a new install runs into.
 
