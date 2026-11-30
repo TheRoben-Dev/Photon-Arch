@@ -85,7 +85,9 @@ KCM.SimpleKCM {
             }
             P.SettingRow {
                 enabled: kcm.screen
-                label: i18n("Open full screen")
+                label: i18n("Mirror full screen")
+                hint: kcm.fullscreen ? i18n("A mirrored device fills the whole screen.")
+                                     : i18n("A mirrored device opens in a window you can move and resize.")
                 QQC2.Switch { checked: kcm.fullscreen; onToggled: kcm.fullscreen = checked }
             }
             P.SettingRow {

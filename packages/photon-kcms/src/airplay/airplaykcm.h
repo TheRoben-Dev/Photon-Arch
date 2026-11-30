@@ -74,7 +74,7 @@ private:
 
     QJsonObject m_saved;
     QString m_name, m_hostname, m_pin, m_screenPorts;
-    bool m_audio = true, m_screen = true, m_fullscreen = true, m_send = true, m_firewall = false;
+    bool m_audio = true, m_screen = true, m_fullscreen = false, m_send = true, m_firewall = false;
     QString m_audioState, m_screenState, m_nqptpState, m_avahiState, m_error;
     QStringList m_speakers;
 };

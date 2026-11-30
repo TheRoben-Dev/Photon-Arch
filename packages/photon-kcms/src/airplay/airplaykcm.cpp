@@ -132,7 +132,8 @@ void AirplayKcm::save()
 void AirplayKcm::defaults()
 {
     m_name.clear();
-    m_audio = m_screen = m_fullscreen = m_send = true;
+    m_audio = m_screen = m_send = true;
+    m_fullscreen = false;
     m_pin.clear();
     Q_EMIT changed();
     updateNeedsSave();
@@ -159,7 +160,7 @@ void AirplayKcm::updateNeedsSave()
         || m_send != m_saved.value(QStringLiteral("send")).toBool()
         || m_pin != m_saved.value(QStringLiteral("pin")).toString();
     setNeedsSave(dirty && nameValid() && pinValid());
-    setRepresentsDefaults(m_name.isEmpty() && m_audio && m_screen && m_fullscreen && m_send && m_pin.isEmpty());
+    setRepresentsDefaults(m_name.isEmpty() && m_audio && m_screen && !m_fullscreen && m_send && m_pin.isEmpty());
 }
 
 #define SETTER(fn, member, type)                                                                                                                               \

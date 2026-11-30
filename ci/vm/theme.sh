@@ -46,20 +46,25 @@ if [[ $phase == theme ]]; then
   # Nightgrid's yellow must not be a desktop role any more.
   grep -q '243,230,0' /usr/share/color-schemes/PhotonNightgrid.colors && fail "the colour scheme still uses the yellow accent"
 
-  open dolphin --new-window /usr/share
-  sleep 6
   open systemsettings
-  sleep 8
+  sleep 10
   open konsole --hold -e bash -c 'printf "\033[36m// PHOTON.ORCHESTRATOR\033[0m\n\n"; ls --color=always -la /usr/share/photon/theme /usr/share/icons/Photon; printf "\n\033[35m> \033[0mready\n"'
-  sleep 12
+  sleep 10
+  say "SHOT"; sleep 8
   as_user qdbus6 org.kde.KWin /KWin supportInformation 2>/dev/null | grep -i -m3 'decoration\|plugin:' | dump
   journalctl -b --no-pager -g 'aurorae|kdecoration' -n 6 2>/dev/null | dump
-  for p in dolphin systemsettings konsole; do
+  for p in systemsettings konsole; do
     pgrep -u "$user" -x "$p" >/dev/null || say "INFO theme: $p is not running"
   done
+elif [[ $phase == files ]]; then
+  open dolphin --new-window /usr/share
+  sleep 12
+  pgrep -u "$user" -x dolphin >/dev/null || say "INFO files: dolphin is not running"
+  say "SHOT"; sleep 8
 else
   as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
     || say "INFO launcher: could not open the application launcher"
-  sleep 10
+  sleep 8
+  say "SHOT"; sleep 8
 fi
 say "PASS $phase"
