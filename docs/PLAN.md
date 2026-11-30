@@ -114,8 +114,10 @@ Roben (2026-11-30): the OS needs its own versions of the usual system apps, new 
 
 **Control Center (D-24, decided by Roben 2026-11-30).** Photon's own settings app replaces KDE System Settings: every setting plus Photon's own, in one Nightgrid-style window. It hosts KDE's settings pages inside its own shell (Photon colours, Breeze shapes) next to Photon's pages (full Nightgrid): Updates and channel (replacing a separate Photon Update app), Network and home network, AirPlay, Remote access, Gaming, Graphics and drivers, Photon apps, Appearance, About. System Settings stays installed but hidden. The AirPlay page built so far moves in as it is. Details in D-24.
 
+**Screenshots: Screening (Roben's app, 2026-11-30).** Screening replaces Spectacle as the system screenshot app, with its own shortcuts (Print region, Shift+Print full screen, Meta+Print window, Ctrl+Print to the clipboard) and capture through KWin. Spectacle is not installed then. Staged in `packages/photon-integrations/screening/` until the `screening` Arch package is published (TODO there).
+
 **Reskinned, not replaced** (the theme rework's Kvantum pass, colour scheme and icons, plus per-app defaults):
-- Full reskin (Qt Widgets apps, Kvantum restyles them completely): Dolphin, Konsole (profile done), Kate, Spectacle, Ark, Gwenview, Okular, KCalc, Haruna's widget parts.
+- Full reskin (Qt Widgets apps, Kvantum restyles them completely): Dolphin, Konsole (profile done), Kate, Ark, Gwenview, Okular, KCalc, Haruna's widget parts.
 - Colours and controls only, not a full reskin (QML/Kirigami apps get Kvantum only through qqc2-desktop-style; Kirigami's cards, headers and list delegates keep Breeze shapes with Photon colours): System Settings, Discover (kept for browsing Flatpaks until the store), System Monitor.
 - Plasma login and lock screen: themed by `photon-theme`. Firefox gets a Photon colour theme through its policies file. Steam is left as it is.
 - Icons: folders and a handful of apps are redrawn so far; the rest are Breeze.

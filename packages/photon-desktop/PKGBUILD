@@ -24,6 +24,8 @@ depends=(
   'photon-integrations'
   # Photon's own system apps and System Settings pages (D-21)
   'photon-kcms'
+  # TODO(screening): add 'screening' here once its Arch package is published;
+  # it becomes the system screenshot app (packages/photon-integrations/screening/)
   'photon-peripherals'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
@@ -36,7 +38,7 @@ depends=(
   # Fonts
   'noto-fonts' 'noto-fonts-emoji' 'ttf-jetbrains-mono'
   # Base tools
-  'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
+  'xdg-desktop-portal' 'xdg-desktop-portal-kde' 'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
 )
 source=('providers.txt' 'LICENSE')
 sha256sums=('SKIP' 'SKIP')

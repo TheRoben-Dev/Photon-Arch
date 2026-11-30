@@ -1,0 +1,16 @@
+# TODO(screening): installed to /etc/xdg/kglobalshortcutsrc once the screening package exists.
+# Fallback only, if Spectacle cannot be dropped: Spectacle (pulled in by plasma-meta)
+# gives up its keys, so Print and the other Print combinations belong to Screening,
+# and Meta+Alt+R to Savefile's session toggle. A user's own choices in
+# ~/.config/kglobalshortcutsrc win. Format: action=active,default,friendly name.
+[services][org.kde.spectacle.desktop]
+_launch=none
+ActiveWindowScreenShot=none
+CurrentMonitorScreenShot=none
+FullScreenScreenShot=none
+OpenWithoutScreenshot=none
+RectangularRegionScreenShot=none
+WindowUnderCursorScreenShot=none
+RecordRegion=none
+RecordScreen=none
+RecordWindow=none

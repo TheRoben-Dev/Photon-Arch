@@ -29,6 +29,8 @@ package() {
   install -Dm644 photon-krunner.desktop "$pkgdir/usr/share/krunner/dbusplugins/photon-apps.desktop"
   install -Dm644 org.photon.krunner.service "$pkgdir/usr/share/dbus-1/services/org.photon.krunner.service"
 
+  # TODO(screening): see screening/README.md for what to install once the
+  # screening package exists (Screening ships its own shortcuts).
   # Global shortcuts (kglobalaccel reads this directory)
   install -Dm644 -t "$pkgdir/usr/share/kglobalaccel" \
     photon-nightgrid.desktop photon-lightcone.desktop photon-savefile.desktop

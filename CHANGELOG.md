@@ -25,6 +25,11 @@ All notable changes to this project. Newest first.
 - D-23 (Roben's decision): OpenSSH ships installed, off until switched on in Photon Welcome, and reachable only from the home network. The package side is built (`photon-ssh`); the Welcome step comes with Welcome.
 - `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
 
+### Screening (2026-11-30, staged)
+
+- Screening will be the system screenshot app (Print, Shift+Print, Meta+Print, Ctrl+Print, its own defaults), and Spectacle will no longer be installed, which also frees Meta+Alt+R for Savefile. Staged in `packages/photon-integrations/screening/` and not installed until the `screening` package is published.
+- `xdg-desktop-portal` and its KDE back end are now explicit dependencies of `photon-desktop`.
+
 ### Peripherals (2026-11-30)
 
 - `photon-peripherals` (D-26): recognises Logitech, Razer (OpenRazer with OpenRGB), gaming headsets, Corsair, RGB controllers, liquid coolers and Stream Decks, and offers the open-source app for each. At login and when one is plugged in, a notification offers Install, Not now or Don't ask again. Welcome and Control Center will list the same. `photon-peripherals detect` shows what it finds.
