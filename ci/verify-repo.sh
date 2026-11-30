@@ -106,6 +106,8 @@ check "AirPods: BlueZ DeviceID goes in under [General] and comes out again" bash
 pacman -S --noconfirm --needed krfb >/dev/null 2>&1 || true
 krfb-virtualmonitor --help 2>&1 | sed 's/^/  krfb-virtualmonitor: /' | head -n 30
 check "krfb-virtualmonitor takes the options photon-apple uses" bash -c 'h=$(krfb-virtualmonitor --help 2>&1); for o in --name --resolution --scale --password --port; do grep -q -- "$o" <<<"$h" || { echo "missing $o" >&2; exit 1; }; done'
+check "AirDrop refuses an adapter that does not exist" bash -c "! /usr/lib/photon/photon-apple-root airdrop start nosuchwifi 2>/dev/null"
+check "photon-apple airdrop status is JSON" bash -c "photon-apple airdrop status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"running\"] is False'"
 check "Control Center section file installed" python3 -c "import json; assert json.load(open('/usr/share/photon/control-center/sections/apple-devices.json'))['title']"
 
 echo "==> Per-user migrations"

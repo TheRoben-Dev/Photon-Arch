@@ -84,7 +84,8 @@ install_feature() {
     rclone) pkgs=(rclone fuse3) ;;
     airpods) pkgs=(librepods) ;;
     ipad) pkgs=(krfb) ;;
-    *) die 'install pim|rclone|airpods|ipad' ;;
+    airdrop) pkgs=(opendrop-rs iw) ;;
+    *) die 'install pim|rclone|airpods|ipad|airdrop' ;;
   esac
   pacman -S --needed --noconfirm "${pkgs[@]}" || die "could not install ${pkgs[*]}"
 }
@@ -127,11 +128,28 @@ ipad_firewall() {
   firewall-cmd --reload >/dev/null 2>&1 || true
 }
 
+# AirDrop's link on a Wi-Fi adapter that is not the one the PC is online with.
+airdrop() {
+  case ${1:-} in
+    start)
+      local dev=${2:-}
+      [[ $dev =~ ^[a-zA-Z0-9_.-]{1,15}$ && -d /sys/class/net/$dev/wireless ]] || die "'$dev' is not a Wi-Fi adapter"
+      local route; route=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+      [[ $route != "$dev" ]] || die "$dev is how this computer is online; AirDrop would cut the connection. Use Ethernet or another adapter."
+      $SYSTEMCTL stop 'photon-airdrop-link@*.service' >/dev/null 2>&1 || true
+      $SYSTEMCTL start "photon-airdrop-link@$dev.service" || die "could not start AirDrop on $dev"
+      ;;
+    stop) $SYSTEMCTL stop 'photon-airdrop-link@*.service' >/dev/null 2>&1 || true ;;
+    *) die 'airdrop start DEVICE|stop' ;;
+  esac
+}
+
 case ${1:-} in
   keyboard) shift; keyboard "$@" ;;
+  airdrop) shift; airdrop "$@" ;;
   ipad-firewall) shift; ipad_firewall "$@" ;;
   airpods) shift; airpods "$@" ;;
   install) shift; install_feature "$@" ;;
   mac-shortcuts) shift; mac_shortcuts "$@" ;;
-  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | airpods on|off | ipad-firewall on|off | install pim|rclone|airpods|ipad' ;;
+  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | airpods on|off | ipad-firewall on|off | airdrop start DEV|stop | install pim|rclone|airpods|ipad|airdrop' ;;
 esac

@@ -9,6 +9,7 @@ AUR packages the distro depends on: copied here at a pinned AUR commit, built in
 | `gamescope-session-cachyos` | The Game Mode session (D-06). From CachyOS's package repository, not the AUR, and **modified**: see its `PKGBUILD` header and `photon.patch` | <https://github.com/CachyOS/gamescope-session> |
 | `uxplay` | AirPlay screen mirroring receiver (D-08). Not in the Arch repositories (checked 2026-11-29). **Modified**: epoch removed | <https://github.com/FDH2/UxPlay> |
 | `librepods` | AirPods features: battery, ear detection, noise control (D-25). Not in Arch or the AUR, so **written for Photon** from upstream's build notes | <https://github.com/librepods-org/librepods> |
+| `opendrop-rs` | AirDrop receiving over AWDL, experimental, only with a compatible Wi-Fi adapter (D-25). **Written for Photon**; built from `main` until upstream tags a release | <https://github.com/minios-linux/opendrop-rs> |
 | `proton-ge-custom-bin` | The system Proton (D-20): GE-Proton's release archive, installed where Steam and umu find it. **Modified**: see its `PKGBUILD` header | <https://github.com/GloriousEggroll/proton-ge-custom> |
 
 Each directory holds the `PKGBUILD` (unmodified unless `VENDOR` says otherwise) and a `VENDOR` file with the upstream commit it came from. Sources are pinned by tag and checksum inside the PKGBUILD.

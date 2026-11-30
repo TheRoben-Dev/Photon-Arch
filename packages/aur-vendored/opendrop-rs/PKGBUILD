@@ -1,0 +1,42 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# opendrop-rs: AWDL (filin) and AirDrop (luftlift) for Linux, a Rust
+# reimplementation of SEEMOO's OWL and OpenDrop. Not in Arch or the AUR, so
+# written for Photon from upstream's README (D-25). Experimental: receiving
+# from an iPhone is reported working with some Wi-Fi adapters only.
+# Upstream has no release tags yet (2026-11-30): built from main; the commit
+# is printed in the build log and to be pinned (see VENDOR).
+pkgname=opendrop-rs
+# A fixed version: CI lists the package file before fetching, so pkgver() from
+# git would not match. Bump it when pinning a newer commit.
+pkgver=0.0.1
+pkgrel=1
+pkgdesc='AirDrop for Linux over AWDL (experimental; needs a monitor-mode Wi-Fi adapter)'
+arch=('x86_64')
+url='https://github.com/minios-linux/opendrop-rs'
+license=('GPL-3.0-only')
+depends=('gcc-libs' 'glibc')
+makedepends=('cargo' 'git')
+options=('!lto')
+source=("$pkgname::git+https://github.com/minios-linux/opendrop-rs.git#branch=main")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname"
+  echo "opendrop-rs commit: $(git rev-parse HEAD) ($(git log -1 --format=%cs))"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')" || cargo fetch
+}
+
+build() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --release --frozen 2>/dev/null || cargo build --release
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 target/release/filin "$pkgdir/usr/bin/filin"
+  install -Dm755 target/release/luftlift "$pkgdir/usr/bin/luftlift"
+  install -Dm644 LICENSE* -t "$pkgdir/usr/share/licenses/$pkgname/" 2>/dev/null || true
+}

@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "AirDrop & File Sharing",
+        "Description": "Send files to and from iPhone, iPad and Mac",
+        "Icon": "document-share",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "AirDrop,LocalSend,share,send files,iPhone,iPad,Mac,AWDL,OpenDrop",
+    "X-KDE-System-Settings-Parent-Category": "network",
+    "X-KDE-Weight": 60,
+    "X-Photon-Section": "apple-devices",
+    "X-Photon-Order": 50
+}
