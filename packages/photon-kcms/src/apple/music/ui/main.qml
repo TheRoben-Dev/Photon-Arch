@@ -51,7 +51,7 @@ KCM.SimpleKCM {
                 P.PhotonButton { visible: kcm.installed; primary: true; text: i18n("Open Cider"); onClicked: kcm.open() }
             }
             QQC2.Label {
-                text: i18n("Lossless and Dolby Atmos are not available outside Apple's own apps.")
+                text: i18n("Lossless is not available in Cider: it plays through Apple's web player, which does not offer it.")
                 color: P.Tokens.text_1
                 font.pixelSize: P.Tokens.fsSm
                 wrapMode: Text.WordWrap
