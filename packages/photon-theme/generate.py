@@ -18,6 +18,7 @@ import sys
 import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import kvantum_svg  # noqa: E402
 import nightgrid_svg  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -467,7 +468,7 @@ def main():
         "X-Plasma-APIVersion": "2",
     }, indent=2))
     write(root, f"{lnf}/contents/defaults", ini([
-        ("kdeglobals][KDE", {"widgetStyle": "Breeze"}),
+        ("kdeglobals][KDE", {"widgetStyle": "kvantum"}),
         ("kdeglobals][General", {"ColorScheme": scheme}),
         ("kdeglobals][Icons", {"Theme": PLASMA_THEME}),
         ("plasmarc][Theme", {"name": PLASMA_THEME}),
@@ -482,7 +483,7 @@ def main():
     # System-wide defaults. A user's own choice in System Settings is written
     # to ~/.config and wins over these.
     write(root, "etc/xdg/kdeglobals", ini([
-        ("KDE", {"LookAndFeelPackage": LNF_ID, "widgetStyle": "Breeze"}),
+        ("KDE", {"LookAndFeelPackage": LNF_ID, "widgetStyle": "kvantum"}),
         ("General", {
             "ColorScheme": scheme,
             "font": qfont(UI_FONT, 10), "menuFont": qfont(UI_FONT, 10), "toolBarFont": qfont(UI_FONT, 10),
@@ -512,6 +513,11 @@ def main():
         ("Greeter][Wallpaper][org.kde.image][General", {
             "Image": f"/usr/share/wallpapers/{wp}/", "PreviewImage": f"/usr/share/wallpapers/{wp}/"}),
     ]))
+
+    # Controls inside applications (Kvantum): the same shapes on buttons, inputs, tabs.
+    write(root, "usr/share/Kvantum/Photon/Photon.svg", kvantum_svg.kvantum_svg(c))
+    write(root, "usr/share/Kvantum/Photon/Photon.kvconfig", kvantum_svg.kvantum_config(c))
+    write(root, "etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=Photon\n")
 
     # Window decoration (Aurorae): cut top left corner, cyan lead line.
     deco = f"usr/share/aurorae/themes/{AURORAE}"
