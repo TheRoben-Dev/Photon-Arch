@@ -23,4 +23,4 @@ The ISO carries the driver, built at ISO build time for its kernel. On a machine
 
 ## Verified
 
-Nothing on real hardware yet. CI builds the package, builds the DKMS modules into the ISO, and runs the install test on a VM without an NVIDIA card. See `docs/testing.md` for the hardware checklist.
+On Roben's desktop (RTX 4070 Super, 2026-11-30) the same driver packages, installed by hand with `pacman -S nvidia-open-dkms nvidia-utils lib32-nvidia-utils` on a fresh install, fixed the black wallpaper and flickering panel that `nouveau` gave. This package, the installer's detection and the driver on the live medium have not run on hardware yet. CI builds the package, builds the DKMS modules into the ISO, and runs the install test on a VM without an NVIDIA card. See `docs/testing.md` for the hardware checklist.
