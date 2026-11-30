@@ -6,7 +6,7 @@ NVIDIA graphics for Photon Orchestrator (M8).
 |---|---|
 | Driver | `nvidia-open-dkms`: NVIDIA's open kernel modules, built by DKMS for every installed kernel (`linux-zen` and `linux-lts`) |
 | User space | `nvidia-utils` (OpenGL, Vulkan, the Wayland EGL platform), `libva-nvidia-driver` (video decoding) |
-| Settings | `/usr/lib/modprobe.d/photon-nvidia.conf`: mode setting on, video memory kept across suspend, contiguous video memory (Game Mode corruption at 4K) |
+| Settings | `/usr/lib/modprobe.d/photon-nvidia.conf`: mode setting on, video memory kept across suspend |
 | Suspend | `nvidia-suspend`, `nvidia-resume` and `nvidia-hibernate` services enabled |
 
 `nvidia-utils` blacklists `nouveau`, the kernel's own NVIDIA driver, which draws Plasma's panel and wallpaper wrongly on current cards.
