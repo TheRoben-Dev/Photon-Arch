@@ -283,9 +283,9 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - Not verified: a game actually starting with it (needs a GPU, M8).
 - The package adds about 600 MB to the repository and to a gaming install.
 
-### D-26 · Game Mode at 4K with the NVIDIA driver
+### D-28 · Game Mode at 4K with the NVIDIA driver
 
-**Decision (Roben, 2026-11-30): Game Mode runs at 1080p on 4K screens with the NVIDIA driver until upstream fixes it.** No forked driver, no forked gamescope. (D-21 to D-25 are on the app integration branch.)
+**Decision (Roben, 2026-11-30): Game Mode runs at 1080p on 4K screens with the NVIDIA driver until upstream fixes it.** No forked driver, no forked gamescope. (D-21 to D-27 are on the app integration branch.)
 
 | What was checked | Result | How |
 |---|---|---|
