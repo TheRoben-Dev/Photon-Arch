@@ -242,3 +242,24 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 ### D-19 · Firmware and boot mode
 
 **Status:** Proposed. UEFI only for v0.1, no Secure Boot. Secure Boot with DKMS NVIDIA modules needs key enrollment and module signing, which is a project of its own. Revisit after v0.1.
+
+### D-20 · System-level Proton
+
+**Status:** Accepted 2026-11-30 (Roben: "Proton support should also be a system level implementation. Not reliant on downloading extras from steam etc"). The choice of build below is Claude's and is open to change.
+
+**Built:** `proton-ge-custom-bin` (GE-Proton, vendored from the AUR at the commit in its `VENDOR` file) is a dependency of `photon-gaming`. It installs to `/usr/share/steam/compatibilitytools.d/proton-ge-custom`, which Steam reads, registers as "Proton-GE" (a name that does not change between versions), and updates through `pacman -Syu` and the channels like everything else. `PROTONPATH` points umu-launcher at the same directory, and `photon-winapps` sets it explicitly.
+
+**Why GE-Proton and not proton-cachyos or Valve's Proton.**
+- Arch's repositories have no Proton package (probe, 2026-11-29).
+- GE-Proton ships a prebuilt archive per release (GE-Proton11-15, 599 MB, checked 2026-11-30) and the AUR package was last updated 2026-11-29. The build is an unpack, about a minute in CI.
+- `proton-cachyos` is built from source by CachyOS (hours of build, not feasible in this CI) or taken from CachyOS's binary repository, which D-02 rules out.
+- Valve's own Proton is only distributed through Steam, which is what this decision avoids.
+
+**Verified from the source** (umu-launcher, commit e2b203a): with `PROTONPATH` set to a directory, umu does not download a Proton. It still downloads the Steam Linux Runtime to `~/.local/share/umu` unless `UMU_NO_RUNTIME=1`.
+
+**What is still downloaded at first use, and why.** Proton runs inside Valve's Steam Linux Runtime container. Steam downloads it as a tool the first time a Proton game starts, and umu downloads its own copy. It is not packaged for Arch. Packaging it means redistributing a Valve archive of several hundred MB from the public repository, so it is left for Roben to decide: (a) accept this one download, (b) package the runtime for umu (Steam would still fetch its own copy), or (c) run umu without the container (`UMU_NO_RUNTIME=1`, not recommended upstream).
+
+**Open.**
+- Making Proton-GE Steam's default for all games without a click needs an entry in each user's Steam `config.vdf`. To do and test at M8 with a real Steam login.
+- Not verified: a game actually starting with it (needs a GPU, M8).
+- The package adds about 600 MB to the repository and to a gaming install.

@@ -37,6 +37,12 @@ plasma_pid() { pgrep -u "$user" -x plasmashell | head -n1; }
 for b in steam gamescope mangohud gamemoderun umu-run protontricks start-gamescope-session steamos-session-select photon-gamemode luma scanline photon-winapps; do
   command -v "$b" >/dev/null || fail "$b is not installed"
 done
+# The system Proton (D-20).
+sysproton=/usr/share/steam/compatibilitytools.d/proton-ge-custom
+[[ -x $sysproton/proton ]] || fail "the system Proton is not installed in $sysproton"
+grep -q '"Proton-GE"' "$sysproton/compatibilitytool.vdf" || fail "the system Proton does not register with Steam as Proton-GE"
+[[ $(as_user systemctl --user show-environment | sed -n 's/^PROTONPATH=//p') == "$sysproton" ]] || fail "PROTONPATH does not point at the system Proton in the user session"
+say "INFO gamemode: system Proton $(pacman -Q proton-ge-custom-bin | cut -d' ' -f2), version file: $(head -c 60 "$sysproton/version" 2>/dev/null | tr -d '\n'), ntsync: $(lsmod | grep -q '^ntsync' && echo loaded || echo 'not loaded')"
 grep -qx '\[multilib\]' /etc/pacman.conf || fail "multilib is not enabled in the installed system"
 [[ -f /usr/share/wayland-sessions/photon-gamemode.desktop ]] || fail "the Game Mode session file is missing"
 [[ -e /usr/lib/systemd/user/graphical-session.target.wants/cachyos-gamescope-autologin.service ]] && fail "the vendored 'always return to Game Mode' unit is still on"

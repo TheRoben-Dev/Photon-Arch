@@ -8,6 +8,7 @@ AUR packages the distro depends on: copied here at a pinned AUR commit, built in
 | `limine-snapper-sync` | Adds snapper snapshots to the Limine boot menu and restores them (D-04) | <https://gitlab.com/Zesko/limine-snapper-sync> |
 | `gamescope-session-cachyos` | The Game Mode session (D-06). From CachyOS's package repository, not the AUR, and **modified**: see its `PKGBUILD` header and `photon.patch` | <https://github.com/CachyOS/gamescope-session> |
 | `uxplay` | AirPlay screen mirroring receiver (D-08). Not in the Arch repositories (checked 2026-11-29). **Modified**: epoch removed | <https://github.com/FDH2/UxPlay> |
+| `proton-ge-custom-bin` | The system Proton (D-20): GE-Proton's release archive, installed where Steam and umu find it. **Modified**: see its `PKGBUILD` header | <https://github.com/GloriousEggroll/proton-ge-custom> |
 
 Each directory holds the `PKGBUILD` (unmodified unless `VENDOR` says otherwise) and a `VENDOR` file with the upstream commit it came from. Sources are pinned by tag and checksum inside the PKGBUILD.
 

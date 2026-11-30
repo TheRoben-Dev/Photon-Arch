@@ -10,6 +10,7 @@ All notable changes to this project. Newest first.
 - Migration `0004-multilib` switches on Arch's multilib repository (Steam and 32-bit libraries) on every installed system.
 - `photon-gamemode`: "Game Mode" login session, `photon-gamemode switch game|desktop` and `boot game|desktop`, password-less switching through a small root helper, and a fallback to the desktop when gamescope does not start.
 - The session is CachyOS's `gamescope-session` 1.1.6, vendored with a patch: it no longer deletes games when the disk is nearly full, and its root helper validates its argument.
+- System Proton (D-20): `proton-ge-custom-bin` (GE-Proton, vendored) is part of `photon-gaming`. Steam lists it as "Proton-GE", umu-launcher and `photon-winapps` use it through `PROTONPATH`, and it updates with `pacman`. The `ntsync` module is loaded at boot.
 - `photon-winapps`: opening a `.exe`, `.msi` or `.bat` shows a dialog (Bottles, Proton with its own prefix under `/games`, or run once). Nothing runs before the choice; no binfmt.
 - CI: the install test has a Game Mode phase (`ci/vm/gamemode.sh`), and the clean-container check resolves the dependencies of every meta package with multilib on.
 

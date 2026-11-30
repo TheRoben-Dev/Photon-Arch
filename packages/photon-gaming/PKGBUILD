@@ -17,6 +17,9 @@ depends=(
   'lib32-mesa' 'lib32-vulkan-radeon' 'lib32-vulkan-intel' 'lib32-pipewire' 'vulkan-tools'
   # Overlay and performance governor, for 64 and 32-bit games
   'mangohud' 'lib32-mangohud' 'gamemode' 'lib32-gamemode'
+  # The system Proton (D-20): Steam lists it as "Proton-GE", umu uses it
+  # through PROTONPATH. Nothing is fetched into the home directory for it.
+  'proton-ge-custom-bin'
   # Proton outside Steam, and winetricks for Proton prefixes
   'umu-launcher' 'protontricks'
   # Roben's tools: mod manager and frame generation
@@ -26,9 +29,11 @@ depends=(
 )
 optdepends=('lutris: launcher for games from other stores'
             'photon-gamemode: full-screen Steam session')
-source=('LICENSE')
-sha256sums=('SKIP')
+source=('LICENSE' '60-photon-proton.conf' 'photon-ntsync.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 60-photon-proton.conf "$pkgdir/usr/lib/environment.d/60-photon-proton.conf"
+  install -Dm644 photon-ntsync.conf "$pkgdir/usr/lib/modules-load.d/photon-ntsync.conf"
 }

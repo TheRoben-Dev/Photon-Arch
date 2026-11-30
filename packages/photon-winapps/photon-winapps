@@ -43,7 +43,11 @@ run_proton() { # run_proton <prefix dir>
   mkdir -p "$1" || die "Cannot create $1"
   proton_args
   cd "$(dirname -- "$file")" || exit 1
-  # The first start downloads Proton, which can take minutes; show the output.
+  # The system Proton (D-20), so umu does not download one. The first start
+  # still fetches the Steam Linux Runtime container, which can take minutes;
+  # show the output.
+  local sysproton=/usr/share/steam/compatibilitytools.d/proton-ge-custom
+  if [[ -z ${PROTONPATH:-} && -x $sysproton/proton ]]; then export PROTONPATH=$sysproton; fi
   WINEPREFIX=$1 GAMEID=${GAMEID:-umu-default} exec konsole --hold -e umu-run "${args[@]}"
 }
 
