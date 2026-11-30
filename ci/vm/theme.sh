@@ -39,8 +39,9 @@ if [[ $phase == theme ]]; then
   scheme=$(as_user kreadconfig6 --file kdeglobals --group General --key ColorScheme)
   say "INFO theme: icons=$icons plasma=$style decoration=$deco scheme=$scheme"
   # For the Screening integration: who pulls Spectacle in (it also claims Print).
-  say "INFO theme: spectacle required by: $(LC_ALL=C pacman -Qi spectacle 2>/dev/null | sed -n 's/^Required By *: *//p' | tr -s " " || echo "not installed")"
-  say "INFO theme: plasma-meta depends on: $(LC_ALL=C pacman -Qi plasma-meta 2>/dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | sed '$d' | sed 's/^Depends On *: *//' | tr -s ' \n' ' ')"
+  # Screening takes the screenshots: Spectacle and the meta package that pulls it in are not installed.
+  pacman -Qq spectacle >/dev/null 2>&1 && fail "Spectacle is installed"
+  pacman -Qq plasma-meta >/dev/null 2>&1 && fail "plasma-meta is installed (it depends on Spectacle)"
   # No one else's outage may block OS updates (D-32): pacman.conf holds only
   # Arch's and Photon's repositories.
   other=$(pacman-conf --repo-list | grep -vxE 'core|extra|multilib|photon(-[a-z]+)?' | tr '\n' ' ')
