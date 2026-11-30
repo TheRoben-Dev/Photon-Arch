@@ -7,6 +7,9 @@ All notable changes to this project. Newest first.
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
 - Game Mode output mode is a setting: `photon-gamemode output auto|native|WIDTHxHEIGHT`. With the NVIDIA driver, 4K screens default to 1920x1080: at 4K gamescope shows bands of garbage whenever Steam animates once the desktop has used the GPU (scattered scanout buffers, CachyOS/gamescope-session#29). Confirmed clean at 1080p by Roben, RTX 4070 Super.
+- Decky Loader is part of Game Mode, on by default (D-33, Roben): new package `decky-loader` (upstream 3.3.1, from `[photon]`), started with Game Mode for its user. `photon-gamemode decky on|off`; when it is off, the desktop offers to turn it back on.
+- Rule: no third-party repositories in `pacman.conf` (D-32, Roben: "we never want anyone elses outage to prevent OS updates"). The install test fails if any repository besides Arch's and Photon's is configured.
+- Fluxer (chat) ships with the desktop, repackaged into `[photon]` (D-31, Roben). The first variant, Fluxer's own repository (`photon-fluxer`), was dropped before it reached a channel.
 - Web browser: Zen replaces Firefox (D-29, Roben). `zen-browser-bin` is vendored; `/etc/xdg/mimeapps.list` makes it the handler for web links only. Orion for Linux was checked first: discontinued by Kagi, no maintained fork.
 - `photon-gamemode hdr off` now really keeps the screen out of HDR: Steam enables HDR through gamescope regardless of the session's "HDR supported" hint, so the session gives gamescope a display script without HDR.
 - Game Mode HDR is a setting: `photon-gamemode hdr on|off|auto`. Default `auto`: HDR only if the desktop had it on when you switched; upstream always offered it, so Steam put every HDR-capable screen into HDR (noticed by Roben on his TV).

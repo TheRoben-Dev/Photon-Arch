@@ -41,6 +41,14 @@ if [[ $phase == theme ]]; then
   # For the Screening integration: who pulls Spectacle in (it also claims Print).
   say "INFO theme: spectacle required by: $(LC_ALL=C pacman -Qi spectacle 2>/dev/null | sed -n 's/^Required By *: *//p' | tr -s " " || echo "not installed")"
   say "INFO theme: plasma-meta depends on: $(LC_ALL=C pacman -Qi plasma-meta 2>/dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | sed '$d' | sed 's/^Depends On *: *//' | tr -s ' \n' ' ')"
+  # No one else's outage may block OS updates (D-32): pacman.conf holds only
+  # Arch's and Photon's repositories.
+  other=$(pacman-conf --repo-list | grep -vxE 'core|extra|multilib|photon(-[a-z]+)?' | tr '\n' ' ')
+  [[ -z $other ]] || fail "third-party repository in pacman.conf: $other"
+  say "INFO theme: repositories: $(pacman-conf --repo-list | tr '\n' ' ')"
+  pacman -Q fluxer >/dev/null 2>&1 || fail "Fluxer is not installed"
+  [[ $(pacman -Qi fluxer | sed -n 's/^Packager *: //p') != *Fluxer* ]] || fail "fluxer is Fluxer's own build, not the one from [photon]"
+  [[ $(stat -c %a /opt/fluxer/chrome-sandbox 2>/dev/null) == 4755 ]] || fail "Fluxer's chrome-sandbox lost its setuid bit"
   # Web browser (D-29).
   pacman -Q zen-browser-bin >/dev/null 2>&1 || fail "Zen is not installed"
   pacman -Q firefox >/dev/null 2>&1 && fail "Firefox is still installed"

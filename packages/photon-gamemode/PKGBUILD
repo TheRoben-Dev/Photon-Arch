@@ -11,7 +11,7 @@ arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools' 'python' 'libkscreen'
-         'gamescope-session-cachyos' 'photon-gaming' 'xbindkeys')
+         'gamescope-session-cachyos' 'photon-gaming' 'xbindkeys' 'decky-loader')
 source=('photon-gamemode' 'photon-gamemode-session' 'photon-session-helper' 'org.photon.gamemode.policy'
         'photon-gamemode-session.desktop' 'photon-gamemode-settle.service' 'photon-gamemode.desktop' 'photon-gamemode.tmpfiles' 'xbindkeysrc' 'gamescope-sdr.lua' 'LICENSE')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')

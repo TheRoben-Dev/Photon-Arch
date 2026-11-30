@@ -8,6 +8,7 @@
 #   photon-gamemode boot desktop     start in the desktop at every boot (default)
 #   photon-gamemode hdr on|off|auto  offer HDR in Game Mode (auto: as the desktop had it)
 #   photon-gamemode output auto|native|WIDTHxHEIGHT  screen mode in Game Mode (auto: half size at 4K with NVIDIA)
+#   photon-gamemode decky on|off     Decky Loader (plugins) in Game Mode (default: on)
 #   photon-gamemode status
 set -u
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/gamemode.conf
@@ -59,6 +60,32 @@ output_effective() { # what gamescope gets: WIDTHxHEIGHT, or nothing for the dis
       [[ $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] && (( h >= 2160 )) && echo "$((w / 2))x$((h / 2))" ;;
     *) echo "$v" ;;
   esac
+}
+decky_mode() { # the setting: on or off
+  local v
+  v=$(sed -n 's/^DECKY=//p' "$conf" 2>/dev/null | tail -n1)
+  [[ $v == off ]] && echo off || echo on
+}
+decky_installed() { [[ -x /usr/lib/decky-loader/PluginLoader ]]; }
+# Steam opens the debugging port Decky talks to only if this file is in its
+# folder when it starts. Steam updates leave it alone; it is made again at
+# every Game Mode start anyway.
+decky_cef_file() {
+  local d
+  for d in "$HOME/.steam/steam" "${XDG_DATA_HOME:-$HOME/.local/share}/Steam"; do
+    [[ -d $d ]] && : > "$d/.cef-enable-remote-debugging" && return 0
+  done
+  return 1
+}
+decky_start() {
+  decky_installed || return 0
+  mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins" || return 1
+  # Before Steam's first start its folder does not exist yet: keep looking
+  # for a while, so the file is there when Steam restarts after its update.
+  if ! decky_cef_file; then
+    ( for _ in $(seq 120); do sleep 5; decky_cef_file && exit 0; done ) >/dev/null 2>&1 &
+  fi
+  pkexec "$helper" decky-start
 }
 set_conf() { # set_conf KEY value
   mkdir -p "$(dirname "$conf")"
@@ -169,10 +196,40 @@ case ${1:-status} in
     esac
     v=$(output_effective)
     echo "Game Mode output: $2 (here: ${v:-native}). Applies the next time Game Mode starts." ;;
+  decky)
+    case ${2:-} in
+      on)
+        decky_installed || die "Decky Loader is not installed (sudo pacman -S decky-loader)"
+        set_conf DECKY on; rm -f "$state/decky-keep-off"
+        if in_game_mode; then decky_start && echo "Decky Loader is on. Restart Steam to load it."
+        else echo "Decky Loader is on. It starts with Game Mode."; fi ;;
+      off)
+        set_conf DECKY off
+        pkexec "$helper" decky-stop 2>/dev/null || true
+        echo "Decky Loader is off. Restart Steam to unload it." ;;
+      --get|'') decky_installed && decky_mode || echo off ;;
+      # Used by the Game Mode session.
+      --start) [[ $(decky_mode) == on ]] && decky_start ;;
+      --stop) pkexec "$helper" decky-stop 2>/dev/null || true ;;
+      # Used by "settle": ask once per desktop login until answered.
+      --suggest)
+        a=$(timeout 300 notify-send -a 'Game Mode' -i input-gaming -A on='Turn on' -A keep='Keep it off' \
+          'Decky Loader is off' 'Plugins for Game Mode are switched off.' 2>/dev/null) || true
+        case $a in
+          on) set_conf DECKY on; rm -f "$state/decky-keep-off" ;;
+          keep) mkdir -p "$state" && : > "$state/decky-keep-off" ;;
+        esac ;;
+      *) die "usage: photon-gamemode decky on|off" ;;
+    esac ;;
   settle)
     # Run at the start of every Plasma session (photon-gamemode-settle.service).
     in_game_mode && exit 0
     hdr_restore
+    # Decky Loader is meant to be on: if it was switched off, offer to turn it
+    # back on (its own unit, so the question outlives this one).
+    if decky_installed && [[ $(decky_mode) == off && ! -e $state/decky-keep-off ]]; then
+      systemd-run --user --quiet --collect /usr/bin/photon-gamemode decky --suggest 2>/dev/null || true
+    fi
     if [[ -e $state/failed ]]; then
       unlink "$state/failed"
       notify-send -a 'Game Mode' -i dialog-warning 'Game Mode did not start' \
@@ -184,7 +241,10 @@ case ${1:-status} in
     echo "boot:  $(boot_mode)"
     echo "hdr:   $(hdr_effective) (setting: $(hdr_mode))"
     v=$(output_effective); echo "output: ${v:-native} (setting: $(output_mode))"
+    if decky_installed; then
+      echo "decky: $(decky_mode) ($(cat /usr/lib/decky-loader/version 2>/dev/null), service $(systemctl is-active plugin_loader.service 2>/dev/null))"
+    else echo "decky: not installed"; fi
     echo "steam: $(command -v steam >/dev/null && echo installed || echo 'not installed')" ;;
-  -h|--help|help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$1' (try --help)" ;;
 esac

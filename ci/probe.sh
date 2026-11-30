@@ -42,4 +42,23 @@ echo "PROBE aurorae files: $(pacman -Fl aurorae 2>/dev/null | awk '{print $2}' |
 echo "PROBE plasma-login-manager files: $(pacman -Fl plasma-login-manager 2>/dev/null | awk '{print $2}' | grep -vE '/$|locale|/doc/' | tr '\n' ' ' | cut -c1-1500)"
 echo "PROBE owners of /etc/xdg files photon-theme writes: $(for f in kwinrc plasmarc kscreenlockerrc kdeglobals ksplashrc konsolerc; do printf '%s=%s ' "$f" "$(pacman -Fq "etc/xdg/$f" 2>/dev/null | tr '\n' ',')"; done)"
 echo "PROBE kvantum files: $(pacman -Fl kvantum 2>/dev/null | awk '{print $2}' | grep -E 'Kvantum/Kv(Flat|Dark)/|styles/' | tr '\n' ' ' | cut -c1-500)"
+# Fluxer (D-31): what its pacman repository holds, to pin and repackage it into [photon].
+fx=$(mktemp -d); fxu=https://pkgs.fluxer.com/arch/fluxer/os/x86_64
+pacman -S --noconfirm --needed curl >/dev/null 2>&1
+if curl -fsSL -o "$fx/fluxer.db" "$fxu/fluxer.db"; then
+  mkdir "$fx/db"; bsdtar -xf "$fx/fluxer.db" -C "$fx/db"
+  echo "PROBE fluxer db entries: $(ls "$fx/db" | tr '\n' ' ')"
+  for d in "$fx"/db/*/desc; do
+    echo "PROBE fluxer desc $(basename "$(dirname "$d")"): $(awk '/^%/{k=$0;next} NF{printf "%s=%s; ",k,$0}' "$d" | sed 's/%PGPSIG%=[^;]*;/%PGPSIG%=(present);/' | cut -c1-1800)"
+    f=$(awk '/^%FILENAME%/{getline;print}' "$d")
+    curl -fsSL -o "$fx/$f" "$fxu/$f" && echo "PROBE fluxer file $f: sha256 $(sha256sum "$fx/$f" | cut -d' ' -f1) size $(stat -c %s "$fx/$f")"
+    curl -fsSL -o "$fx/$f.sig" "$fxu/$f.sig" && echo "PROBE fluxer sig $f.sig: present, sha256 $(sha256sum "$fx/$f.sig" | cut -d' ' -f1)" || echo "PROBE fluxer sig $f.sig: MISSING"
+    echo "PROBE fluxer pkginfo $f: $(bsdtar -xOf "$fx/$f" .PKGINFO 2>/dev/null | grep -v '^#' | tr '\n' '|' | cut -c1-1500)"
+    echo "PROBE fluxer install script $f: $(bsdtar -xOf "$fx/$f" .INSTALL 2>/dev/null | tr '\n' '|' | cut -c1-1200)"
+    echo "PROBE fluxer top-level files $f: $(bsdtar -tf "$fx/$f" | grep -vE '^opt/[^/]+/.+/.+' | tr '\n' ' ' | cut -c1-1800)"
+  done
+  echo "PROBE fluxer headers: $(curl -fsSI "$fxu/$f" | grep -iE '^(last-modified|content-length|etag|cache-control):' | tr -d '\r' | tr '\n' '|')"
+else
+  echo "PROBE fluxer db: download failed"
+fi
 exit 0

@@ -170,6 +170,7 @@ Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPl
 - [ ] "Game Mode" in the application menu logs out of Plasma and Steam's full-screen UI appears, without a password.
 - [ ] Steam's power menu, "Switch to Desktop", returns to Plasma without a password. Logging out of Plasma afterwards shows the greeter.
 - [ ] Ctrl+Alt+Backspace in Game Mode returns to Plasma, also on Steam's sign-in screen (the power menu there has no "Switch to Desktop").
+- [ ] Decky Loader: in Game Mode the quick access menu (the "..." button) has a plug tab. `photon-gamemode status` says `decky: on (v3.3.1, service active)`. After `photon-gamemode decky off`, the next desktop login offers to turn it on.
 - [ ] Power off while in Game Mode: the next boot starts the desktop.
 - [ ] `photon-gamemode boot game`, reboot: Game Mode starts. `photon-gamemode boot desktop` undoes it.
 - [ ] A game starts in Game Mode and on the desktop; the MangoHud overlay shows from Steam's performance menu.
