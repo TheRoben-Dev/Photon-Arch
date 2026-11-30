@@ -32,6 +32,8 @@ depends=(
   # Spectacle; tesseract for its Capture Text
   'screening' 'tesseract'
   'photon-peripherals'
+  # Idle Node and Wake-on-LAN (D-34)
+  'photon-idle'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
   # Audio

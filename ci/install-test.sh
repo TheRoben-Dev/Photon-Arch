@@ -63,7 +63,7 @@ run_vm() {
   local log=$1; shift
   : > "$log"
   qemu-system-x86_64 -name photon-install-test \
-    -machine q35,accel=$accel -cpu $cpu -smp "$cpus" -m "${VM_MEM:-6144}" \
+    -machine "q35,accel=$accel${machine_extra:-}" -cpu $cpu -smp "$cpus" -m "${VM_MEM:-6144}" \
     -drive if=pflash,format=raw,readonly=on,file="$code" \
     -drive if=pflash,format=raw,file="$out/vars.fd" \
     -drive if=virtio,format=qcow2,file="$disk",discard=unmap \
@@ -189,4 +189,37 @@ for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh integra
   [[ $result == ok ]] || { finish "rollback-$phase" "$log"; exit 1; }
   n=$((n + 1))
 done
+# Secure Boot with own keys (D-19 part 1, ci/vm/secureboot.sh). Same disk and
+# UEFI variables, but firmware that enforces Secure Boot; the variables hold
+# no keys, which is Setup Mode. Reported, not enforced, until it has been
+# seen to pass: a failure here does not fail the job.
+sbcode=
+for c in /usr/share/OVMF/OVMF_CODE_4M.secboot.fd /usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd; do
+  [[ -f $c ]] && { sbcode=$c; break; }
+done
+if [[ -n $sbcode ]]; then
+  keep=$result; code=$sbcode; sb=ok
+  machine_extra=,smm=on
+  for phase in sbsetup sbverify sbagain; do
+    printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/secureboot.sh")" > "$out/script.cred"
+    echo "==> Stage $n: phase '$phase' (ci/vm/secureboot.sh, not enforced)"
+    log=$out/rollback-$phase-serial.log
+    run_vm "$log" -no-reboot -global driver=cfi.pflash01,property=secure,value=on \
+      -smbios "type=11,value=io.systemd.credential:photon.smoke=$phase" \
+      -smbios "type=11,path=$out/script.cred"
+    wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
+    if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
+    shot "rollback-$phase.png"
+    if [[ $result == ok ]]; then
+      for _ in $(seq 45); do kill -0 "$qpid" 2>/dev/null || break; sleep 2; done
+    fi
+    stop_vm
+    n=$((n + 1))
+    [[ $result == ok ]] || { sb="$phase: $result"; break; }
+  done
+  echo "secureboot=$sb" | tee "$out/secureboot-result.txt"
+  result=$keep
+else
+  echo "secureboot=skipped (no Secure Boot firmware on this host)" | tee "$out/secureboot-result.txt"
+fi
 finish rollback "$out/rollback-verify-serial.log"

@@ -1,0 +1,14 @@
+[Unit]
+Description=Idle Node: desktop frozen, screen off, waiting for a key press
+Documentation=man:systemctl(1)
+# Not enabled: started by "photon-idle on". Stopping it (photon-idle off, a
+# key press, a crash) always thaws the session again.
+
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStart=/usr/lib/photon/photon-idle-node enter
+ExecStopPost=/usr/lib/photon/photon-idle-node leave
+TimeoutStartSec=60
+TimeoutStopSec=30
+KillMode=mixed

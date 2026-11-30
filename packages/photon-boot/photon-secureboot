@@ -1,0 +1,120 @@
+#!/usr/bin/bash
+# Secure Boot for an installed Photon Orchestrator, with this computer's own
+# keys (D-19, part 1).
+#
+#   photon-secureboot status    firmware state, keys, what is signed
+#   photon-secureboot setup     create keys, enroll them (Microsoft's stay), protect and sign the boot loader
+#   photon-secureboot disable   stop protecting the boot loader configuration (keys stay enrolled)
+#
+# How the chain holds together: the firmware checks Limine's signature; the
+# checksum of limine.conf is written into Limine before it is signed; and
+# limine.conf carries a checksum for every kernel and initramfs. Every tool
+# that rewrites limine.conf (kernel updates, snapshot entries) re-enrolls and
+# re-signs through the hooks in /etc/boot/hooks.
+set -u
+dropin=/etc/limine-entry-tool.d/20-photon-secureboot.conf
+hooks=/etc/boot/hooks
+die() { printf 'photon-secureboot: %s\n' "$*" >&2; exit 1; }
+step() { printf '==> %s\n' "$*"; }
+
+sb_json() { sbctl status --json 2>/dev/null; }
+sb_field() { # sb_field <key> -> true|false|""
+  sb_json | tr -d ' \n' | grep -o "\"$1\":[a-z]*" | head -n1 | cut -d: -f2
+}
+esp() { local v; v=$(sed -n 's/^ESP_PATH="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/limine-entry-tool.d/*.conf /etc/default/limine 2>/dev/null | tail -n1); echo "${v:-/boot}"; }
+limine_efi() { echo "$(esp)/EFI/limine/limine_x64.efi"; }
+fallback_efi() { echo "$(esp)/EFI/BOOT/BOOTX64.EFI"; }
+signed() { [[ -f $1 ]] && sbctl verify 2>/dev/null | grep -iF -- "$1" | grep -q 'is signed'; }
+protecting() { grep -qsx 'ENABLE_ENROLL_LIMINE_CONFIG=yes' "$dropin"; }
+
+status() {
+  [[ -d /sys/firmware/efi ]] || { echo "firmware:    not UEFI; Secure Boot does not apply"; return; }
+  command -v sbctl >/dev/null || { echo "sbctl is not installed"; return; }
+  echo "secure boot: $([[ $(sb_field secure_boot) == true ]] && echo on || echo off)"
+  echo "setup mode:  $([[ $(sb_field setup_mode) == true ]] && echo 'yes (the firmware accepts new keys)' || echo no)"
+  echo "own keys:    $([[ $(sb_field installed) == true ]] && echo created || echo 'not created')"
+  echo "boot loader: $(signed "$(limine_efi)" && echo signed || echo 'not signed') ($(limine_efi))"
+  echo "fallback:    $(signed "$(fallback_efi)" && echo signed || echo 'not signed') ($(fallback_efi))"
+  echo "config:      $(protecting && echo 'checksum enrolled into the boot loader on every change' || echo 'not protected')"
+}
+
+setup() {
+  [[ $EUID -eq 0 ]] || die "run as root (sudo photon-secureboot setup)"
+  [[ -d /sys/firmware/efi ]] || die "this system did not boot through UEFI"
+  command -v sbctl >/dev/null || die "sbctl is not installed"
+  command -v limine-update >/dev/null || die "limine-update is not installed"
+  [[ -f $(limine_efi) ]] || die "Limine was not found at $(limine_efi)"
+  local have_keys enrolled=no
+  have_keys=$(sb_field installed)
+  # Keys already in the firmware and Secure Boot on: only (re)protect and sign.
+  if [[ $have_keys == true && $(sb_field secure_boot) == true ]]; then enrolled=yes; fi
+  if [[ $enrolled == no && $(sb_field setup_mode) != true ]]; then
+    cat >&2 <<'T'
+photon-secureboot: the firmware is not in Setup Mode, so it will not accept new keys.
+
+In the firmware setup (usually Del or F2 at power-on), under Secure Boot, choose
+"Reset to Setup Mode" or "Delete all Secure Boot keys" (the wording differs per
+board), leave Secure Boot itself as it is, save, boot Photon and run this again.
+Nothing was changed.
+T
+    exit 1
+  fi
+  if [[ $have_keys != true ]]; then
+    step "Creating this computer's Secure Boot keys (/var/lib/sbctl)"
+    sbctl create-keys || die "could not create keys"
+  fi
+
+  step "Protecting the boot loader configuration"
+  mkdir -p "$(dirname "$dropin")" "$hooks/pre.d" "$hooks/post.d"
+  cat > "$dropin" <<'T'
+# Written by photon-secureboot setup. Remove with: photon-secureboot disable
+# The checksum of limine.conf goes into the Limine binary before it is signed,
+# and limine.conf holds a checksum for each kernel and initramfs.
+ENABLE_ENROLL_LIMINE_CONFIG=yes
+ENABLE_VERIFICATION=yes
+# The fallback loader is kept as a copy of the signed one by
+# /etc/boot/hooks/post.d/95-photon-secureboot-fallback instead.
+ENABLE_LIMINE_FALLBACK=no
+T
+  [[ -e $hooks/pre.d/10-limine-reset-enroll ]] || ln -s /usr/bin/limine-reset-enroll "$hooks/pre.d/10-limine-reset-enroll"
+  [[ -e $hooks/post.d/90-limine-enroll-config ]] || ln -s /usr/bin/limine-enroll-config "$hooks/post.d/90-limine-enroll-config"
+  ln -sfn /usr/lib/photon/photon-secureboot-fallback "$hooks/post.d/95-photon-secureboot-fallback"
+
+  step "Writing boot entries, enrolling the configuration and signing Limine"
+  limine-update || die "limine-update failed; the system still boots as before while Secure Boot is off"
+  signed "$(limine_efi)" || die "Limine is not signed after limine-update. Keys were NOT enrolled; nothing in the firmware changed."
+  signed "$(fallback_efi)" || die "the fallback loader is not signed. Keys were NOT enrolled; nothing in the firmware changed."
+
+  # Last, and only once everything above is signed: from here on the
+  # firmware refuses unsigned loaders.
+  if [[ $enrolled == no ]]; then
+    step "Enrolling the keys into the firmware (Microsoft's keys are kept, for Windows and for the firmware of add-in cards)"
+    sbctl enroll-keys --microsoft || die "could not enroll the keys. The boot loader is signed already, which does no harm."
+  fi
+  echo
+  status
+  cat <<'T'
+
+Done. Restart, and if "secure boot" is still off afterwards, switch Secure Boot
+on in the firmware setup. If the computer ever refuses to start Photon, switch
+Secure Boot off in the firmware: nothing on disk depends on it being on.
+T
+}
+
+disable() {
+  [[ $EUID -eq 0 ]] || die "run as root (sudo photon-secureboot disable)"
+  rm -f "$dropin" "$hooks/post.d/95-photon-secureboot-fallback"
+  limine-reset-enroll >/dev/null 2>&1 || true
+  limine-update || die "limine-update failed"
+  # Without an enrolled configuration a signed Limine would start anything,
+  # so it is left signed only if the user's own setup signs it (sbctl hook).
+  echo "The boot loader configuration is no longer protected. The keys stay in the firmware; to boot, Secure Boot must now be off or the loader signed (sbctl sign)."
+}
+
+case ${1:-status} in
+  status) status ;;
+  setup) setup ;;
+  disable) disable ;;
+  -h|--help|help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (try --help)" ;;
+esac

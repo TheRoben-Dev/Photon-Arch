@@ -237,6 +237,14 @@ case ${1:-status} in
     fi
     if [[ $(boot_mode) == game ]]; then helper to-game; else helper settle; fi ;;
   status)
+    if [[ ${2:-} == --json ]]; then
+      v=$(output_effective)
+      printf '{"now":"%s","boot":"%s","hdr":{"effective":"%s","setting":"%s"},"output":{"effective":"%s","setting":"%s"},"decky":"%s","steam":%s}\n' \
+        "$(in_game_mode && echo game || echo desktop)" "$(boot_mode)" "$(hdr_effective)" "$(hdr_mode)" \
+        "${v:-native}" "$(output_mode)" "$(decky_installed && decky_mode || echo not-installed)" \
+        "$(command -v steam >/dev/null && echo true || echo false)"
+      exit 0
+    fi
     echo "now:   $(in_game_mode && echo 'Game Mode' || echo desktop)"
     echo "boot:  $(boot_mode)"
     echo "hdr:   $(hdr_effective) (setting: $(hdr_mode))"
