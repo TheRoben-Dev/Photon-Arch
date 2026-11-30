@@ -265,11 +265,21 @@ KCM.SimpleKCM {
                         color: P.Tokens.text_1
                         Layout.preferredWidth: 44
                     }
-                    QQC2.CheckBox {
-                        visible: !spk.isGroup
-                        text: i18n("Group")
-                        checked: kcm.sendGroup.indexOf(spk.modelData.description) >= 0
-                        onToggled: kcm.setInGroup(spk.modelData.description, checked)
+                    // Kept in place (just hidden) on the group row so the sliders line up.
+                    RowLayout {
+                        spacing: 2
+                        opacity: spk.isGroup ? 0 : 1
+                        enabled: !spk.isGroup
+                        QQC2.CheckBox {
+                            id: inGroup
+                            checked: kcm.sendGroup.indexOf(spk.modelData.description) >= 0
+                            onToggled: kcm.setInGroup(spk.modelData.description, checked)
+                        }
+                        QQC2.Label {
+                            text: i18n("Group")
+                            color: P.Tokens.text_1
+                            MouseArea { anchors.fill: parent; onClicked: inGroup.toggle(), inGroup.toggled() }
+                        }
                     }
                     P.PhotonButton {
                         text: i18n("Play here")
