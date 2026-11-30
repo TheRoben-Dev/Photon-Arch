@@ -6,6 +6,7 @@ All notable changes to this project. Newest first.
 
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
+- Game Mode output mode is a setting: `photon-gamemode output auto|native|WIDTHxHEIGHT`. With the NVIDIA driver, 4K screens default to 1920x1080: at 4K gamescope shows bands of garbage whenever Steam animates once the desktop has used the GPU (scattered scanout buffers, CachyOS/gamescope-session#29). Confirmed clean at 1080p by Roben, RTX 4070 Super.
 - `photon-gamemode hdr off` now really keeps the screen out of HDR: Steam enables HDR through gamescope regardless of the session's "HDR supported" hint, so the session gives gamescope a display script without HDR.
 - Game Mode HDR is a setting: `photon-gamemode hdr on|off|auto`. Default `auto`: HDR only if the desktop had it on when you switched; upstream always offered it, so Steam put every HDR-capable screen into HDR (noticed by Roben on his TV).
 - `photon-gamemode`: HDR hand-over. Switching to Game Mode turns the desktop's HDR off first and the desktop turns it back on when it returns; Unproven: the corruption on NVIDIA it was written for also happens with desktop HDR off.

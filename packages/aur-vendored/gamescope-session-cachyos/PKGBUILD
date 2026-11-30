@@ -10,7 +10,7 @@
 
 pkgname=gamescope-session-cachyos
 pkgver=1.1.6
-pkgrel=3.4
+pkgrel=3.5
 pkgdesc="Steam Big Picture session based on gamescope from SteamOS"
 arch=('any')
 url="https://github.com/CachyOS/gamescope-session"
@@ -38,7 +38,7 @@ conflicts=('gamescope-session-git' 'gamescope-session-steam-git')
 source=("${pkgname}::git+${url}.git#tag=${pkgver}"
         'photon.patch')
 sha256sums=('6ade88ca4c6e66713010ccfcbc57be82037721f2ac13486b20a14f67267a7da1'
-            '7945d9e87e91568938452cd68cc5a7366809a26744972ea851e8c50ed6af4bae')
+            '20eb00736704ce2d70cf6855291ab4677d580ade4c5684e8ed39d15ee57d9c06')
 
 prepare() {
     cd "${pkgname}"

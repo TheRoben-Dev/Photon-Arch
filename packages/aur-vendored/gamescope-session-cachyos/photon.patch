@@ -1,5 +1,4 @@
 diff --git a/usr/lib/steamos/gamescope-session b/usr/lib/steamos/gamescope-session
-index fc59954..227ef13 100755
 --- a/usr/lib/steamos/gamescope-session
 +++ b/usr/lib/steamos/gamescope-session
 @@ -35,7 +35,14 @@
@@ -18,7 +17,7 @@ index fc59954..227ef13 100755
  
  # Workaround older versions of vkd3d-proton setting this
  # too low (desc.BufferCount), resulting in symptoms that are potentially like
-@@ -184,31 +191,12 @@ export STEAM_UPDATEUI_PNG_BACKGROUND=$ui_background
+@@ -184,31 +191,12 @@
  ulimit -n 524288
  
  # 1048576 = 1M - passing it like that omits the 'M' suffix - xargs removes whitespace
@@ -55,11 +54,29 @@ index fc59954..227ef13 100755
  fi
  
  export GAMESCOPE_STATS="$stats"
+@@ -242,6 +230,11 @@
+ # Spawned in parallel to read values from gamescope
+ (read_gamescope_env &)
+ 
++# Photon Orchestrator: the output mode follows "photon-gamemode output". With
++# the NVIDIA driver a 4K mode shows garbage whenever Steam animates (scattered
++# scanout buffers, CachyOS/gamescope-session#29), so there the default is
++# half the native size. Empty means: gamescope picks the display's own mode.
++
+ exec gamescope \
+ 	--generate-drm-mode "${DRM_MODE:-fixed}" \
+ 	--xwayland-count "${XWAYLAND_COUNT:-2}" \
+@@ -249,5 +242,6 @@
+ 	--hide-cursor-delay "${HIDE_CURSOR_DELAY_MS:-3000}" \
+ 	--max-scale "${MAX_SCALE:-2}" \
+ 	--fade-out-duration "${FADE_OUT_DURATION_MS:-200}" \
++	$(photon-gamemode output --args 2>/dev/null) \
+ 	-e -R "$socket" -T "$stats" \
+ 	-O "${OUTPUT_CONNECTOR:-*,eDP-1}" \
 diff --git a/usr/lib/steamos/steam-set-session b/usr/lib/steamos/steam-set-session
-index b082209..cee4cb5 100755
 --- a/usr/lib/steamos/steam-set-session
 +++ b/usr/lib/steamos/steam-set-session
-@@ -13,6 +13,13 @@ esac
+@@ -13,6 +13,13 @@
  # Session, gamescope or plasma
  SESSION="${1:-gamescope-session.desktop}"
  

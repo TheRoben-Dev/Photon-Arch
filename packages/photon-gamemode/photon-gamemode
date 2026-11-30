@@ -7,6 +7,7 @@
 #   photon-gamemode boot game        start in Game Mode at every boot
 #   photon-gamemode boot desktop     start in the desktop at every boot (default)
 #   photon-gamemode hdr on|off|auto  offer HDR in Game Mode (auto: as the desktop had it)
+#   photon-gamemode output auto|native|WIDTHxHEIGHT  screen mode in Game Mode (auto: half size at 4K with NVIDIA)
 #   photon-gamemode status
 set -u
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/gamemode.conf
@@ -33,6 +34,31 @@ hdr_effective() { # what Game Mode gets: on or off
   # HDR-capable screen to HDR.
   if [[ $v == auto ]]; then [[ -s $hdr_file ]] && v=on || v=off; fi
   echo "$v"
+}
+output_mode() { # the setting: auto, native or WIDTHxHEIGHT
+  local v
+  v=$(sed -n 's/^OUTPUT=//p' "$conf" 2>/dev/null | tail -n1)
+  [[ $v == native || $v =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] && echo "$v" || echo auto
+}
+native_mode() { # the first connected display's own mode, e.g. 3840x2160
+  local d
+  for d in /sys/class/drm/card*-*; do
+    [[ $(cat "$d/status" 2>/dev/null) == connected ]] || continue
+    head -n1 "$d/modes" 2>/dev/null | grep -oE '^[0-9]+x[0-9]+' && return
+  done
+}
+output_effective() { # what gamescope gets: WIDTHxHEIGHT, or nothing for the display's own mode
+  local v n w h; v=$(output_mode)
+  case $v in
+    native) return ;;
+    auto)
+      # NVIDIA at 4K and above: half the native size (3840x2160 -> 1920x1080,
+      # an exact 2x). See the note in gamescope-session.
+      [[ -d /sys/module/nvidia ]] || return
+      n=$(native_mode); w=${n%x*}; h=${n#*x}
+      [[ $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] && (( h >= 2160 )) && echo "$((w / 2))x$((h / 2))" ;;
+    *) echo "$v" ;;
+  esac
 }
 set_conf() { # set_conf KEY value
   mkdir -p "$(dirname "$conf")"
@@ -133,6 +159,16 @@ case ${1:-status} in
       --get|'') hdr_effective ;;
       *) die "usage: photon-gamemode hdr on|off|auto" ;;
     esac ;;
+  output)
+    case ${2:-} in
+      auto|native) set_conf OUTPUT "$2" ;;
+      --args) v=$(output_effective); [[ -n $v ]] && echo "-W ${v%x*} -H ${v#*x}"; exit 0 ;;
+      --get|'') v=$(output_effective); echo "${v:-native}"; exit 0 ;;
+      *) [[ $2 =~ ^[0-9]{3,5}x[0-9]{3,5}$ ]] || die "usage: photon-gamemode output auto|native|WIDTHxHEIGHT"
+         set_conf OUTPUT "$2" ;;
+    esac
+    v=$(output_effective)
+    echo "Game Mode output: $2 (here: ${v:-the display's own mode}). Applies the next time Game Mode starts." ;;
   settle)
     # Run at the start of every Plasma session (photon-gamemode-settle.service).
     in_game_mode && exit 0
@@ -147,7 +183,8 @@ case ${1:-status} in
     echo "now:   $(in_game_mode && echo 'Game Mode' || echo desktop)"
     echo "boot:  $(boot_mode)"
     echo "hdr:   $(hdr_effective) (setting: $(hdr_mode))"
+    v=$(output_effective); echo "output: ${v:-native} (setting: $(output_mode))"
     echo "steam: $(command -v steam >/dev/null && echo installed || echo 'not installed')" ;;
-  -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$1' (try --help)" ;;
 esac
