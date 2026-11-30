@@ -78,9 +78,11 @@ stop_vm() { kill "$qpid" 2>/dev/null || true; wait "$qpid" 2>/dev/null || true; 
 
 # wait_for <log> <ok pattern> <fail pattern> <timeout> <screenshot> -> sets $result
 wait_for() {
-  local log=$1 ok=$2 bad=$3 timeout=$4 png=$5 start=$SECONDS n=0
+  local log=$1 ok=$2 bad=$3 timeout=$4 png=$5 start=$SECONDS n=0 asked=0
   result=timeout
   while (( SECONDS - start < timeout )); do
+    # A script that has put something on screen asks for the picture itself.
+    if (( ! asked )) && grep -aq 'PHOTON_TEST_SHOT' "$log"; then asked=1; shot "$png"; cp -f "$out/$png" "$out/${png%.png}-asked.png" 2>/dev/null || true; fi
     if grep -aq "$ok" "$log"; then result=ok; break; fi
     if grep -aq "$bad" "$log"; then result=fail; break; fi
     if ! kill -0 "$qpid" 2>/dev/null; then result=qemu-exited; break; fi
@@ -167,7 +169,7 @@ stop_vm
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
 n=3
-for spec in theme:theme.sh launcher:theme.sh apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
   phase=${spec%%:*}
   printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
   echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"
@@ -178,6 +180,8 @@ for spec in theme:theme.sh launcher:theme.sh apps:apps.sh airplay:airplay.sh gam
   wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
   if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
   shot "rollback-$phase.png"
+  # The picture the script asked for wins over one taken while the VM powers off.
+  [[ -s $out/rollback-$phase-asked.png ]] && mv -f "$out/rollback-$phase-asked.png" "$out/rollback-$phase.png"
   if [[ $result == ok ]]; then
     for _ in $(seq 45); do kill -0 "$qpid" 2>/dev/null || break; sleep 2; done
   fi
