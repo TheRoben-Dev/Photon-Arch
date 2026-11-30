@@ -1,0 +1,54 @@
+#!/usr/bin/bash
+# photon-steam-shortcuts: put Lightcone, Luma Modman and Scanline in the
+# user's Steam library once, so they are there in Game Mode.
+#
+# Runs at each login (photon-steam-shortcuts.service) and returns at once
+# when there is nothing to do. Each app is added once per user (a stamp in
+# ~/.local/state/photon/steam-shortcuts/); removing a shortcut in Steam is
+# respected. Steam rewrites its shortcuts file when it exits, so the apps
+# are added only while Steam is closed: if it is running, this waits for it
+# to close (up to 12 hours), checking every 30 seconds.
+set -uo pipefail
+state=${XDG_STATE_HOME:-$HOME/.local/state}/photon/steam-shortcuts
+steam_root=${PHOTON_STEAM_ROOT:-$HOME/.local/share/Steam}
+mkdir -p "$state"
+
+log() { printf '%s\n' "$*" >&2; }
+
+# app id -> command that adds it
+declare -A add=(
+  [lightcone]="lightcone steam-add"
+  [luma]="luma steam-add"
+  [scanline]="scanline steam add --app"
+)
+apply_after=(scanline)   # Scanline writes its shortcuts with a second step
+
+pending=()
+for app in lightcone luma scanline; do
+  [[ -e $state/$app ]] && continue
+  command -v "${add[$app]%% *}" >/dev/null || continue
+  pending+=("$app")
+done
+[[ ${#pending[@]} -gt 0 ]] || exit 0
+
+# Steam needs a signed-in user before there is a library to add to.
+compgen -G "$steam_root/userdata/*/config" >/dev/null || { log "Steam has no user yet; trying at next login"; exit 0; }
+
+steam_running() { pgrep -u "$(id -u)" -x steam >/dev/null || pgrep -u "$(id -u)" -x steamwebhelper >/dev/null; }
+for _ in $(seq 1440); do
+  steam_running || break
+  sleep 30
+done
+steam_running && { log "Steam stayed open; trying at next login"; exit 0; }
+
+for app in "${pending[@]}"; do
+  if ${add[$app]}; then
+    if [[ " ${apply_after[*]} " == *" $app "* ]]; then
+      scanline steam apply || { log "$app: steam apply failed"; continue; }
+    fi
+    date -u +%FT%TZ > "$state/$app"
+    log "$app: added to Steam"
+  else
+    log "$app: adding to Steam failed; trying at next login"
+  fi
+done

@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.photon.krunner
+Exec=/usr/lib/photon/photon-krunner

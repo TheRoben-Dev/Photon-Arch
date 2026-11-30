@@ -15,3 +15,7 @@ The app repos are read-only for this project. Changes an app needs for distro in
 | Lightcone | Open a file or URL from the command line, packaged-install switch, NVDEC, desktop entry and AppStream: see [lightcone.md](lightcone.md). Prompt handed to Roben 2026-11-29 | Needed to register it as the default handler for video and audio files | High |
 | Lightcone | NVDEC in the bundled libmpv, or confirm `LIGHTCONE_LIBMPV` with the system libmpv is supported | Hardware decoding on NVIDIA; the policy is VA-API first | Medium, test at M8 |
 | Nightgrid Node | None. Not packaged (see app-integration.md) | | |
+
+## App integration, batch 2 (2026-11-30)
+
+Building the apps into Plasma beyond packaging. Shared rules in [integration-contract.md](integration-contract.md); one prompt per app: [nightgrid.md](nightgrid.md), [lightcone-integration.md](lightcone-integration.md), [savefile-integration.md](savefile-integration.md), [luma-modman.md](luma-modman.md), [scanline.md](scanline.md). Handed to Roben 2026-11-30.

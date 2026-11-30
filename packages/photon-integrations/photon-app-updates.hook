@@ -1,0 +1,17 @@
+# Records which of Roben's apps an update changed, for the per-user
+# "app updated" notification (photon-app-updates.path).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = nightgrid-bin
+Target = lightcone-bin
+Target = savefile-bin
+Target = luma-modman-bin
+Target = scanline-bin
+
+[Action]
+Description = Recording app updates for notifications...
+When = PostTransaction
+Exec = /usr/lib/photon/photon-app-updates record
+NeedsTargets

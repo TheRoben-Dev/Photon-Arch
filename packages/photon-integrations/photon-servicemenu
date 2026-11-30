@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+# Actions behind Photon's Dolphin service menus. Reports the outcome as a
+# desktop notification, since Dolphin shows none for a service menu.
+set -uo pipefail
+action=${1:?action}; shift
+note() { notify-send -a Photon -i "$1" "$2" "$3" 2>/dev/null || true; }
+
+case $action in
+  scanline-add)
+    dir=${1:?folder}
+    if ! command -v scanline >/dev/null; then
+      note dialog-error "Scanline is not installed" "$dir"; exit 1
+    fi
+    if out=$(scanline folders add "$dir" 2>&1) && out=$(scanline scan 2>&1); then
+      note scanline "Added to Scanline" "$(basename -- "$dir"): $(head -n1 <<<"$out")"
+    else
+      note dialog-error "Scanline could not add the folder" "$(tail -n1 <<<"$out")"; exit 1
+    fi
+    ;;
+  *) echo "unknown action: $action" >&2; exit 2 ;;
+esac

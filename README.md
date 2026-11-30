@@ -33,6 +33,7 @@ packages/
   photon-nvidia/      NVIDIA path
   photon-airplay/     AirPlay 2 integration
   photon-winapps/     Windows .exe handling
+  photon-integrations/ the apps built into Plasma: search, shortcuts, menus, update notes
   nightgrid-bin/  lightcone-bin/  luma-modman-bin/  scanline-bin/  savefile-bin/
   aur-vendored/       pinned AUR packages rebuilt here
 iso/                  archiso profile

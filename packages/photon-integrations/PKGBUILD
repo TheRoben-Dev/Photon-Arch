@@ -1,0 +1,54 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Builds Roben's apps into the desktop: KRunner results, global shortcuts,
+# Dolphin menus, "app updated" notifications and Steam library entries.
+# Only files that Plasma, pacman and systemd already read; no daemon. The
+# apps themselves are optional: each piece skips an app that is missing.
+pkgname=photon-integrations
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: Nightgrid, Lightcone, Savefile, Luma Modman and Scanline built into Plasma'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'python' 'python-dbus' 'python-gobject' 'libnotify' 'xdg-utils' 'systemd' 'procps-ng')
+optdepends=('nightgrid-bin: Nightgrid shortcut and search' 'lightcone-bin: Lightcone shortcut, search and Steam entry' 'savefile-bin: clip shortcuts and search' 'luma-modman-bin: game search and Steam entry' 'scanline-bin: ROM search, folder menu and Steam entry')
+source=('photon-krunner' 'photon-krunner.desktop' 'org.photon.krunner.service'
+        'photon-nightgrid.desktop' 'photon-lightcone.desktop' 'photon-savefile.desktop'
+        'photon-scanline.desktop' 'photon-servicemenu'
+        'photon-app-updates' 'photon-app-updates.hook' 'photon-app-updates.path' 'photon-app-updates.service'
+        'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  local lib="$pkgdir/usr/lib/photon" units="$pkgdir/usr/lib/systemd/user"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+  # KRunner: D-Bus runner, started on the first query
+  install -Dm755 photon-krunner "$lib/photon-krunner"
+  install -Dm644 photon-krunner.desktop "$pkgdir/usr/share/krunner/dbusplugins/photon-apps.desktop"
+  install -Dm644 org.photon.krunner.service "$pkgdir/usr/share/dbus-1/services/org.photon.krunner.service"
+
+  # Global shortcuts (kglobalaccel reads this directory)
+  install -Dm644 -t "$pkgdir/usr/share/kglobalaccel" \
+    photon-nightgrid.desktop photon-lightcone.desktop photon-savefile.desktop
+
+  # Dolphin service menus
+  install -Dm644 photon-scanline.desktop "$pkgdir/usr/share/kio/servicemenus/photon-scanline.desktop"
+  install -Dm755 photon-servicemenu "$lib/photon-servicemenu"
+
+  # "App updated" notifications
+  install -Dm755 photon-app-updates "$lib/photon-app-updates"
+  install -Dm644 photon-app-updates.hook "$pkgdir/usr/share/libalpm/hooks/photon-app-updates.hook"
+  install -Dm644 -t "$units" photon-app-updates.path photon-app-updates.service
+
+  # Steam library entries for the apps
+  install -Dm755 photon-steam-shortcuts "$lib/photon-steam-shortcuts"
+  install -Dm644 -t "$units" photon-steam-shortcuts.service
+
+  # Enabled for every user by package-owned symlinks, as photon-migrate does
+  install -d "$units/default.target.wants" "$units/plasma-workspace.target.wants"
+  ln -s ../photon-app-updates.path "$units/default.target.wants/photon-app-updates.path"
+  ln -s ../photon-steam-shortcuts.service "$units/default.target.wants/photon-steam-shortcuts.service"
+  ln -s ../photon-app-updates.service "$units/plasma-workspace.target.wants/photon-app-updates.service"
+}

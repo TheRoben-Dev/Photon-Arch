@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify about updated Photon apps
+After=plasma-plasmashell.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/photon/photon-app-updates notify
+TimeoutStopSec=5s
+
+[Install]
+WantedBy=plasma-workspace.target

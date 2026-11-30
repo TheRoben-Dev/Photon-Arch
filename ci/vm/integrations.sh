@@ -1,0 +1,64 @@
+#!/usr/bin/bash
+# photon-integrations check for ci/install-test.sh. Runs as root inside the
+# installed system once the desktop is up, against the desktop user's
+# session. Enforced: the files are installed, the KRunner runner answers a
+# query over D-Bus, and an app update reaches the user's notifier. Reported
+# only (lines "PHOTON_TEST_INFO integrations: ..."): kglobalaccel picking up
+# the shortcuts, the Steam shortcut service's result, the Dolphin action.
+set -u
+phase=${1:-integrations}
+out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
+say() { printf 'PHOTON_TEST_%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+info() { say "INFO integrations: $*"; }
+fail() { say "FAIL $phase: $*"; exit 1; }
+
+user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
+home=$(getent passwd "$user" | cut -d: -f6)
+for _ in $(seq 90); do pgrep -u "$user" -x plasmashell >/dev/null && break; sleep 2; done
+envfile=/run/photon-test-env
+tr '\0' '\n' < "/proc/$(pgrep -u "$user" -x plasmashell | head -n1)/environ" 2>/dev/null \
+  | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]+|LANG|HOME|USER|PATH|QT_[A-Z_]+|KDE_[A-Z_]+)=' > "$envfile"
+as_user() {
+  local -a vars; mapfile -t vars < "$envfile"
+  runuser -u "$user" -- env -i "${vars[@]}" "$@"
+}
+
+# 1. Files
+for f in /usr/lib/photon/photon-krunner /usr/share/krunner/dbusplugins/photon-apps.desktop \
+         /usr/share/dbus-1/services/org.photon.krunner.service /usr/share/kglobalaccel/photon-savefile.desktop \
+         /usr/share/kio/servicemenus/photon-scanline.desktop /usr/share/libalpm/hooks/photon-app-updates.hook \
+         /usr/lib/systemd/user/default.target.wants/photon-app-updates.path; do
+  [[ -e $f ]] || fail "missing $f"
+done
+
+# 2. KRunner runner: started by D-Bus on the first call, answers a query
+reply=$(as_user timeout 30 busctl --user call org.photon.krunner /runner org.kde.krunner1 Match s savefile 2>&1)
+info "runner Match savefile: $(cut -c1-200 <<<"$reply")"
+grep -q 'sf:save' <<<"$reply" || fail "runner gave no Savefile actions"
+reply=$(as_user timeout 30 busctl --user call org.photon.krunner /runner org.kde.krunner1 Match s nightgrid 2>&1)
+grep -q 'app:nightgrid' <<<"$reply" || fail "runner gave no Nightgrid entry"
+sleep 5   # library refresh runs in the background
+info "runner Match zz (games, may be empty): $(as_user timeout 30 busctl --user call org.photon.krunner /runner org.kde.krunner1 Match s zzz 2>&1 | cut -c1-120)"
+info "krunner process: $(pgrep -u "$user" -x krunner >/dev/null && echo running || echo 'not running (starts on first Alt+Space)')"
+
+# 3. App update -> notification
+as_user systemctl --user is-active --quiet photon-app-updates.path || fail "photon-app-updates.path not active"
+state=$home/.local/state/photon
+as_user mkdir -p "$state"
+as_user touch "$state/app-updates.seen"     # as if the user had seen everything before
+printf 'savefile-bin\n' | /usr/lib/photon/photon-app-updates record
+line=$(tail -n1 /var/lib/photon/app-updates)
+info "recorded: $line"
+for _ in $(seq 20); do grep -qxF -- "$line" "$state/app-updates.seen" && break; sleep 1; done
+grep -qxF -- "$line" "$state/app-updates.seen" || fail "the update did not reach the user's notifier"
+info "notifier: $(as_user systemctl --user show -p ActiveState,Result photon-app-updates.service | tr '\n' ' ')"
+
+# 4. Reported only
+comps=$(as_user timeout 10 busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel allComponents 2>&1 | grep -o 'photon_[a-z_]*' | sort -u | tr '\n' ' ')
+info "kglobalaccel components: ${comps:-none}"
+info "steam shortcuts service: $(as_user systemctl --user show -p ActiveState,Result,ExecMainStatus photon-steam-shortcuts.service | tr '\n' ' ')"
+if command -v scanline >/dev/null; then
+  as_user mkdir -p "$home/ROMs"
+  as_user /usr/lib/photon/photon-servicemenu scanline-add "$home/ROMs"; info "servicemenu scanline-add: exit $?; folders: $(as_user scanline folders list 2>&1 | tr '\n' ' ')"
+fi
+say "PASS $phase"

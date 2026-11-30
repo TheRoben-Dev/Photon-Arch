@@ -20,6 +20,8 @@ depends=(
   # Roben's apps (packages/*-bin) and a stock player for opening media files,
   # until Lightcone can be handed a file (docs/upstream-requests/lightcone.md)
   'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'
+  # The apps built into Plasma: search, shortcuts, menus, update notes
+  'photon-integrations'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
   # Audio

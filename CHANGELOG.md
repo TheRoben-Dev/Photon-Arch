@@ -4,6 +4,17 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### App integration, batch 1 (2026-11-30)
+
+- `photon-integrations`, in `photon-desktop`: Roben's apps built into Plasma rather than shipped next to it. No daemon; each piece is a file Plasma, pacman or systemd already reads, and skips an app that is not installed.
+- KRunner (Alt+Space): a Photon runner finds Luma Modman's games (play through Steam, or open in Luma), Scanline's library (play), each app, and Savefile's clip controls. D-Bus starts it on the first query; it exits when idle.
+- Global shortcuts, changeable in System Settings: Meta+Alt+N Nightgrid, Meta+Alt+L Lightcone, Meta+Alt+B Savefile bookmark, Meta+Alt+R Savefile session. "Save clip" is listed without a key, since Savefile registers its own.
+- Dolphin: "Add to Scanline library" on folders.
+- "Nightgrid 1.28.0 updated" notifications with a "What's new" button after `pacman` updates one of the apps, since their own updaters are hidden.
+- Lightcone, Luma Modman and Scanline are added to the user's Steam library once, at a login while Steam is closed.
+- CI: install-test phase `integrations` (`ci/vm/integrations.sh`).
+- Upstream prompts for batch 2 in `docs/upstream-requests/` (`integration-contract.md` and one per app).
+
 ### M7: gaming, Game Mode, Windows programs (started 2026-11-29, in progress)
 
 - `photon-gaming`: Steam, gamescope, 32-bit drivers for AMD and Intel, MangoHud, GameMode, umu-launcher, protontricks, Luma Modman and Scanline. Installed by default by the installer (`GAMING=yes`).
