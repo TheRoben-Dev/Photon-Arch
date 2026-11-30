@@ -112,7 +112,11 @@ Roben (2026-11-30): the OS needs its own versions of the usual system apps, new 
 | Windows programs | `photon-winapps`'s kdialog dialog | The same three choices (Bottles, Proton prefix, run once) in a proper window, plus a list of installed Windows programs and prefixes | After v0.1 |
 | App store | Discover | Unchanged: parked until the base system is finished (After v0.1). Photon Update covers updates so the store does not have to | After v0.1 |
 
-**Reskinned, not replaced** (the theme rework's Kvantum pass, colour scheme and icons, plus per-app defaults): System Settings, Dolphin, Konsole (profile done), Kate, Spectacle, System Monitor, Ark, Gwenview, Okular, KCalc, Haruna, Discover (kept for browsing Flatpaks until the store), Plasma login and lock screen. Firefox gets a Photon colour theme through its policies file. Steam is left as it is.
+**Reskinned, not replaced** (the theme rework's Kvantum pass, colour scheme and icons, plus per-app defaults):
+- Full reskin (Qt Widgets apps, Kvantum restyles them completely): Dolphin, Konsole (profile done), Kate, Spectacle, Ark, Gwenview, Okular, KCalc, Haruna's widget parts.
+- Colours and controls only, not a full reskin (QML/Kirigami apps get Kvantum only through qqc2-desktop-style; Kirigami's cards, headers and list delegates keep Breeze shapes with Photon colours): System Settings, Discover (kept for browsing Flatpaks until the store), System Monitor.
+- Plasma login and lock screen: themed by `photon-theme`. Firefox gets a Photon colour theme through its policies file. Steam is left as it is.
+- Icons: folders and a handful of apps are redrawn so far; the rest are Breeze.
 
 **Where they show up.** Each new app has its own menu entry, and a System Settings entry that opens it. Photon Update and AirPlay are also reachable from the panel: the update notifier, and AirPlay in the audio and screen-sharing applets where Plasma allows it. In Game Mode, Photon Update and Game Mode settings are added to Steam like Roben's apps.
 
