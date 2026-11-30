@@ -21,6 +21,46 @@ boot_mode() {
 }
 in_game_mode() { [[ -e $runtime/gamescope-environment ]]; }
 helper() { pkexec "$helper" "$1" || die "could not change the login settings ($1)"; }
+# HDR hand-over. If the desktop leaves an output in HDR, Game Mode starts
+# with a corrupted picture (seen on NVIDIA, RTX 4070 Super over HDMI,
+# 2026-11-30): the output's HDR state outlives the desktop. So HDR is switched
+# off before the desktop goes and switched back on when it returns.
+hdr_file=$state/hdr-outputs
+hdr_off() {
+  command -v kscreen-doctor >/dev/null || return 0
+  local list o
+  list=$(kscreen-doctor -j 2>/dev/null | python3 -c '
+import json, sys
+try:
+    outs = json.load(sys.stdin).get("outputs", [])
+except Exception:
+    sys.exit(0)
+for o in outs:
+    name = str(o.get("name", ""))
+    if o.get("enabled") and name.replace("-", "").isalnum():
+        flags = [k for k in ("hdr", "wcg") if o.get(k) is True]
+        if flags:
+            print(name, *flags)
+' 2>/dev/null) || return 0
+  [[ -n $list ]] || return 0
+  mkdir -p "$state"
+  printf '%s\n' "$list" > "$hdr_file"
+  while read -r o flags; do
+    for f in $flags; do kscreen-doctor "output.$o.$f.disable" >/dev/null 2>&1 || true; done
+  done <<< "$list"
+  sleep 1
+}
+hdr_restore() {
+  [[ -e $hdr_file ]] || return 0
+  local o flags f
+  while read -r o flags; do
+    [[ $o =~ ^[A-Za-z0-9-]+$ ]] || continue
+    for f in $flags; do
+      [[ $f == hdr || $f == wcg ]] && kscreen-doctor "output.$o.$f.enable" >/dev/null 2>&1 || true
+    done
+  done < "$hdr_file"
+  unlink "$hdr_file"
+}
 need_stack() {
   local b
   for b in steam gamescope start-gamescope-session; do
@@ -35,6 +75,7 @@ case ${1:-status} in
         need_stack
         in_game_mode && die "already in Game Mode"
         helper to-game
+        hdr_off
         # Ask Plasma to log out; applications with unsaved work can still object.
         qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout >/dev/null 2>&1 \
           || loginctl terminate-session "${XDG_SESSION_ID:-}" \
@@ -67,6 +108,7 @@ case ${1:-status} in
   settle)
     # Run at the start of every Plasma session (photon-gamemode-settle.service).
     in_game_mode && exit 0
+    hdr_restore
     if [[ -e $state/failed ]]; then
       unlink "$state/failed"
       notify-send -a 'Game Mode' -i dialog-warning 'Game Mode did not start' \

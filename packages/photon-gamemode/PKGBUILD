@@ -10,7 +10,7 @@ pkgdesc='Photon Orchestrator Game Mode: full-screen Steam session with switching
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools'
+depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools' 'python' 'libkscreen'
          'gamescope-session-cachyos' 'photon-gaming' 'xbindkeys')
 source=('photon-gamemode' 'photon-gamemode-session' 'photon-session-helper' 'org.photon.gamemode.policy'
         'photon-gamemode-session.desktop' 'photon-gamemode-settle.service' 'photon-gamemode.desktop' 'photon-gamemode.tmpfiles' 'xbindkeysrc' 'LICENSE')
