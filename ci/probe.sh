@@ -8,12 +8,14 @@ exists=(shairport-sync nqptp uxplay pipewire-zeroconf gamescope steam mangohud g
         protontricks bottles heroic-games-launcher vulkan-swrast plymouth gamescope-session
         gamescope-session-steam lib32-mesa lib32-vulkan-radeon wine umu-launcher proton-ge-custom
         steam-devices game-devices-udev kdeconnect switcheroo-control lib32-vulkan-intel lib32-pipewire
-        gst-plugins-bad gst-libav avahi nss-mdns)
+        gst-plugins-bad gst-libav avahi nss-mdns
+        aurorae kvantum kvantum-qt5 plasma-workspace plasma-login-manager kde-gtk-config qqc2-breeze-style imagemagick librsvg)
 files=(shairport-sync nqptp pipewire-zeroconf gamescope)
 
 # multilib (Steam, 32-bit drivers) is off in the container image: turn it on here.
 grep -q '^\[multilib\]' /etc/pacman.conf || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
 pacman -Sy >/dev/null 2>&1
+pacman -Fy >/dev/null 2>&1
 for p in "${exists[@]}"; do
   if info=$(pacman -Si "$p" 2>/dev/null); then
     echo "PROBE pkg $p: $(awk -F': ' '/^Repository/{r=$2} /^Version/{v=$2} END{print r" "v}' <<<"$info")"
@@ -34,4 +36,9 @@ echo "PROBE steam depends: $(pacman -Si steam 2>/dev/null | sed -n 's/^Depends O
 for u in /usr/lib/systemd/system/shairport-sync.service /usr/lib/systemd/user/shairport-sync.service /usr/lib/systemd/system/nqptp.service; do
   [[ -f $u ]] && echo "PROBE unit $u: $(grep -E '^(ExecStart|User|Group|Requires|After|Wants|DynamicUser)=' "$u" | tr '\n' ' ')"
 done
+# Theme rework (M4): what pulls in Aurorae, and where the login manager takes its look from.
+echo "PROBE aurorae required by: $(pacman -Sii aurorae 2>/dev/null | sed -n 's/^Required By *: //p' | cut -c1-300)"
+echo "PROBE aurorae files: $(pacman -Fl aurorae 2>/dev/null | awk '{print $2}' | grep -E 'kdecoration|aurorae/themes|kwin/aurorae' | tr '\n' ' ' | cut -c1-700)"
+echo "PROBE plasma-login-manager files: $(pacman -Fl plasma-login-manager 2>/dev/null | awk '{print $2}' | grep -vE '/$|locale|/doc/' | tr '\n' ' ' | cut -c1-1500)"
+echo "PROBE kvantum files: $(pacman -Fl kvantum 2>/dev/null | awk '{print $2}' | grep -E 'Kvantum/Kv(Flat|Dark)/|styles/' | tr '\n' ' ' | cut -c1-500)"
 exit 0
