@@ -14,8 +14,10 @@ license=('MIT')
 depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono')
 makedepends=('python')
 _qml=(qmldir Chamfer.qml SectionLabel.qml Panel.qml StatusPill.qml PhotonButton.qml Hero.qml SettingRow.qml)
-source=("${_qml[@]/#/qml/}" 'gen-tokens.py' 'tokens.json' 'LICENSE')
-sha256sums=($(for _ in "${_qml[@]}"; do echo SKIP; done) 'SKIP' 'SKIP' 'SKIP')
+# makepkg takes sources by file name only, so the qml/ folder comes as a tar
+# that the build script makes (ci/build-packages.sh) and makepkg unpacks.
+source=('qml.tar' 'gen-tokens.py' 'tokens.json' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 build() {
   python3 gen-tokens.py tokens.json Tokens.qml
@@ -23,6 +25,6 @@ build() {
 
 package() {
   local dir="$pkgdir/usr/lib/qt6/qml/org/photon/ui"
-  install -Dm644 -t "$dir" "${_qml[@]}" Tokens.qml
+  install -Dm644 -t "$dir" "${_qml[@]/#/qml/}" Tokens.qml
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -22,6 +22,7 @@ KCM.SimpleKCM {
         if (state === "activating") return i18n("Starting")
         return i18n("Not running")
     }
+    readonly property var realSpeakers: kcm.speakers.filter(sp => sp.group !== true)
     readonly property string shownName: kcm.name.length > 0 ? kcm.name : kcm.hostname
 
     background: Rectangle { color: P.Tokens.bg_0 }
@@ -45,6 +46,20 @@ KCM.SimpleKCM {
             color: P.Tokens.danger
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
+        }
+
+        P.Panel {
+            title: i18n("Now playing")
+            accent: P.Tokens.secondary
+            active: true
+            visible: kcm.playing
+            P.SettingRow {
+                label: kcm.playingTitle.length > 0
+                       ? (kcm.playingArtist.length > 0 ? i18n("%1 by %2", kcm.playingTitle, kcm.playingArtist) : kcm.playingTitle)
+                       : i18n("Audio is playing")
+                hint: kcm.playingFrom.length > 0 ? i18n("From %1", kcm.playingFrom) : i18n("From an Apple device")
+                P.PhotonButton { text: i18n("Disconnect"); onClicked: kcm.disconnectAudio() }
+            }
         }
 
         P.Panel {
@@ -72,6 +87,50 @@ KCM.SimpleKCM {
                 P.StatusPill { level: page.serviceLevel(kcm.audioState, kcm.audio); text: page.serviceText(kcm.audioState, kcm.audio) }
                 QQC2.Switch { checked: kcm.audio; onToggled: kcm.audio = checked }
             }
+            P.SettingRow {
+                enabled: kcm.audio
+                label: i18n("Play through")
+                hint: i18n("Where audio from Apple devices comes out. The default follows the volume menu.")
+                QQC2.ComboBox {
+                    id: outputBox
+                    Layout.preferredWidth: 260
+                    textRole: "description"
+                    valueRole: "name"
+                    model: {
+                        let m = [{ name: "", description: i18n("Default output") }]
+                        let known = false
+                        for (const o of kcm.outputs) { m.push(o); if (o.name === kcm.audioOutput) known = true }
+                        if (kcm.audioOutput.length > 0 && !known)
+                            m.push({ name: kcm.audioOutput, description: i18n("%1 (not connected)", kcm.audioOutput) })
+                        return m
+                    }
+                    Component.onCompleted: currentIndex = indexOfValue(kcm.audioOutput)
+                    onModelChanged: currentIndex = indexOfValue(kcm.audioOutput)
+                    Connections { target: kcm; function onChanged() { outputBox.currentIndex = outputBox.indexOfValue(kcm.audioOutput) } }
+                    onActivated: kcm.audioOutput = currentValue
+                }
+            }
+            P.SettingRow {
+                enabled: kcm.audio
+                label: i18n("Let the Apple device control the volume")
+                hint: kcm.fixedVolume ? i18n("Audio always plays at full volume. Turn it down here, not on the phone.")
+                                      : i18n("The volume buttons on the iPhone or iPad set this computer's volume.")
+                QQC2.Switch { checked: !kcm.fixedVolume; onToggled: kcm.fixedVolume = !checked }
+            }
+            P.SettingRow {
+                enabled: kcm.audio
+                label: i18n("Sync offset")
+                hint: i18n("Plays audio earlier (negative) or later so it lines up with other speakers in the room, or with a TV's picture.")
+                QQC2.SpinBox {
+                    from: -1000; to: 1000; stepSize: 10
+                    editable: true
+                    value: kcm.offsetMs
+                    textFromValue: function(v) { return i18n("%1 ms", v) }
+                    valueFromText: function(t) { return parseInt(t) || 0 }
+                    font.family: P.Tokens.fontMono
+                    onValueModified: kcm.offsetMs = value
+                }
+            }
         }
 
         P.Panel {
@@ -92,6 +151,41 @@ KCM.SimpleKCM {
             }
             P.SettingRow {
                 enabled: kcm.screen
+                label: i18n("Quality")
+                hint: i18n("The most the device is asked to send. Auto matches this screen; lower it on a slow network.")
+                QQC2.ComboBox {
+                    id: resBox
+                    textRole: "text"
+                    valueRole: "value"
+                    model: [
+                        { value: "auto", text: i18n("Auto") },
+                        { value: "1080p", text: "1080p" },
+                        { value: "1440p", text: "1440p" },
+                        { value: "2160p", text: "4K" }
+                    ]
+                    Component.onCompleted: currentIndex = indexOfValue(kcm.screenResolution)
+                    Connections { target: kcm; function onChanged() { resBox.currentIndex = resBox.indexOfValue(kcm.screenResolution) } }
+                    onActivated: kcm.screenResolution = currentValue
+                }
+                QQC2.ComboBox {
+                    id: fpsBox
+                    textRole: "text"
+                    valueRole: "value"
+                    model: [ { value: 60, text: i18n("60 fps") }, { value: 30, text: i18n("30 fps") } ]
+                    Component.onCompleted: currentIndex = indexOfValue(kcm.screenFps)
+                    Connections { target: kcm; function onChanged() { fpsBox.currentIndex = fpsBox.indexOfValue(kcm.screenFps) } }
+                    onActivated: kcm.screenFps = currentValue
+                }
+            }
+            P.SettingRow {
+                enabled: kcm.screen
+                label: i18n("A new device can take over")
+                hint: kcm.screenTakeover ? i18n("Starting to mirror from another device replaces the one mirroring now.")
+                                         : i18n("Another device has to wait until the one mirroring now stops.")
+                QQC2.Switch { checked: kcm.screenTakeover; onToggled: kcm.screenTakeover = checked }
+            }
+            P.SettingRow {
+                enabled: kcm.screen
                 label: i18n("Require a PIN")
                 hint: kcm.pinValid ? i18n("A device enters these four digits the first time it mirrors. Empty means no PIN.")
                                    : i18n("The PIN must be four digits.")
@@ -106,6 +200,12 @@ KCM.SimpleKCM {
                     onTextEdited: kcm.pin = text
                 }
             }
+            P.SettingRow {
+                visible: kcm.screenPairedDevices > 0
+                label: i18np("%1 device remembers the PIN", "%1 devices remember the PIN", kcm.screenPairedDevices)
+                hint: i18n("Forget them to make every device enter the PIN again.")
+                P.PhotonButton { text: i18n("Forget"); onClicked: kcm.forgetScreenDevices() }
+            }
         }
 
         P.Panel {
@@ -119,15 +219,90 @@ KCM.SimpleKCM {
             P.SectionLabel {
                 visible: kcm.send
                 slashes: false
-                text: kcm.speakers.length > 0 ? i18np("%1 speaker found", "%1 speakers found", kcm.speakers.length) : i18n("No speakers found yet")
+                text: page.realSpeakers.length > 0 ? i18np("%1 speaker found", "%1 speakers found", page.realSpeakers.length) : i18n("No speakers found yet")
             }
             Repeater {
                 model: kcm.send ? kcm.speakers : []
                 delegate: RowLayout {
-                    required property string modelData
-                    spacing: 10
-                    Rectangle { width: 6; height: 6; radius: 3; color: P.Tokens.primary }
-                    QQC2.Label { text: modelData; color: P.Tokens.text_0 }
+                    id: spk
+                    required property var modelData
+                    readonly property bool isGroup: modelData.group === true
+                    Layout.fillWidth: true
+                    spacing: 12
+                    Rectangle {
+                        width: 8; height: 8; radius: 4
+                        color: spk.modelData["default"] ? P.Tokens.primary : P.Tokens.line
+                    }
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.preferredWidth: 190
+                        QQC2.Label {
+                            text: spk.modelData.description
+                            color: P.Tokens.text_0
+                            font.weight: spk.isGroup ? Font.DemiBold : Font.Normal
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        QQC2.Label {
+                            text: spk.modelData["default"] ? i18n("Playing here") : (spk.isGroup ? i18n("All speakers in the group") : "")
+                            visible: text.length > 0
+                            color: spk.modelData["default"] ? P.Tokens.primary : P.Tokens.text_1
+                            font.pixelSize: P.Tokens.fsSm
+                        }
+                    }
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 120
+                        from: 0; to: 100; stepSize: 1
+                        value: spk.modelData.volume
+                        // Only send when the user lets go, not for every step.
+                        onPressedChanged: if (!pressed) kcm.setSpeakerVolume(spk.modelData.name, Math.round(value))
+                        onMoved: if (!pressed) kcm.setSpeakerVolume(spk.modelData.name, Math.round(value))
+                    }
+                    QQC2.Label {
+                        text: i18n("%1%", spk.modelData.volume)
+                        font.family: P.Tokens.fontMono
+                        color: P.Tokens.text_1
+                        Layout.preferredWidth: 44
+                    }
+                    QQC2.CheckBox {
+                        visible: !spk.isGroup
+                        text: i18n("Group")
+                        checked: kcm.sendGroup.indexOf(spk.modelData.description) >= 0
+                        onToggled: kcm.setInGroup(spk.modelData.description, checked)
+                    }
+                    P.PhotonButton {
+                        text: i18n("Play here")
+                        enabled: !spk.modelData["default"]
+                        onClicked: kcm.playOn(spk.modelData.name)
+                    }
+                }
+            }
+            P.SettingRow {
+                visible: kcm.send
+                label: i18n("Speaker group")
+                hint: kcm.sendGroup.length > 1
+                      ? i18n("%1 play together as \"AirPlay group\" in the volume menu. Apply to update it.", kcm.sendGroup.join(", "))
+                      : i18n("Tick Group on two or more speakers to play to them together, for example the kitchen and the living room.")
+            }
+            P.SettingRow {
+                visible: kcm.send
+                label: i18n("Favourite speaker")
+                hint: i18n("Sound switches to it by itself when it turns on, like headphones do. If it is in the group, the whole group plays.")
+                QQC2.ComboBox {
+                    id: favBox
+                    Layout.preferredWidth: 220
+                    model: {
+                        let m = [i18n("None")]
+                        for (const sp of page.realSpeakers) m.push(sp.description)
+                        if (kcm.sendFavourite.length > 0 && m.indexOf(kcm.sendFavourite) < 0) m.push(kcm.sendFavourite)
+                        return m
+                    }
+                    function sync() { currentIndex = kcm.sendFavourite.length > 0 ? Math.max(0, model.indexOf(kcm.sendFavourite)) : 0 }
+                    Component.onCompleted: sync()
+                    onModelChanged: sync()
+                    Connections { target: kcm; function onChanged() { favBox.sync() } }
+                    onActivated: kcm.sendFavourite = currentIndex === 0 ? "" : currentText
                 }
             }
         }

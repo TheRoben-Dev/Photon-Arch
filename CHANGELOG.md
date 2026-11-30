@@ -15,6 +15,11 @@ All notable changes to this project. Newest first.
 - `photon-ui`: the QML module `org.photon.ui`, Nightgrid's look as components (chamfered panels and buttons, section labels, status pills, page header). Its colours and sizes are generated from `tokens.json` at build time.
 - `photon-kcms`: an AirPlay page in System Settings, covering the name, audio and screen receiving with live service state, full screen, the PIN, sending to speakers with the list of found speakers, and the background services. "AirPlay" in the menu opens it. It's the first compiled `photon-*` package: CI now installs each package's `makedepends`.
 - `photon-airplay status --json` for the page.
+- Mirroring opens in a window by default; "Mirror full screen" switches to full screen.
+- For homes with several AirPlay speakers: every speaker with its own volume and a "Play here" button, a speaker group that plays as one "AirPlay group" output, and a favourite speaker that becomes the output by itself when it turns on (`photon-airplay-send-watch.service`).
+- Receiving: Now playing with the track and the device, and a Disconnect button; the output received audio plays through; following the device's volume or fixed full volume; a sync offset of up to a second either way.
+- Mirroring: quality (auto, 1080p, 1440p, 4K) and 30 or 60 fps; whether a new device can take over; forgetting devices that entered the PIN.
+- `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
 
 ### App integration, batch 1 (2026-11-30)
 

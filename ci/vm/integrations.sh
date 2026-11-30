@@ -68,6 +68,14 @@ so=/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_photon_airplay.so
 json=$(as_user photon-airplay status --json 2>&1)
 python3 -c 'import json,sys; json.loads(sys.argv[1])' "$json" 2>/dev/null || fail "photon-airplay status --json is not JSON: $(cut -c1-160 <<<"$json")"
 info "airplay json: $(cut -c1-200 <<<"$json")"
+for k in audioOutput fixedVolume offsetMs screenResolution screenFps screenTakeover sendGroup sendFavourite screenPairedDevices; do
+  grep -q "\"$k\"" <<<"$json" || fail "photon-airplay status --json has no $k"
+done
+spk=$(as_user photon-airplay speakers list 2>&1)
+python3 -c 'import json,sys; assert isinstance(json.loads(sys.argv[1]), list)' "$spk" 2>/dev/null || fail "photon-airplay speakers list is not a JSON list: $(cut -c1-160 <<<"$spk")"
+outs=$(as_user photon-airplay speakers outputs 2>&1)
+info "speakers: $spk outputs: $(cut -c1-200 <<<"$outs")"
+[[ -L /usr/lib/systemd/user/default.target.wants/photon-airplay-send-watch.service ]] || fail "send-watch service not linked"
 info "systemsettings categories: $(ls /usr/share/systemsettings/categories/ 2>/dev/null | sed 's/\.desktop$//' | tr '\n' ' ' | cut -c1-400)"
 info "kcm list: $(as_user timeout 20 kcmshell6 --list 2>/dev/null | grep -i -m3 'airplay\|pulseaudio' | tr '\n' '|')"
 # Open the page and leave it on screen for the phase screenshot.
