@@ -280,11 +280,11 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-21 · Photon system apps and their toolkit
 
-**Status:** Proposed 2026-11-30, waiting on Roben. Asked for by Roben: "the OS will need its own version of the typical system apps (or reskins, but new apps where applicable), i want dedicated AirPlay settings, an updater app that includes OS updates etc".
+**Status:** Toolkit decided 2026-11-30 by Roben: **Qt 6 QML with Kirigami** (the alternative below, not the Tauri recommendation). The app set is proposed and waiting on his go-ahead to build. Asked for by Roben: "the OS will need its own version of the typical system apps (or reskins, but new apps where applicable), i want dedicated AirPlay settings, an updater app that includes OS updates etc".
 
 **The set.** New: Photon Update, AirPlay, Photon Welcome for v0.1; Game Mode settings and a proper Windows-programs window after v0.1. Everything else is reskinned through the theme rework (D-09 pass 2). Table and reasons in PLAN.md, "Photon system apps". The app store stays parked (After v0.1).
 
-**Toolkit. Recommendation: Tauri 2 + Svelte 5 on Nightgrid's own design system**, as one app (`photon-apps`) with one window and menu entry per tool.
+**Toolkit as recommended before Roben's choice (not taken): Tauri 2 + Svelte 5 on Nightgrid's own design system**, as one app (`photon-apps`) with one window and menu entry per tool.
 - It looks exactly like Nightgrid, because it uses the same components and `tokens.json`, which is what Roben asked of the theme ("as much as possible should have Nightgrid's unique style").
 - It is the stack Roben already maintains in Nightgrid and the one the app store sketch uses, so the store can later reuse it.
 - One codebase for several tools keeps the cost of a new tool low.
@@ -292,9 +292,14 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **What it costs.** WebKitGTK per open window (roughly 100 MB of memory while a tool is open; the tools are short-lived), and the NVIDIA DMA-BUF workaround Nightgrid already carries. The tools are not native System Settings pages: System Settings gets entries that open them. CI gains a Rust and Node build (Nightgrid's CI shows it is done in minutes).
 
-**Alternative: Qt 6 QML with Kirigami.** Native to Plasma, light, can become real System Settings pages, and gets Kvantum's styling for free. Nightgrid's look would have to be rebuilt as QML components (chamfers, glow, type), and it shares nothing with Nightgrid's code or the store. Better choice if native System Settings pages matter more than an exact Nightgrid look.
+**Chosen: Qt 6 QML with Kirigami.** Native to Plasma, light, can become real System Settings pages, and gets Kvantum's styling for free. Nightgrid's look would have to be rebuilt as QML components (chamfers, glow, type), and it shares nothing with Nightgrid's code or the store. Better choice if native System Settings pages matter more than an exact Nightgrid look.
 
 **Not verified.** That Plasma 6 System Settings can list an entry that opens an external app (to check before relying on it; otherwise the entries live in the application menu and the panel only). Memory figures for WebKitGTK windows are an estimate, to be measured.
 
 **Visual style** follows the theme rework in D-09: cyan leads, magenta and red second, yellow kept out of the chrome.
+
+**Consequences of the QML choice (Claude's plan, open to change).**
+- Settings-type tools become real System Settings pages (KCMs: QML plus a small C++ plugin): AirPlay, and later Game Mode settings. Photon Update and Photon Welcome are standalone Kirigami apps with their own windows.
+- A shared QML module, `org.photon.ui`, carries Nightgrid's look as components (chamfered cards and buttons, section headers, glow, type), with colours and sizes generated from `tokens.json` by `photon-theme`'s generator.
+- C++ (Qt 6, CMake) for the plugins and back ends; privileged work through KAuth/polkit helpers. This makes these the first compiled `photon-*` packages: CI's package build has to install `makedepends` (today it builds with `--nodeps`).
 

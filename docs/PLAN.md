@@ -101,7 +101,7 @@ Decisions are in DECISIONS.md. Other open items:
 
 Roben (2026-11-30): the OS needs its own versions of the usual system apps, new where it makes sense and reskinned otherwise, starting with dedicated AirPlay settings and an updater that covers OS updates. Decision record: D-21.
 
-**New apps**, in Nightgrid's style, one codebase and package (`photon-apps`) with a separate menu entry and window per app:
+**New apps**, in Nightgrid's style, built with Qt 6 QML and Kirigami (Roben, 2026-11-30) on a shared `org.photon.ui` component module. Settings-type tools are System Settings pages, the others standalone apps:
 
 | App | Replaces | What it does | When |
 |---|---|---|---|
@@ -118,7 +118,7 @@ Roben (2026-11-30): the OS needs its own versions of the usual system apps, new 
 - Plasma login and lock screen: themed by `photon-theme`. Firefox gets a Photon colour theme through its policies file. Steam is left as it is.
 - Icons: folders and a handful of apps are redrawn so far; the rest are Breeze.
 
-**Where they show up.** Each new app has its own menu entry, and a System Settings entry that opens it. Photon Update and AirPlay are also reachable from the panel: the update notifier, and AirPlay in the audio and screen-sharing applets where Plasma allows it. In Game Mode, Photon Update and Game Mode settings are added to Steam like Roben's apps.
+**Where they show up.** AirPlay and Game Mode settings are pages in System Settings; Photon Update and Welcome have their own menu entries. Photon Update and AirPlay are also reachable from the panel: the update notifier, and AirPlay in the audio and screen-sharing applets where Plasma allows it. In Game Mode, Photon Update and Game Mode settings are added to Steam like Roben's apps.
 
 ## After v0.1
 
