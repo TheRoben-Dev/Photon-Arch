@@ -331,3 +331,27 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Hardening.** A drop-in in `/etc/ssh/sshd_config.d/` turns off root login. Passwords stay allowed when no key was added in Welcome, so the step never locks Roben out; once a key is added, Welcome offers to turn password login off.
 
 **Not verified.** That firewalld's home-zone default already allows `ssh` (it does on upstream firewalld; Photon's zone setup must keep it). The Welcome step is built with Welcome at M9.
+
+### D-24 · Photon Control Center
+
+**Status:** Asked for by Roben 2026-11-30: "these update channels should also be in our control center app (id like a custom system settings app similar to Windows Control Center)". The shape below is Claude's proposal, waiting on Roben. Changes D-21's "settings pages live in KDE System Settings".
+
+**What it is.** One Photon app, "Control Center", in Nightgrid's style (Kirigami window, sidebar of sections, `org.photon.ui` components), for everything that is Photon's own. Its first screen is an overview: update state and channel, the network and whether it is home, AirPlay and SSH on or off, Secure Boot and GPU driver state.
+
+**Sections.**
+- Updates and channel: what is waiting, the channel (stable, testing) and switching it, snapshots and "go back to before this update", update schedule. This replaces the separate Photon Update app; the tray notifier opens this section.
+- Network and home network: the networks this computer is on, which one is home (D-08), what the home network allows (AirPlay, SSH).
+- AirPlay: the page built so far.
+- Remote access (SSH): on or off, keys (paste or `github:USER`), password login (D-23).
+- Gaming: Game Mode at boot, default Proton, MangoHud and gamescope presets.
+- Graphics and drivers: NVIDIA driver state (D-19/M8), Secure Boot state and setup (D-19).
+- Photon apps: Roben's apps and their OS integrations (KRunner, shortcuts, Steam entries), each on or off.
+- Appearance: Nightgrid theme, accent, wallpaper and splash, Kvantum on or off.
+- About: version, channel, hardware, a "copy system report" button for support.
+- More settings: the usual desktop settings (display, sound, keyboard, mouse, Bluetooth, users, power) as tiles that open KDE System Settings at that page.
+
+**How it is built.** Each Photon section is a KCM plugin (QML plus a small C++ part), the format of the AirPlay page. Control Center loads them itself (KCMUtils can host a KCM in any window), so nothing built so far is thrown away, and the same pages can also be listed in System Settings or left out of it.
+
+**KDE System Settings stays** for the desktop's own settings, with Photon colours (D-09). Control Center links to it instead of embedding KDE's pages, because embedded KDE pages would keep Breeze shapes inside a Nightgrid window.
+
+**Alternatives.** Embed KDE's pages too, so everything is in one window, at the cost of a mixed look. Or replace System Settings in the menu entirely, which needs every desktop setting rebuilt: not realistic for v0.1.
