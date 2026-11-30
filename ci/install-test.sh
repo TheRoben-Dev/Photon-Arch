@@ -179,10 +179,32 @@ for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh airplay
     -smbios "type=11,path=$out/script.cred"
   # The boot splash is only on screen for the first seconds of a boot.
   if [[ $phase == theme ]]; then
-    ( for t in 05 09 13 17 22 28 36; do sleep $(( 10#$t - ${prev:-0} )); prev=$((10#$t)); shot "splash-$t.png"; done ) &
+    ( for t in 03 05 07 09 11 13 15 17 20 24 28 36; do
+        sleep $(( 10#$t - ${prev:-0} )); prev=$((10#$t))
+        echo "screendump $out/splash-$t.ppm" | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true
+      done ) &
+    splash_pid=$!
   fi
   wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
   if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
+  if [[ $phase == theme ]]; then
+    # Which colours each early frame holds (reported): the splash is bg-0
+    # almost everywhere, with a little text-0, cyan and magenta.
+    wait "$splash_pid" 2>/dev/null || true
+    for f in "$out"/splash-*.ppm; do
+      [[ -s $f ]] || continue
+      echo "    $(basename "$f" .ppm): $(python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | cut -c1-200)"
+    done
+    # Keep one as a picture: the first frame with magenta in it, if any.
+    for f in "$out"/splash-*.ppm; do
+      [[ -s $f ]] || continue
+      if python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | grep -q 'magenta=0\.0*[1-9]'; then
+        command -v magick >/dev/null && magick "$f" "$out/splash.png" 2>/dev/null
+        break
+      fi
+    done
+    rm -f "$out"/splash-*.ppm
+  fi
   shot "rollback-$phase.png"
   # The picture the script asked for wins over one taken while the VM powers off.
   [[ -s $out/rollback-$phase-asked.png ]] && mv -f "$out/rollback-$phase-asked.png" "$out/rollback-$phase.png"

@@ -268,7 +268,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 *Choices by Claude, open to change.* (a) A key per ISO build means one enrollment per ISO, and no long-lived signing secret exists anywhere. A fixed key in a GitHub Actions secret would mean one enrollment for all future ISOs, at the price of a secret that can sign boot code for every machine that enrolled it. (b) The shim download is a build-time dependency on Fedora's server; it cannot block OS updates (D-32), only an ISO build. (c) The installed system does not use shim: after the install, `photon-secureboot setup` (part 1) is the path, or Secure Boot stays off.
 
-*Not verified.* Whether Fedora's shim 16.1-7 is signed by Microsoft's 2011 or 2023 third-party CA (the build log prints the signer); a board that trusts only the other one refuses it. MokManager on real firmware.
+*Verified in CI 2026-12-01 (run on 1fea495).* Fedora's shim 16.1-7 carries two signatures, Microsoft's UEFI CA 2011 and UEFI CA 2023, so it suits boards that trust either. The ISO boots to the desktop on firmware that enforces Secure Boot with Microsoft's keys and the build's certificate enrolled as a MOK, and the installed system passes part 1 on enforcing firmware: `photon-secureboot setup` from Setup Mode, a boot with Secure Boot on, and another boot after the boot entries were rewritten. *Not verified:* MokManager's enrollment screen and both parts on real firmware.
 
 ### D-20 · System-level Proton
 
