@@ -7,9 +7,9 @@ index fc59954..227ef13 100755
  export GAMESCOPE_NV12_COLORSPACE=k_EStreamColorspace_BT601
  
 -export STEAM_GAMESCOPE_HDR_SUPPORTED=1
-+# Photon Orchestrator: HDR in Game Mode is a setting ("photon-gamemode hdr",
-+# default on, as upstream), so it can be ruled out when the picture is wrong
-+# without editing this file.
++# Photon Orchestrator: HDR in Game Mode is a setting ("photon-gamemode hdr").
++# By default it follows the desktop; upstream always offers it, and Steam
++# then switches every HDR-capable screen to HDR.
 +if [[ $(photon-gamemode hdr --get 2>/dev/null || echo on) == off ]]; then
 +	export STEAM_GAMESCOPE_HDR_SUPPORTED=0
 +else

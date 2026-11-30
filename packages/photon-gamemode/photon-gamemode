@@ -6,7 +6,7 @@
 #   photon-gamemode switch desktop   leave Game Mode (same as Steam's "Switch to Desktop")
 #   photon-gamemode boot game        start in Game Mode at every boot
 #   photon-gamemode boot desktop     start in the desktop at every boot (default)
-#   photon-gamemode hdr on|off|auto  offer HDR in Game Mode (auto: on)
+#   photon-gamemode hdr on|off|auto  offer HDR in Game Mode (auto: as the desktop had it)
 #   photon-gamemode status
 set -u
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/gamemode.conf
@@ -27,9 +27,11 @@ hdr_mode() { # the setting: auto, on or off
 }
 hdr_effective() { # what Game Mode gets: on or off
   local v; v=$(hdr_mode)
-  # auto is "on" everywhere for now: off on NVIDIA was tried (2026-11-30) and
-  # did not cure the corrupted Steam interface there.
-  [[ $v == auto ]] && v=on
+  # auto follows the desktop: on only if an output had HDR on when the desktop
+  # was left for Game Mode (hdr_off wrote the list). Booting straight into Game
+  # Mode therefore starts without HDR. Without this Steam switches every
+  # HDR-capable screen to HDR.
+  if [[ $v == auto ]]; then [[ -s $hdr_file ]] && v=on || v=off; fi
   echo "$v"
 }
 set_conf() { # set_conf KEY value
