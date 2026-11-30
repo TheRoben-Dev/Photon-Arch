@@ -20,3 +20,6 @@ enable snapper-cleanup.timer
 enable avahi-daemon.service
 enable nqptp.service
 enable photon-airplay-firewall.service
+# Remote login (D-23): sshd stays off until "photon-ssh on"; this only keeps
+# SSH out of the public firewall zone.
+enable photon-ssh-firewall.service

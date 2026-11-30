@@ -6,10 +6,11 @@ pkgdesc='Photon Orchestrator system defaults'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux')
+depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed')
 source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults'
-        'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'photon-ssh' 'photon-ssh-firewall.service'
+        'sshd-photon.conf' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -25,6 +26,11 @@ package() {
   # sudo for the wheel group. The directory mode matches the sudo package.
   install -dm750 "$pkgdir/etc/sudoers.d"
   install -Dm440 sudoers-wheel "$pkgdir/etc/sudoers.d/10-photon-wheel"
+  # Remote login (D-23): the helper, no root logins, and SSH on the home
+  # network only. sshd itself is not enabled.
+  install -Dm755 photon-ssh "$pkgdir/usr/bin/photon-ssh"
+  install -Dm644 sshd-photon.conf "$pkgdir/etc/ssh/sshd_config.d/10-photon.conf"
+  install -Dm644 photon-ssh-firewall.service "$pkgdir/usr/lib/systemd/system/photon-ssh-firewall.service"
   # Boot marker for the automated VM tests. Inert outside a VM, and on an
   # installed system unless the VM passes the credential "photon.smoke".
   install -Dm755 photon-smoke "$pkgdir/usr/lib/photon/photon-smoke"

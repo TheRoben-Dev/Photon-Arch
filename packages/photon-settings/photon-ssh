@@ -1,0 +1,97 @@
+#!/usr/bin/bash
+# Remote login (OpenSSH) on Photon Orchestrator. Off by default (D-23).
+#
+#   photon-ssh status
+#   photon-ssh on | off                  root: start or stop the SSH server
+#   photon-ssh passwords on | off        root: allow or refuse password logins
+#   photon-ssh add-key <public key | file | github:USER>
+#                                        this user: accept logins with that key
+#   photon-ssh firewall                  root, once at first boot: SSH is open
+#                                        on the home network only
+#
+# The server never accepts root logins (/etc/ssh/sshd_config.d/10-photon.conf).
+# The firewall lets SSH in from the home network only, like AirPlay: see
+# "photon-airplay home" for which network that is.
+set -u
+die() { printf 'photon-ssh: %s\n' "$*" >&2; exit 1; }
+need_root() { [[ $EUID -eq 0 ]] || die "'$1' needs root: sudo photon-ssh $*"; }
+pw_conf=/etc/ssh/sshd_config.d/20-photon-passwords.conf
+
+cmd_firewall() {
+  need_root firewall
+  local mark=/var/lib/photon/ssh-firewall-v1
+  [[ -e $mark && ${1:-} != --force ]] && exit 0
+  command -v firewall-cmd >/dev/null || exit 0
+  firewall-cmd --state >/dev/null 2>&1 || die 'firewalld is not running; will retry at the next boot'
+  # firewalld's stock public zone lets SSH in. On Photon it comes in from the
+  # home network only.
+  firewall-cmd --permanent --zone=public --remove-service=ssh >/dev/null 2>&1 || true
+  firewall-cmd --permanent --zone=home --add-service=ssh >/dev/null || die 'could not add SSH to the home zone'
+  firewall-cmd --reload >/dev/null
+  mkdir -p "$(dirname "$mark")" && date -u +%FT%TZ > "$mark"
+}
+
+passwords_state() {
+  if grep -qsi '^PasswordAuthentication[[:space:]]\+no' "$pw_conf"; then echo off; else echo on; fi
+}
+
+cmd_status() {
+  printf 'server:     %s (%s at boot)\n' "$(systemctl is-active sshd.service 2>/dev/null || true)" \
+    "$(systemctl is-enabled sshd.service 2>/dev/null || true)"
+  printf 'passwords:  %s\n' "$(passwords_state)"
+  printf 'root login: never\n'
+  local n=0 f=${HOME:-/nonexistent}/.ssh/authorized_keys
+  [[ -r $f ]] && n=$(grep -c -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$f")
+  printf 'keys:       %s for %s\n' "$n" "$(id -un)"
+  if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+    printf 'firewall:   home network %s, other networks %s\n' \
+      "$(firewall-cmd --zone=home --query-service=ssh 2>/dev/null || echo no)" \
+      "$(firewall-cmd --zone=public --query-service=ssh 2>/dev/null || echo no)"
+  fi
+}
+
+cmd_passwords() {
+  need_root passwords "$@"
+  case ${1:-} in
+    on) rm -f "$pw_conf" ;;
+    off) printf '# Written by "photon-ssh passwords off".\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "$pw_conf" ;;
+    *) die 'usage: photon-ssh passwords on|off' ;;
+  esac
+  systemctl try-reload-or-restart sshd.service 2>/dev/null || true
+}
+
+cmd_add_key() {
+  [[ $EUID -ne 0 ]] || die 'add-key: run as the user who will log in, not as root'
+  local src=${1:-} keys dir=$HOME/.ssh line added=0
+  [[ -n $src ]] || die 'usage: photon-ssh add-key <public key | file | github:USER>'
+  case $src in
+    github:*)
+      [[ ${src#github:} =~ ^[A-Za-z0-9-]{1,39}$ ]] || die "'${src#github:}' is not a GitHub user name"
+      keys=$(curl -fsSL --max-time 20 "https://github.com/${src#github:}.keys") || die "could not fetch the keys of ${src#github:}"
+      ;;
+    *)
+      if [[ -r $src ]]; then keys=$(<"$src"); else keys=$*; fi ;;
+  esac
+  install -d -m 700 "$dir"
+  touch "$dir/authorized_keys" && chmod 600 "$dir/authorized_keys"
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    # A public key, nothing else: no options, no private keys.
+    [[ $line =~ ^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)\ [A-Za-z0-9+/=]+(\ .*)?$ ]] \
+      || die 'that is not an SSH public key'
+    grep -qxF "$line" "$dir/authorized_keys" && continue
+    printf '%s\n' "$line" >> "$dir/authorized_keys"; added=$((added + 1))
+  done <<<"$keys"
+  echo "$added key(s) added for $(id -un)"
+}
+
+case ${1:-status} in
+  status) cmd_status ;;
+  on) need_root on; ( cmd_firewall ) || exit 1; systemctl enable --now sshd.service ;;
+  off) need_root off; systemctl disable --now sshd.service ;;
+  passwords) shift; cmd_passwords "$@" ;;
+  add-key) shift; cmd_add_key "$@" ;;
+  firewall) shift; cmd_firewall "$@" ;;
+  -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (see photon-ssh --help)" ;;
+esac
