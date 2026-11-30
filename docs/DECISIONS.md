@@ -315,7 +315,7 @@ Also found on the way: Steam turns HDR on through gamescope for every HDR-capabl
 
 ### D-31 · Fluxer
 
-**Decision (Roben, 2026-11-30): ship Fluxer from Fluxer's own pacman repository.** The alternatives were repackaging it into `[photon]` (no outside key, but updates lag) and a Flatpak offered in Welcome.
+**Decision (Roben, 2026-11-30): ship Fluxer, repackaged into `[photon]`.** Roben first chose Fluxer's own pacman repository, then reversed it the same day once the cost was on the table: pacman stops `-Syu` when any configured repository is unreachable (rule D-32). The repository variant (`photon-fluxer`) was never published to a channel.
 
 | What was checked | Result | How |
 |---|---|---|
@@ -324,4 +324,16 @@ Also found on the way: Steam turns HDR on through gamescope for every HDR-capabl
 | Arch repositories | Not in them. The ArchWiki page could not be read from here | |
 | Signing key | Fingerprint `09D01339EE128925F75E675C855C5BDE34D205D2`, from the download page only | fluxer.com/download |
 
-**What Photon ships.** `photon-fluxer` (key as a pacman keyring, repository included last in `pacman.conf`), a dependency of `photon-desktop`; the installer then installs `fluxer`. Costs, both in the package README: a third-party key is trusted for that repository, and `pacman -Syu` stops while Fluxer's server is unreachable. If the second bites, switch to repackaging.
+**What Photon ships.** Package `fluxer` in `[photon]` (`packages/aur-vendored/fluxer`): Fluxer's own signed Arch package at a pinned version, signature and checksum verified in CI, repacked and signed with Photon's key. `photon-desktop` depends on it. Fluxer's key is trusted by nothing on an installed system. Cost: Fluxer updates reach users when the pin is bumped, not when Fluxer releases.
+
+### D-32 · No third-party repositories
+
+**Rule (Roben, 2026-11-30): "we never want anyone elses outage to prevent OS updates".** `pacman.conf` on a Photon system holds Arch's repositories (`core`, `extra`, `multilib`) and Photon's, nothing else. Software from anywhere else is built or repackaged in CI at a pinned version and signed into `[photon]`.
+
+| What was checked | Result | How |
+|---|---|---|
+| Why a repository matters | pacman refreshes every configured repository on `-Syu` and aborts if one fails, whatever packages come from it | pacman behaviour |
+| Repositories configured today | Arch's and Photon's only | `ci/vm/theme.sh` fails the install test if `pacman-conf --repo-list` shows any other |
+| Other outside sources at update time | None: the vendored packages (`packages/aur-vendored`, `packages/*-bin`) fetch their sources in CI, not on the user's machine | `ci/build-vendored.sh` |
+
+Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's mirrors, which an update needs by definition; Flatpak remotes, which `pacman -Syu` does not touch.

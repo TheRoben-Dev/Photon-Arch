@@ -19,9 +19,6 @@ depends=(
   'dolphin' 'konsole' 'kate' 'ark' 'gwenview' 'okular' 'kcalc'
   # Web browser: Zen (vendored from the AUR, D-29). Not Firefox.
   'zen-browser-bin'
-  # Chat: Fluxer's repository and key (D-31); the app itself is 'fluxer' from
-  # that repository, added by the installer
-  'photon-fluxer'
   # Roben's apps (packages/*-bin) and a stock player for opening media files,
   # until Lightcone can be handed a file (docs/upstream-requests/lightcone.md)
   'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'

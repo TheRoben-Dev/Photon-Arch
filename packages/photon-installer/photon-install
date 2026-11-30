@@ -298,13 +298,6 @@ rm -f "$TARGET"/var/lib/pacman/sync/photon*.db "$TARGET"/var/lib/pacman/sync/pho
 step "Configuring the system"
 in_target() { arch-chroot "$TARGET" "$@"; }
 
-# Fluxer comes from its own repository (photon-fluxer set it up in the target),
-# so it is fetched now. Not fatal: the system is complete without it.
-if in_target pacman -Q photon-fluxer >/dev/null 2>&1; then
-  in_target pacman -Sy --noconfirm --needed fluxer >/dev/null 2>&1 \
-    || echo "warning: Fluxer could not be installed (its server may be unreachable). Later: sudo pacman -Sy fluxer"
-fi
-
 {
   echo "# Written by photon-install. Subvolumes are named, never numbered: a"
   echo "# rollback replaces @ with a new subvolume that has another id."
