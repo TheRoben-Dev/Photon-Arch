@@ -17,6 +17,8 @@ All notable changes to this project. Newest first.
 
 - Game Mode output mode is a setting: `photon-gamemode output auto|native|WIDTHxHEIGHT`. With the NVIDIA driver, 4K screens default to 1920x1080: at 4K gamescope shows bands of garbage whenever Steam animates once the desktop has used the GPU (scattered scanout buffers, CachyOS/gamescope-session#29). Confirmed clean at 1080p by Roben, RTX 4070 Super.
 - Spectacle is no longer installed: `photon-desktop` lists Plasma's components itself instead of depending on `plasma-meta` (which requires Spectacle). Existing systems lose `plasma-meta` and Spectacle after the update (migration 0005), unless something else needs them or they were installed by hand.
+- Theme: boot splash (Plymouth theme `photon`: the name and six segments, matching the session splash), on for new installs, `photon-boot-splash on|off` for existing ones. Mouse pointer theme `Photon` (the arrow redrawn; other shapes from Breeze). Neither seen on hardware yet.
+- The live ISO can start with Secure Boot on (D-19, part 2): Fedora's Microsoft-signed shim in front of systemd-boot, unified kernel images, and a key per ISO build whose certificate (`EFI/BOOT/PHOTON-MOK.cer`) is enrolled once in shim's MokManager screen. Unconfirmed on hardware.
 - Secure Boot with the computer's own keys (D-19, part 1): `photon-secureboot status|setup|disable` in `photon-boot`. Off until `setup` is run with the firmware in Setup Mode. Tested in CI on firmware that enforces Secure Boot, not yet on hardware.
 - A daily check (`.github/workflows/pins.yml`, `ci/check-pins.sh`) compares the pinned Zen, Decky Loader, GE-Proton, UxPlay and Fluxer versions with upstream and keeps one issue listing what is behind.
 - Idle Node (D-34, Roben): new package `photon-idle`. `photon-idle on` freezes the desktop or Game Mode, switches the screen off and sets the power-saver profile while SSH and the network stay up; any key, mouse button or controller button brings everything back as it was. Wake-on-LAN is on by default for wired networks (`photon-idle wol on|off`), `photon-idle sleep` suspends, `photon-idle measure` reads CPU and graphics card power.
@@ -31,7 +33,6 @@ All notable changes to this project. Newest first.
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. The same driver installed by hand fixed it there (RTX 4070 Super); the package and the detection themselves are not yet confirmed on hardware.
 - AirPlay is open on the home network only (firewalld `home` zone; the network at first boot is marked as home, `photon-airplay home on|off` for others). Mirrored screens open in a window by default. Audio receive and screen mirroring confirmed on Roben's desktop.
 - OpenSSH is installed but off (D-23). `photon-ssh on|off|status`, `photon-ssh add-key <key|file|github:USER>`, `photon-ssh passwords on|off`; no root logins; SSH is removed from the public firewall zone and open on the home network only.
-- Secure Boot is planned and in scope for v0.1 (D-19); until it is built, install with Secure Boot off.
 
 ### Nightgrid 1.28.0 (2026-11-30)
 

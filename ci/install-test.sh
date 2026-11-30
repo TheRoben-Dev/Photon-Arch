@@ -177,6 +177,10 @@ for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh integra
   run_vm "$log" -no-reboot \
     -smbios "type=11,value=io.systemd.credential:photon.smoke=$phase" \
     -smbios "type=11,path=$out/script.cred"
+  # The boot splash is only on screen for the first seconds of a boot.
+  if [[ $phase == theme ]]; then
+    ( for t in 05 09 13 17 22 28 36; do sleep $(( 10#$t - ${prev:-0} )); prev=$((10#$t)); shot "splash-$t.png"; done ) &
+  fi
   wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
   if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
   shot "rollback-$phase.png"

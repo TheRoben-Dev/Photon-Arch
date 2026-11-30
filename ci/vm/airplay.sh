@@ -66,7 +66,7 @@ host=$(hostnamectl hostname)
 found=$(timeout 20 avahi-browse -t -p _airplay._tcp 2>/dev/null | cut -d';' -f4 | sort -u | tr '\n' ',')
 say "INFO airplay: advertised as: ${found:-nothing}"
 grep -qF "$host" <<<"$found" || fail "the audio receiver is not advertised (looked for $host)"
-say "INFO airplay: audio receiver $(pacman -Q shairport-sync | cut -d' ' -f2) listening on 7000, active zones: $rules"
+say "INFO airplay: audio receiver $(pacman -Q shairport-sync | cut -d' ' -f2) listening on 7000, active zones: $(firewall-cmd --get-active-zones 2>/dev/null | grep -v "^ " | tr "\n" " ")"
 
 # Screen receiver: report.
 if wait_for 20 listening 7200; then

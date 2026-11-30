@@ -40,7 +40,7 @@ done
 echo "PROBE aurorae required by: $(pacman -Sii aurorae 2>/dev/null | sed -n 's/^Required By *: //p' | cut -c1-300)"
 echo "PROBE aurorae files: $(pacman -Fl aurorae 2>/dev/null | awk '{print $2}' | grep -E 'kdecoration|aurorae/themes|kwin/aurorae' | tr '\n' ' ' | cut -c1-700)"
 echo "PROBE plasma-login-manager files: $(pacman -Fl plasma-login-manager 2>/dev/null | awk '{print $2}' | grep -vE '/$|locale|/doc/' | tr '\n' ' ' | cut -c1-1500)"
-echo "PROBE owners of /etc/xdg files photon-theme writes: $(for f in kwinrc plasmarc kscreenlockerrc kdeglobals ksplashrc konsolerc; do printf '%s=%s ' "$f" "$(pacman -Fq "etc/xdg/$f" 2>/dev/null | tr '\n' ',')"; done)"
+echo "PROBE owners of /etc/xdg files photon-theme writes: $(for f in kwinrc plasmarc kscreenlockerrc kdeglobals ksplashrc konsolerc kcminputrc; do printf '%s=%s ' "$f" "$(pacman -Fq "etc/xdg/$f" 2>/dev/null | tr '\n' ',')"; done)"
 echo "PROBE kvantum files: $(pacman -Fl kvantum 2>/dev/null | awk '{print $2}' | grep -E 'Kvantum/Kv(Flat|Dark)/|styles/' | tr '\n' ' ' | cut -c1-500)"
 # Fluxer (D-31): what its pacman repository holds, to pin and repackage it into [photon].
 fx=$(mktemp -d); fxu=https://pkgs.fluxer.com/arch/fluxer/os/x86_64
@@ -69,4 +69,15 @@ echo "PROBE sbctl: $(LC_ALL=C pacman -Si sbctl 2>/dev/null | awk -F': ' '/^Versi
 want=$(LC_ALL=C pacman -Si plasma-meta 2>/dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | sed '$d' | sed 's/^Depends On *: *//' | tr -s ' \n' '\n' | grep -vx spectacle)
 missing=; for p in $want; do grep -q "'$p'" packages/photon-desktop/PKGBUILD || missing+="$p "; done
 echo "PROBE plasma components missing from photon-desktop: ${missing:-none}"
+# Boot splash (photon-boot-splash): what the plymouth package ships.
+pacman -Sw --noconfirm plymouth >/dev/null 2>&1 || true
+ply=$(ls /var/cache/pacman/pkg/plymouth-[0-9]*.pkg.tar.zst 2>/dev/null | head -n1)
+if [[ -n $ply ]]; then
+  echo "PROBE plymouth package: $(basename "$ply") backup: $(bsdtar -xOf "$ply" .PKGINFO | sed -n 's/^backup = //p' | tr '\n' ' ') depends: $(bsdtar -xOf "$ply" .PKGINFO | sed -n 's/^depend = //p' | tr '\n' ' ')"
+  echo "PROBE plymouth files: $(bsdtar -tf "$ply" | grep -E '^etc/|initcpio|plugins/(script|label)|plymouthd\.defaults|bin/plymouth-set|systemd/system/plymouth-(start|quit)' | tr '\n' ' ' | cut -c1-1500)"
+  echo "PROBE plymouth defaults: $(bsdtar -xOf "$ply" usr/share/plymouth/plymouthd.defaults 2>/dev/null | grep -v '^#' | tr '\n' '|')"
+  echo "PROBE plymouth hook: $(bsdtar -xOf "$ply" usr/lib/initcpio/install/plymouth 2>/dev/null | grep -v '^ *#' | tr -s ' \n' ' ' | cut -c1-1500)"
+else
+  echo "PROBE plymouth: could not download the package"
+fi
 exit 0

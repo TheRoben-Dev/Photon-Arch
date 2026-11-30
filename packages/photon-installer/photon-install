@@ -17,6 +17,7 @@
 #   HOSTNAME=photon
 #   AUTOLOGIN=no             yes: log USERNAME in at boot without a password
 #   GAMING=yes               no: leave out Steam, Game Mode and the gaming tools
+#   SPLASH=yes               no: show kernel messages instead of the boot splash
 #   NVIDIA=auto              yes or no: install the NVIDIA driver (photon-nvidia); auto looks at the graphics card
 #   TIMEZONE, XKB_LAYOUT, CONSOLE_KEYMAP, SYSTEM_LANG, FORMAT_LOCALE
 #                            default: /usr/share/photon/defaults/locale
@@ -49,7 +50,7 @@ esac
 [[ $EUID -eq 0 ]] || die "run as root: sudo photon-install"
 
 # Defaults, then the distro's locale defaults, then the config file.
-DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no; GAMING=yes; NVIDIA=auto
+DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no; GAMING=yes; NVIDIA=auto; SPLASH=yes
 XKB_LAYOUT=us; CONSOLE_KEYMAP=us; TIMEZONE=UTC; SYSTEM_LANG=en_US.UTF-8; FORMAT_LOCALE=
 ESP_SIZE=4G; KERNELS="linux-zen linux-lts"; EXTRA_PACKAGES=; KERNEL_CMDLINE_EXTRA=; REPO_BASE_URL=
 # shellcheck source=/dev/null
@@ -363,6 +364,13 @@ if [[ -f $TARGET/etc/conf.d/snapper ]]; then
   sed -i 's/^SNAPPER_CONFIGS=.*/SNAPPER_CONFIGS="root"/' "$TARGET/etc/conf.d/snapper"
 else
   install -d "$TARGET/etc/conf.d"; echo 'SNAPPER_CONFIGS="root"' > "$TARGET/etc/conf.d/snapper"
+fi
+
+# Boot splash: the theme is chosen and the initramfs rebuilt with Plymouth in
+# it (the packages built it without, before the theme could be selected).
+if [[ $SPLASH == yes && -x $TARGET/usr/bin/photon-boot-splash ]]; then
+  step "Setting up the boot splash"
+  in_target photon-boot-splash on || echo "warning: could not set up the boot splash (later: photon-boot-splash on)"
 fi
 
 step "Installing the boot loader"
