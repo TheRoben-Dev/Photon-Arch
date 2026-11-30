@@ -368,11 +368,11 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-27 · Steam sign-in in Welcome
 
-**Status:** Asked for by Roben 2026-11-30: "the welcome setup should also have an embedded Steam Sign In step for the user, themed after the OS ofc". The approach below is Claude's proposal, waiting on Roben.
+**Status:** Asked for by Roben 2026-11-30: "the welcome setup should also have an embedded Steam Sign In step for the user, themed after the OS ofc", then "yes, QR code only, or a button to \"log in later in steam\"". Built as below: the step points to the QR code and has "Log in later in Steam". Open question for Roben: Steam's own window also shows the password fields next to its QR code, and Photon cannot hide them (see "Why not truly embedded").
 
 **Rule.** Photon never asks for or sees the Steam password or a Steam Guard code. Sign-in happens in Steam's own window, so Valve's login (password, Steam Guard, QR code for the Steam app) is what the user types into.
 
-**The step.** A Photon-styled Welcome page: "Sign in to Steam", what it is for (Game Mode, the Steam library, adding Roben's apps to Steam), and one button. The button starts Steam if needed and brings its sign-in window up beside the page; the page waits, and when Steam reports an account signed in (`~/.local/share/Steam/config/loginusers.vdf` gains an account marked most recent) it shows the account name with a tick and moves on. Skip is always there, and Control Center (Gaming) offers the same later.
+**The step.** A Photon-styled Welcome page: "Sign in to Steam", what it is for (Game Mode, the Steam library, adding Roben's apps to Steam), and one button. The button starts Steam if needed and brings its sign-in window up beside the page; the page waits, and when Steam reports an account signed in (`~/.local/share/Steam/config/loginusers.vdf` gains an account marked most recent) it shows the account name with a tick and moves on. Instead of Skip, the page has "Log in later in Steam", and Control Center (Gaming) offers the same step later. The page's text and picture point to the QR code: open the Steam app on the phone and scan it.
 
 **Why not truly embedded.** Steam's sign-in is part of the Steam client: it cannot be drawn inside another app's window on Wayland, and Photon re-creating it (for example a QR code from Steam's web sign-in API, then handing the result to the client) would mean Photon holding Steam login tokens and depending on an undocumented hand-over. Not worth the risk to anyone's account.
 
