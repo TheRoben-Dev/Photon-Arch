@@ -7,6 +7,8 @@ name: Build and verify
 # Publishing happens only with the real signing key (secret
 # PHOTON_GPG_PRIVATE_KEY), and only:
 #   - push to main            -> dev
+#   - push to the work branch -> dev (Roben, 2026-11-30: test installs follow
+#     dev and get fixes as updates before a merge; remove when PR #1 merges)
 #   - nightly schedule (main) -> testing
 #   - manual run on main      -> the channel picked (dev or testing)
 # Stable is never published here; see promote.yml.
@@ -239,9 +241,11 @@ jobs:
     name: Publish
     needs: [build, verify]
     if: >-
-      needs.build.outputs.ephemeral == '0' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))
+      needs.build.outputs.ephemeral == '0' &&
+      ((github.ref == 'refs/heads/main' &&
+        (github.event_name == 'push' || github.event_name == 'schedule' ||
+         (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))) ||
+       (github.ref == 'refs/heads/claude/project-thread-sbgrva' && github.event_name == 'push'))
     runs-on: ubuntu-latest
     permissions:
       contents: write

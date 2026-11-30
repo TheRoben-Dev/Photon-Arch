@@ -205,6 +205,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Recommendation.**
 - `[photon-dev]`: every commit on `main` that passes package builds. Optional on installed systems.
+  Changed 2026-11-30 (Roben): until PR #1 merges, every push to the work branch `claude/project-thread-sbgrva` that passes build and verify is published to dev as well, so that his test install gets fixes with `pacman -Syu` (`sudo photon-channel set dev` once). Testing and stable are untouched by this.
 - `[photon-testing]`: built from `main` on demand or nightly, after packages pass `namcap`, clean-chroot builds and the ISO smoke test.
 - `[photon]` (stable): promoted **manually** by a workflow run. Promotion copies the exact signed files from testing. Nothing is rebuilt.
 - **Gate:** the upgrade acceptance test (previous stable in a VM, switch to testing, `pacman -Syu`, reboot, verify services, theme and migrations).
@@ -381,6 +382,36 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Why it matters for Game Mode.** Game Mode's "Switch to Desktop" is in Steam's menu, which needs a signed-in Steam. Signing in during Welcome, on the desktop, means the first Game Mode boot is never stuck at Steam's sign-in screen.
 
 **Not verified.** That `loginusers.vdf` is written as soon as sign-in completes (to check with a real account), and how Steam's sign-in window can be brought to the front from Welcome on Plasma 6 Wayland.
+
+### D-28 · Game Mode at 4K with the NVIDIA driver
+
+**Decision (Roben, 2026-11-30): Game Mode runs at 1080p on 4K screens with the NVIDIA driver until upstream fixes it.** No forked driver, no forked gamescope. (D-21 to D-27 are on the app integration branch.)
+
+| What was checked | Result | How |
+|---|---|---|
+| Symptom on an RTX 4070 Super, driver 620.73.04, gamescope 3.17.0, 4K TV over HDMI | Bands of garbage whenever Steam animates. Clean when Game Mode starts straight from boot, broken once the desktop has used the GPU | Roben, hardware, video |
+| Nested gamescope on the desktop | Clean | Roben, hardware |
+| HDR | Not the cause: still broken with HDR really off (gamescope display script, no HDR logo on the TV) | Roben, hardware |
+| `--force-composition` | No effect | Roben, hardware |
+| `NVreg_RegistryDwords=RMDisableNoncontigAlloc=1` | No effect on Arch's driver (clean only on the first start after boot, which is clean anyway) | Roben, hardware |
+| `-W 1920 -H 1080` | Clean, three starts from the desktop | Roben, hardware |
+| Upstream | CachyOS/gamescope-session#29: scattered scanout buffers at large modes; the fixes are an unmerged driver patch (NVIDIA/open-gpu-kernel-modules PR 1305) or an unmerged gamescope patch (PR 2348) | Read 2026-11-30 |
+
+**What Photon ships.** `photon-gamemode output auto|native|WIDTHxHEIGHT`; `auto` halves the mode when the NVIDIA driver is loaded and the screen is 2160 lines or more. `native` is there to test a new driver. Revisit when either upstream patch is released.
+
+Also found on the way: Steam turns HDR on through gamescope for every HDR-capable screen and ignores `STEAM_GAMESCOPE_HDR_SUPPORTED`. `photon-gamemode hdr off` therefore links a gamescope display script (`gamescope-sdr.lua`) that reports no HDR; verified on the same TV.
+
+### D-29 · Web browser
+
+**Decision (Roben, 2026-11-30): Zen Browser replaces Firefox.** His first choice was Orion; he asked for Zen if nobody maintains Orion on Linux.
+
+| What was checked | Result | How |
+|---|---|---|
+| Orion for Linux | Kagi ended development in October 2026; last release 0.4.3 beta; Kagi does not recommend it as a main browser, security issues stay unpatched | omgubuntu.co.uk and alternativeto.net reports, the repository README, read 2026-11-30 |
+| Orion's source | Published 2026-11-26/27 at `kagisearch/orion-linux`, Apache-2.0, one commit, "as-is", no maintainer. No releases. 6 forks, four days old; none found with releases | Repository page and piunikaweb.com report, read 2026-11-30. The fork list itself could not be read |
+| Zen Browser | Not in the Arch repositories; `zen-browser-bin` in the AUR packages the project's own release archive (MPL-2.0), 1.25b on 2026-11-29 | AUR mirror on GitHub, PKGBUILD read |
+
+**What Photon ships.** `zen-browser-bin` vendored (`packages/aur-vendored`), so updates reach users when CI rebuilds it at a new pin: slower than a browser from Arch's own repositories, which matters for security fixes. To do: a scheduled check that bumps the pin when Zen releases. `/etc/xdg/mimeapps.list` makes Zen the handler for web links and keeps PDFs, pictures, media and JSON/XML with Okular, Gwenview, Haruna and Kate, because Zen's desktop file offers to open those too. Existing installs keep Firefox until it is removed by hand (`sudo pacman -Rns firefox`); Photon does not remove packages on its own. Revisit Orion if a fork ships real releases.
 
 ### D-30 · Apple Music in Welcome: Cider recommended, Sidra as the free choice
 

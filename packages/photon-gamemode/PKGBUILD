@@ -5,15 +5,16 @@
 pkgname=photon-gamemode
 pkgver=${PHOTON_PKGVER:-0.1.0}
 pkgrel=1
+backup=('etc/xbindkeysrc')
 pkgdesc='Photon Orchestrator Game Mode: full-screen Steam session with switching and fallback'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools'
-         'gamescope-session-cachyos' 'photon-gaming')
+depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools' 'python' 'libkscreen'
+         'gamescope-session-cachyos' 'photon-gaming' 'xbindkeys')
 source=('photon-gamemode' 'photon-gamemode-session' 'photon-session-helper' 'org.photon.gamemode.policy'
-        'photon-gamemode-session.desktop' 'photon-gamemode-settle.service' 'photon-gamemode.desktop' 'photon-gamemode.tmpfiles' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'photon-gamemode-session.desktop' 'photon-gamemode-settle.service' 'photon-gamemode.desktop' 'photon-gamemode.tmpfiles' 'xbindkeysrc' 'gamescope-sdr.lua' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -24,6 +25,9 @@ package() {
   install -Dm644 photon-gamemode-session.desktop "$pkgdir/usr/share/wayland-sessions/photon-gamemode.desktop"
   install -Dm644 photon-gamemode.desktop "$pkgdir/usr/share/applications/photon-gamemode.desktop"
   install -Dm644 photon-gamemode.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/photon-gamemode.conf"
+  # Read by the vendored gamescope-xbindkeys.service (Game Mode only).
+  install -Dm644 gamescope-sdr.lua "$pkgdir/usr/lib/photon/gamescope-sdr.lua"
+  install -Dm644 xbindkeysrc "$pkgdir/etc/xbindkeysrc"
   # On for every user, like "systemctl --global enable".
   local u=$pkgdir/usr/lib/systemd/user
   install -Dm644 photon-gamemode-settle.service "$u/photon-gamemode-settle.service"

@@ -16,7 +16,9 @@ depends=(
   # Plasma (Wayland) and its login manager
   'plasma-meta' 'plasma-login-manager' 'qt6-multimedia-ffmpeg'
   # Everyday applications
-  'dolphin' 'konsole' 'kate' 'ark' 'gwenview' 'okular' 'kcalc' 'firefox'
+  'dolphin' 'konsole' 'kate' 'ark' 'gwenview' 'okular' 'kcalc'
+  # Web browser: Zen (vendored from the AUR, D-29). Not Firefox.
+  'zen-browser-bin'
   # Roben's apps (packages/*-bin) and a stock player for opening media files,
   # until Lightcone can be handed a file (docs/upstream-requests/lightcone.md)
   'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'
@@ -41,11 +43,13 @@ depends=(
   # Base tools
   'xdg-desktop-portal' 'xdg-desktop-portal-kde' 'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
 )
-source=('providers.txt' 'LICENSE')
-sha256sums=('SKIP' 'SKIP')
+source=('providers.txt' 'mimeapps.list' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  # Default applications (web browser and what the browser must not take over).
+  install -Dm644 mimeapps.list "$pkgdir/etc/xdg/mimeapps.list"
   # Provider choices that must be explicit install targets; read by the ISO
   # build and by the installer.
   install -Dm644 providers.txt "$pkgdir/usr/share/photon/defaults/desktop-providers"

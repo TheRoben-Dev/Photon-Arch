@@ -123,7 +123,7 @@ If the screen stays black after the boot menu, pick the **safe graphics** entry 
 - [ ] `cat /etc/os-release` says Photon Orchestrator with the build's version.
 - [ ] `photon-channel list` shows `stable` selected; `photon-migrate --status` shows nothing pending.
 - [ ] `sudo -n true` works (no password in the live session).
-- [ ] Network is up (NetworkManager applet), Firefox opens a page.
+- [ ] Network is up (NetworkManager applet), Zen (the web browser) opens a page.
 - [ ] `systemctl --failed` is empty.
 - [ ] Safe graphics entry also reaches the desktop.
 
@@ -169,6 +169,7 @@ Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPl
 
 - [ ] "Game Mode" in the application menu logs out of Plasma and Steam's full-screen UI appears, without a password.
 - [ ] Steam's power menu, "Switch to Desktop", returns to Plasma without a password. Logging out of Plasma afterwards shows the greeter.
+- [ ] Ctrl+Alt+Backspace in Game Mode returns to Plasma, also on Steam's sign-in screen (the power menu there has no "Switch to Desktop").
 - [ ] Power off while in Game Mode: the next boot starts the desktop.
 - [ ] `photon-gamemode boot game`, reboot: Game Mode starts. `photon-gamemode boot desktop` undoes it.
 - [ ] A game starts in Game Mode and on the desktop; the MangoHud overlay shows from Steam's performance menu.

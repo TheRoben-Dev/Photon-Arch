@@ -4,7 +4,7 @@ Game Mode: a full-screen Steam session (gamescope) next to the Plasma desktop (M
 
 ```
 photon-gamemode switch game      # also "Game Mode" in the application menu
-photon-gamemode switch desktop   # same as Steam's "Switch to Desktop"
+photon-gamemode switch desktop   # leave Game Mode; also Ctrl+Alt+Backspace inside Game Mode, or from a text console (Ctrl+Alt+F3)
 photon-gamemode boot game        # start in Game Mode at every boot
 photon-gamemode boot desktop     # default
 photon-gamemode status
