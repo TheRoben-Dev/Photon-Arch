@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "AirPods",
+        "Description": "Battery for each AirPod and the case, ear detection and noise control",
+        "Icon": "audio-headphones",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "AirPods,Beats,Apple,headphones,battery,noise cancellation,transparency,adaptive,LibrePods,Bluetooth",
+    "X-KDE-System-Settings-Parent-Category": "bluetooth",
+    "X-KDE-Weight": 60,
+    "X-Photon-Section": "apple-devices",
+    "X-Photon-Order": 30
+}

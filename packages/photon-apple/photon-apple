@@ -22,6 +22,9 @@ symbols. iCloud, AirPods, the iPad display and AirDrop follow.
   photon-apple icloud enable|disable drive|photos
   photon-apple icloud disconnect         sign out, unmount, remove the remotes
   photon-apple icloud check              notify when the sign-in needs renewing
+  photon-apple airpods status --json     paired AirPods, battery, features on or off
+  photon-apple airpods on|off            LibrePods: battery per bud, ear detection,
+                                         noise control (installs it on first use)
 
 System changes go through /usr/lib/photon/photon-apple-root with pkexec.
 """
@@ -511,9 +514,86 @@ def cmd_icloud(argv):
         die("icloud status|calendars add|connect APPLE_ID|code CODE|enable|disable drive|photos|disconnect|check", 2)
 
 
+# ---------- AirPods (D-25 part 3) ----------
+BT_CONF = Path("/etc/bluetooth/main.conf")
+BT_MARK = "# photon-apple: AirPods features (D-25)"
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+WP_DROPIN = CONFIG_HOME / "wireplumber/wireplumber.conf.d/51-photon-airpods.conf"
+AUTOSTART = CONFIG_HOME / "autostart/librepods.desktop"
+WP_CONF = """# Written by photon-apple (AirPods features, D-25). LibrePods' media controls
+# need a stand-in AVRCP player in WirePlumber.
+monitor.bluez.properties = {
+  bluez5.dummy-avrcp-player = true
+}
+"""
+
+
+def bluez_devices():
+    """Paired Bluetooth devices from BlueZ, with battery where it reports one."""
+    r = subprocess.run(["busctl", "--json=short", "call", "org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
+                        "GetManagedObjects"], capture_output=True, text=True)
+    if r.returncode or not r.stdout.strip():
+        return []
+    objs = json.loads(r.stdout)["data"][0]
+    out = []
+    for path, ifaces in objs.items():
+        dev = ifaces.get("org.bluez.Device1")
+        if not dev:
+            continue
+        val = lambda d, k, default=None: (d.get(k) or {}).get("data", default)
+        bat = ifaces.get("org.bluez.Battery1")
+        out.append({"path": path, "name": val(dev, "Alias") or val(dev, "Name") or "", "address": val(dev, "Address", ""),
+                    "paired": bool(val(dev, "Paired", False)), "connected": bool(val(dev, "Connected", False)),
+                    "battery": val(bat, "Percentage") if bat else None})
+    return out
+
+
+def is_airpods(d):
+    return re.search(r"(?i)airpods|beats", d["name"]) is not None
+
+
+def cmd_airpods(argv):
+    sub = argv[0] if argv else ""
+    if sub == "status":
+        pods = [d for d in bluez_devices() if is_airpods(d) and d["paired"]]
+        status = {
+            "featuresOn": BT_MARK in read(BT_CONF),
+            "librepodsInstalled": have("librepods"),
+            "running": subprocess.run(["pgrep", "-x", "librepods"], capture_output=True).returncode == 0,
+            "airpods": pods,
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "on":
+        if not have("librepods"):
+            as_root("install", "airpods")
+        if BT_MARK not in read(BT_CONF):
+            as_root("airpods", "on")
+        WP_DROPIN.parent.mkdir(parents=True, exist_ok=True)
+        WP_DROPIN.write_text(WP_CONF)
+        AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
+        AUTOSTART.write_text(Path("/usr/share/applications/librepods.desktop").read_text()
+                             + "X-GNOME-Autostart-enabled=true\nX-KDE-autostart-phase=2\n")
+        subprocess.run(["systemctl", "--user", "try-restart", "wireplumber.service"], capture_output=True)
+        if subprocess.run(["pgrep", "-x", "librepods"], capture_output=True).returncode != 0:
+            subprocess.Popen(["librepods"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        print("AirPods features on. Pair your AirPods again once (forget them in Bluetooth first), so they see the change.")
+    elif sub == "off":
+        subprocess.run(["pkill", "-x", "librepods"], capture_output=True)
+        for f in (WP_DROPIN, AUTOSTART):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        subprocess.run(["systemctl", "--user", "try-restart", "wireplumber.service"], capture_output=True)
+        if BT_MARK in read(BT_CONF):
+            as_root("airpods", "off")
+    else:
+        die("airpods status [--json]|on|off", 2)
+
+
 COMMANDS = {
     "devices": cmd_devices, "detect": cmd_detect, "status": cmd_status, "keyboard": cmd_keyboard,
-    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad, "icloud": cmd_icloud,
+    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad, "icloud": cmd_icloud, "airpods": cmd_airpods,
 }
 
 if __name__ == "__main__":

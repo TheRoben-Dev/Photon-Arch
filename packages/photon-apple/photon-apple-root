@@ -4,7 +4,8 @@
 #
 #   photon-apple-root keyboard KEY=VALUE...   hid_apple options, now and at boot
 #   photon-apple-root mac-shortcuts on|off    the keyd remap
-#   photon-apple-root install pim|rclone      packages for iCloud, on demand
+#   photon-apple-root airpods on|off          BlueZ DeviceID for LibrePods
+#   photon-apple-root install pim|rclone|airpods  optional parts, on demand
 set -euo pipefail
 umask 022
 
@@ -81,14 +82,43 @@ install_feature() {
   case ${1:-} in
     pim) pkgs=(akonadi kdepim-runtime kdepim-addons merkuro) ;;
     rclone) pkgs=(rclone fuse3) ;;
-    *) die 'install pim|rclone' ;;
+    airpods) pkgs=(librepods) ;;
+    *) die 'install pim|rclone|airpods' ;;
   esac
   pacman -S --needed --noconfirm "${pkgs[@]}" || die "could not install ${pkgs[*]}"
 }
 
+# AirPods' own protocol answers only to a device that says it is Apple's:
+# BlueZ's DeviceID (LibrePods' instructions). BlueZ has no drop-in folder for
+# main.conf, so the line goes in with a marker line above it and comes out the
+# same way.
+BT_CONF=${PHOTON_APPLE_BT_CONF:-/etc/bluetooth/main.conf}
+MARK='# photon-apple: AirPods features (D-25). Remove both lines, or switch off in Control Center.'
+airpods() {
+  [[ -f $BT_CONF ]] || die "missing $BT_CONF"
+  # Always start from a file without Photon's lines.
+  awk -v m="$MARK" '$0 == m { skip = 1; next } skip { skip = 0; next } { print }' "$BT_CONF" > "$BT_CONF.tmp"
+  case ${1:-} in
+    on)
+      if grep -qE '^[[:space:]]*DeviceID[[:space:]]*=' "$BT_CONF.tmp"; then
+        rm -f "$BT_CONF.tmp"; die "$BT_CONF already sets its own DeviceID; not changing it"
+      fi
+      awk -v m="$MARK" '{ print } /^\[General\][[:space:]]*$/ && !done { print m; print "DeviceID = bluetooth:004C:0000:0000"; done = 1 }' \
+        "$BT_CONF.tmp" > "$BT_CONF.new"
+      grep -qxF "$MARK" "$BT_CONF.new" || { rm -f "$BT_CONF.tmp" "$BT_CONF.new"; die "no [General] section in $BT_CONF"; }
+      mv "$BT_CONF.new" "$BT_CONF"; rm -f "$BT_CONF.tmp"
+      ;;
+    off) mv "$BT_CONF.tmp" "$BT_CONF" ;;
+    *) rm -f "$BT_CONF.tmp"; die 'airpods on|off' ;;
+  esac
+  chmod 644 "$BT_CONF"
+  $SYSTEMCTL try-restart bluetooth.service >/dev/null 2>&1 || true
+}
+
 case ${1:-} in
   keyboard) shift; keyboard "$@" ;;
+  airpods) shift; airpods "$@" ;;
   install) shift; install_feature "$@" ;;
   mac-shortcuts) shift; mac_shortcuts "$@" ;;
-  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | install pim|rclone' ;;
+  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | airpods on|off | install pim|rclone|airpods' ;;
 esac
