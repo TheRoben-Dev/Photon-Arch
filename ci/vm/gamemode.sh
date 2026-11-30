@@ -38,6 +38,8 @@ for b in steam gamescope mangohud gamemoderun umu-run protontricks start-gamesco
   command -v "$b" >/dev/null || fail "$b is not installed"
 done
 grep -qs "photon-gamemode switch desktop" /etc/xbindkeysrc || fail "the Game Mode exit hotkey is not configured"
+as_user photon-gamemode status | grep -q "^output:" || fail "photon-gamemode status does not run"
+[[ -e /usr/lib/photon/gamescope-sdr.lua ]] || fail "the HDR-off display script is missing"
 # The system Proton (D-20).
 sysproton=/usr/share/steam/compatibilitytools.d/proton-ge-custom
 [[ -x $sysproton/proton ]] || fail "the system Proton is not installed in $sysproton"

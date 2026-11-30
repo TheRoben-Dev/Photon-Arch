@@ -168,7 +168,7 @@ case ${1:-status} in
          set_conf OUTPUT "$2" ;;
     esac
     v=$(output_effective)
-    echo "Game Mode output: $2 (here: ${v:-the display's own mode}). Applies the next time Game Mode starts." ;;
+    echo "Game Mode output: $2 (here: ${v:-native}). Applies the next time Game Mode starts." ;;
   settle)
     # Run at the start of every Plasma session (photon-gamemode-settle.service).
     in_game_mode && exit 0
