@@ -33,6 +33,10 @@ elif [[ -L $gs_scripts/photon-hdr.lua ]]; then
   unlink "$gs_scripts/photon-hdr.lua"
 fi
 
+# Decky Loader (plugins), unless switched off with "photon-gamemode decky off".
+# Never in the way of the session: a failure is only logged.
+photon-gamemode decky --start || echo "photon-gamemode: Decky Loader was not started" >&2
+
 # gamescope writes this file once it is up. Then the start counts as good.
 (
   for _ in $(seq 90); do
@@ -42,6 +46,7 @@ fi
 ) &
 
 start-gamescope-session
+photon-gamemode decky --stop
 
 if [[ -e $marker ]]; then
   echo "photon-gamemode: gamescope did not come up; the next login is the desktop" >&2

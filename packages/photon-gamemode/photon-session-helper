@@ -1,11 +1,13 @@
 #!/usr/bin/bash
 # Root helper for Game Mode switching, started through pkexec (polkit action
 # org.photon.gamemode.session, which needs no password). It writes the login
-# manager's autologin settings and nothing else:
+# manager's autologin settings, and starts or stops Decky Loader:
 #
 #   to-game     next login: Game Mode, as the calling user, without the greeter
 #   to-desktop  next login: Plasma (the automatic re-login stays as it is)
 #   settle      next login: Plasma, and remove what to-game added
+#   decky-start start Decky Loader (plugin_loader.service) for the calling user
+#   decky-stop  stop it
 #
 # Any local user may run it, so it takes one fixed word, never a file name or
 # a session name, and it only ever names the caller as the autologin user.
@@ -26,6 +28,26 @@ for s in $(loginctl show-user "$uid" -p Sessions --value 2>/dev/null); do
   if [[ $(loginctl show-session "$s" -p Seat --value 2>/dev/null) == seat0 ]]; then local_session=yes; fi
 done
 [[ $local_session == yes ]] || die "the caller has no session on this computer's screen"
+
+case $action in
+  decky-start)
+    systemctl cat plugin_loader.service >/dev/null 2>&1 || die "Decky Loader is not installed"
+    home=$(getent passwd "$uid" | cut -d: -f6)
+    [[ $home == /* ]] || die "the caller has no home directory"
+    # The caller made these (photon-gamemode); root creates nothing in a home.
+    for d in "$home/homebrew" "$home/homebrew/services"; do
+      [[ -d $d && ! -L $d && $(stat -c %u "$d") == "$uid" ]] || die "$d is not the caller's own directory"
+    done
+    install -d -m 755 /run/decky-loader
+    tmp=$(mktemp /run/decky-loader/env.XXXXXX)
+    printf '%s\n' "UNPRIVILEGED_USER=$user" "UNPRIVILEGED_PATH=$home/homebrew" "PRIVILEGED_PATH=$home/homebrew" > "$tmp"
+    chmod 644 "$tmp"; mv "$tmp" /run/decky-loader/env
+    systemctl restart --no-block plugin_loader.service
+    exit 0 ;;
+  decky-stop)
+    systemctl stop --no-block plugin_loader.service 2>/dev/null || true
+    exit 0 ;;
+esac
 
 dm=$(systemctl show -p Id --value display-manager.service 2>/dev/null || true)
 case ${dm%.service} in
@@ -58,5 +80,5 @@ case $action in
     # there when it started (see photon-gamemode.tmpfiles).
     write "$login_file" '# Written by photon-gamemode. Empty: no automatic re-login.'
     write "$session_file" '[Autologin]' 'Session=plasma.desktop' ;;
-  *) die "usage: photon-session-helper to-game|to-desktop|settle" ;;
+  *) die "usage: photon-session-helper to-game|to-desktop|settle|decky-start|decky-stop" ;;
 esac

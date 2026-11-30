@@ -100,6 +100,21 @@ else
   (( tried > 0 )) || fail "Plasma restarted but the Game Mode session never ran"
 fi
 
+# Decky Loader (D-33): on by default, and the packaged loader really starts
+# for this user through the same helper Game Mode uses.
+[[ $(as_user photon-gamemode decky --get) == on ]] || fail "Decky Loader is not on by default"
+as_user photon-gamemode decky --start || fail "photon-gamemode decky --start failed"
+for _ in $(seq 30); do ss -ltn 2>/dev/null | grep -q ':1337 ' && break; sleep 1; done
+if ! ss -ltn 2>/dev/null | grep -q ':1337 '; then
+  { cat /run/decky-loader/env; journalctl -b --no-pager -n 30 -u plugin_loader.service; } 2>&1 | dump
+  fail "Decky Loader did not start (nothing listens on port 1337)"
+fi
+[[ -d $home/homebrew/plugins ]] || fail "~/homebrew/plugins is missing"
+say "INFO gamemode: $(as_user photon-gamemode status | grep '^decky:')"
+as_user photon-gamemode decky --stop
+as_user photon-gamemode decky off >/dev/null; [[ $(as_user photon-gamemode decky --get) == off ]] || fail "decky off did not stick"
+as_user photon-gamemode decky on >/dev/null; [[ $(as_user photon-gamemode decky --get) == on ]] || fail "decky on did not stick"
+
 # Back on the desktop with normal login settings.
 sleep 5
 pgrep -u "$user" -x kwin_wayland >/dev/null || fail "kwin is not running after the round trip"

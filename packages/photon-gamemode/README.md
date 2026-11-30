@@ -41,7 +41,13 @@ If gamescope does not come up (driver problem, missing Vulkan), the session ends
 - `steam-set-session`, which any local user can run as root, rejects session names that could add lines to the login manager's configuration.
 - No dependency on `jupiter-hw-support` (Steam Deck hardware scripts).
 
+## Decky Loader
+
+On by default (D-33). The session makes `~/homebrew` and Steam's `.cef-enable-remote-debugging` file, then asks the helper to start `plugin_loader.service` (package `decky-loader`) for its user, and stops it when Game Mode ends. `photon-gamemode decky off` switches it off; the desktop then offers to turn it back on at each login until answered with "Keep it off".
+
 ## Security notes
+
+The helper also starts Decky Loader for the caller without a password. Decky runs as root and loads plugins from `~/homebrew/plugins`, so this gives the user's programs a way to root. See `packages/aur-vendored/decky-loader/README.md`.
 
 The polkit action allows any local user, because the callers are user services and the session start, which polkit does not treat as an active session. The helper therefore accepts only three fixed words, requires the caller to have a login session on this computer's screen, and can only ever name the caller as the autologin user.
 

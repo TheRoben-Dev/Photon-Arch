@@ -337,3 +337,24 @@ Also found on the way: Steam turns HDR on through gamescope for every HDR-capabl
 | Other outside sources at update time | None: the vendored packages (`packages/aur-vendored`, `packages/*-bin`) fetch their sources in CI, not on the user's machine | `ci/build-vendored.sh` |
 
 Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's mirrors, which an update needs by definition; Flatpak remotes, which `pacman -Syu` does not touch.
+
+### D-33 · Decky Loader in Game Mode
+
+**Decision (Roben, 2026-11-30): Decky Loader is part of Game Mode and on by default; if it is found switched off, Photon suggests turning it on.**
+
+| What was checked | Result | How |
+|---|---|---|
+| Upstream install | An installer script that downloads the loader to `~/homebrew/services`, writes `/etc/systemd/system/plugin_loader.service` (root, enabled at boot) and creates `.cef-enable-remote-debugging` in Steam's folder | `SteamDeckHomebrew/decky-installer`, `cli/install_release.sh`, read 2026-11-30 |
+| Packages | Not in the Arch repositories. AUR `decky-loader-bin` is at 3.1.3 (2025-02); upstream is at 3.3.1 | AUR mirror; upstream tags |
+| License | GPL-2.0 | `LICENSE` in the repository |
+| How the loader finds its user and folder | Environment: `UNPRIVILEGED_USER`, `UNPRIVILEGED_PATH`, `PRIVILEGED_PATH` | `backend/decky_loader/localplatform/localplatformlinux.py` |
+| Self-update | Replaces `PluginLoader` in its working directory and, unless `KEEP_SYSTEMD_SERVICE=1`, the unit in `/etc`; restarts the unit named `plugin_loader` | `backend/decky_loader/updater.py` |
+| Steam's side | Decky talks to Steam's CEF debugger on localhost:8080, which Steam opens when the marker file exists at its start | `backend/decky_loader/injector.py`, the installer |
+| Does the packaged loader start on Photon | Checked in the install test: started through the Game Mode helper, must listen on port 1337 | `ci/vm/gamemode.sh` |
+
+**What Photon ships.** Package `decky-loader` in `[photon]` (D-32), a dependency of `photon-gamemode`: upstream's release binary, pinned, in `/usr/lib/decky-loader`, and a unit with upstream's name that is not enabled. The Game Mode session creates `~/homebrew` and the marker file and starts the service for its user through `photon-session-helper`; it stops when Game Mode ends. `photon-gamemode decky on|off` is the switch. When it is off, each desktop login shows a notification with "Turn on" and "Keep it off"; the second one ends the asking until Decky is turned on and off again.
+
+**Differences from upstream, on purpose.** The root service runs the binary from `/usr/lib`, not from the user's folder, and Decky updates come with OS updates; "Update Decky" inside Decky does nothing. Plugins still come from Decky's store at the user's request.
+
+**Open.** Not yet seen on hardware: that Steam picks the marker file up on its very first start (Steam's folder does not exist before; the session keeps trying for ten minutes), and the Decky menu itself. Decky runs as root and loads plugins from the user's folder, so the user's programs can become root without a password; that is Decky's design and Roben's choice. A Control Center switch belongs to the apps work.
+

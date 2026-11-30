@@ -11,6 +11,7 @@ AUR packages the distro depends on: copied here at a pinned AUR commit, built in
 | `proton-ge-custom-bin` | The system Proton (D-20): GE-Proton's release archive, installed where Steam and umu find it. **Modified**: see its `PKGBUILD` header | <https://github.com/GloriousEggroll/proton-ge-custom> |
 | `zen-browser-bin` | The web browser (D-29): Zen's official release archive. Unmodified | <https://github.com/zen-browser/desktop> |
 | `fluxer` | Chat and voice (D-31). Not from the AUR: Fluxer's own signed Arch package, verified and repacked, so Fluxer's repository is never configured on a user's system (D-32) | <https://github.com/fluxerapp/fluxer> |
+| `decky-loader` | Plugins in Game Mode (D-33). Not from the AUR (outdated there): upstream's release binary with Photon's unit | <https://github.com/SteamDeckHomebrew/decky-loader> |
 
 Each directory holds the `PKGBUILD` (unmodified unless `VENDOR` says otherwise) and a `VENDOR` file with the upstream commit it came from. Sources are pinned by tag and checksum inside the PKGBUILD.
 
