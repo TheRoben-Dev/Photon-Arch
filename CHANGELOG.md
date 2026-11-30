@@ -13,6 +13,7 @@ All notable changes to this project. Newest first.
 - AirPods (part 3): LibrePods built for Photon; one switch on the "AirPods" page turns on battery per bud and case, ear detection and noise control (BlueZ and WirePlumber set up, undone when switched off).
 - iPad as a second screen (part 4): KDE's virtual monitor at the iPad's resolution over VNC, home network only, with the address and password on the "iPad as a Display" page.
 - AirDrop & File Sharing (part 5): LocalSend in one click for sharing both ways; experimental AirDrop receiving through opendrop-rs (built for Photon) on a Wi-Fi adapter that can do it and is not the one the PC is online with.
+- Apple Music: an "Apple Music" page installs Cider (paid, by Cider Collective) from Flathub in one click; Photon does not ship it.
 - Control Center page "Magic Keyboard & Trackpad" (`kcm_photon_apple_keyboard`, section "Apple devices"), with Mac-style trackpad defaults in one click.
 
 ### M8: NVIDIA and real hardware (started 2026-11-30)
