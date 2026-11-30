@@ -18,9 +18,8 @@ source=('photon-krunner' 'photon-krunner.desktop' 'org.photon.krunner.service'
         'photon-scanline.desktop' 'photon-luma.desktop' 'photon-servicemenu'
         'photon-app-updates' 'photon-app-updates.hook' 'photon-app-updates.path' 'photon-app-updates.service'
         'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE'
-        'spectacle-off.kglobalshortcutsrc'
         'photon-nightgrid-autostart.desktop')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   local lib="$pkgdir/usr/lib/photon" units="$pkgdir/usr/lib/systemd/user"
@@ -33,7 +32,6 @@ package() {
 
   # Screening brings its own Print shortcuts. While Spectacle is still
   # installed (plasma-meta), its keys are unbound so Print goes to Screening.
-  install -Dm644 spectacle-off.kglobalshortcutsrc "$pkgdir/etc/xdg/kglobalshortcutsrc"
   # Global shortcuts (kglobalaccel reads this directory)
   install -Dm644 -t "$pkgdir/usr/share/kglobalaccel" \
     photon-nightgrid.desktop photon-lightcone.desktop photon-savefile.desktop

@@ -12,9 +12,8 @@ Its contract is the Screening repo's `docs/INTEGRATION.md`.
   packaged marker that turns its updater off. Photon adds nothing to those.
 - System defaults (`/etc/xdg/screening/screening.conf`): none. Screening's own
   defaults apply (screenshots in ~/Pictures/Screenshots, editor after capture).
-- Spectacle: comes with `plasma-meta`. Until it is no longer installed,
-  `spectacle-off.kglobalshortcutsrc` (installed as `/etc/xdg/kglobalshortcutsrc`)
-  unbinds its keys so Print goes to Screening.
+- Spectacle: not installed (`photon-desktop` lists Plasma's parts without it,
+  and migration 0005 removes it from older installs), so Print is Screening's.
 - CI (`ci/vm/integrations.sh`): the package and its files are installed,
   `screening --version` works, the D-Bus service activates and answers
   `Version` and `Backend`, and which component holds Print is logged.
