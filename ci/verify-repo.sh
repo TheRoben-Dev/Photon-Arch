@@ -104,8 +104,9 @@ check "photon-apple icloud status is JSON" bash -c "photon-apple icloud status -
 check "photon-apple icloud refuses a bad code" bash -c "! photon-apple icloud code 12 2>/dev/null"
 check "AirPods: BlueZ DeviceID goes in under [General] and comes out again" bash -c "printf '[General]\\n#Name = x\\n[Policy]\\n' > $f/bt.conf && cp $f/bt.conf $f/bt.orig && PHOTON_APPLE_BT_CONF=$f/bt.conf PHOTON_APPLE_SYSTEMCTL=true /usr/lib/photon/photon-apple-root airpods on && grep -qx 'DeviceID = bluetooth:004C:0000:0000' $f/bt.conf && PHOTON_APPLE_BT_CONF=$f/bt.conf PHOTON_APPLE_SYSTEMCTL=true /usr/lib/photon/photon-apple-root airpods off && [[ \"\$(<$f/bt.conf)\" == \"\$(<$f/bt.orig)\" ]]"
 pacman -S --noconfirm --needed krfb >/dev/null 2>&1 || true
-krfb-virtualmonitor --help 2>&1 | sed 's/^/  krfb-virtualmonitor: /' | head -n 30
-check "krfb-virtualmonitor takes the options photon-apple uses" bash -c 'h=$(krfb-virtualmonitor --help 2>&1); for o in --name --resolution --scale --password --port; do grep -q -- "$o" <<<"$h" || { echo "missing $o" >&2; exit 1; }; done'
+# A Qt GUI program: give it the offscreen platform, there is no display here.
+(QT_QPA_PLATFORM=offscreen krfb-virtualmonitor --help 2>&1 || true) | sed 's/^/  krfb-virtualmonitor: /' | head -n 30
+check "krfb-virtualmonitor takes the options photon-apple uses" bash -c 'h=$(QT_QPA_PLATFORM=offscreen krfb-virtualmonitor --help 2>&1); for o in --name --resolution --scale --password --port; do grep -q -- "$o" <<<"$h" || { echo "missing $o" >&2; exit 1; }; done'
 check "AirDrop refuses an adapter that does not exist" bash -c "! /usr/lib/photon/photon-apple-root airdrop start nosuchwifi 2>/dev/null"
 check "photon-apple airdrop status is JSON" bash -c "photon-apple airdrop status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"running\"] is False'"
 check "Control Center section file installed" python3 -c "import json; assert json.load(open('/usr/share/photon/control-center/sections/apple-devices.json'))['title']"
