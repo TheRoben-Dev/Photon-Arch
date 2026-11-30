@@ -300,3 +300,15 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **What Photon ships.** `photon-gamemode output auto|native|WIDTHxHEIGHT`; `auto` halves the mode when the NVIDIA driver is loaded and the screen is 2160 lines or more. `native` is there to test a new driver. Revisit when either upstream patch is released.
 
 Also found on the way: Steam turns HDR on through gamescope for every HDR-capable screen and ignores `STEAM_GAMESCOPE_HDR_SUPPORTED`. `photon-gamemode hdr off` therefore links a gamescope display script (`gamescope-sdr.lua`) that reports no HDR; verified on the same TV.
+
+### D-29 · Web browser
+
+**Decision (Roben, 2026-11-30): Zen Browser replaces Firefox.** His first choice was Orion; he asked for Zen if nobody maintains Orion on Linux.
+
+| What was checked | Result | How |
+|---|---|---|
+| Orion for Linux | Kagi ended development in October 2026; last release 0.4.3 beta; Kagi does not recommend it as a main browser, security issues stay unpatched | omgubuntu.co.uk and alternativeto.net reports, the repository README, read 2026-11-30 |
+| Orion's source | Published 2026-11-26/27 at `kagisearch/orion-linux`, Apache-2.0, one commit, "as-is", no maintainer. No releases. 6 forks, four days old; none found with releases | Repository page and piunikaweb.com report, read 2026-11-30. The fork list itself could not be read |
+| Zen Browser | Not in the Arch repositories; `zen-browser-bin` in the AUR packages the project's own release archive (MPL-2.0), 1.25b on 2026-11-29 | AUR mirror on GitHub, PKGBUILD read |
+
+**What Photon ships.** `zen-browser-bin` vendored (`packages/aur-vendored`), so updates reach users when CI rebuilds it at a new pin: slower than a browser from Arch's own repositories, which matters for security fixes. To do: a scheduled check that bumps the pin when Zen releases. `/etc/xdg/mimeapps.list` makes Zen the handler for web links and keeps PDFs, pictures, media and JSON/XML with Okular, Gwenview, Haruna and Kate, because Zen's desktop file offers to open those too. Existing installs keep Firefox until it is removed by hand (`sudo pacman -Rns firefox`); Photon does not remove packages on its own. Revisit Orion if a fork ships real releases.

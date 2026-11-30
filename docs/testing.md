@@ -123,7 +123,7 @@ If the screen stays black after the boot menu, pick the **safe graphics** entry 
 - [ ] `cat /etc/os-release` says Photon Orchestrator with the build's version.
 - [ ] `photon-channel list` shows `stable` selected; `photon-migrate --status` shows nothing pending.
 - [ ] `sudo -n true` works (no password in the live session).
-- [ ] Network is up (NetworkManager applet), Firefox opens a page.
+- [ ] Network is up (NetworkManager applet), Zen (the web browser) opens a page.
 - [ ] `systemctl --failed` is empty.
 - [ ] Safe graphics entry also reaches the desktop.
 
