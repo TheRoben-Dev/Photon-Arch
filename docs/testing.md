@@ -107,7 +107,7 @@ x86_64 is emulated on an M-series Mac, so it is slow: expect minutes to reach th
 | Architecture | x86_64, system `q35` |
 | CPU | Default, 4 to 6 cores, "Force multicore" on |
 | Memory | 6144 MB or more (the live system lives in RAM) |
-| Boot | UEFI on (the ISO has no BIOS boot, D-19) |
+| Boot | UEFI on (the ISO has no BIOS boot), Secure Boot off: the ISO is not signed yet (D-19) |
 | Display | `virtio-vga` or `virtio-gpu-pci`. Leave GPU acceleration off at first |
 | Drive | The ISO as a removable CD/DVD (USB or IDE interface); a 40 GB VirtIO disk for the installer from M3 |
 | Network | Shared network, `virtio-net-pci` |

@@ -94,7 +94,7 @@ Decisions are in DECISIONS.md. Other open items:
 - AUR and Arch wiki pages could not be read from the planning environment. M1 CI runs in an Arch container with real mirrors, which removes this limit for package facts.
 - Default video player while Lightcone does not exist (M2).
 - Disk encryption option in the installer (M3).
-- Secure Boot (after v0.1, D-19).
+- Secure Boot: planned in D-19 (own keys with sbctl on the installed system, then a shim for the ISO). Until then install with Secure Boot off. In or after v0.1: Roben's call.
 - Whether stable pins Arch to a dated snapshot (D-13).
 
 ## After v0.1
