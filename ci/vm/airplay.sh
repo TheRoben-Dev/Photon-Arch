@@ -42,8 +42,13 @@ done
 wait_for 60 test -e /var/lib/photon/airplay-firewall-v2 || { journalctl -b --no-pager -u photon-airplay-firewall -n 8 | dump; fail "the firewall step did not finish"; }
 firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1 || fail "AirPlay is not in the home zone"
 firewall-cmd --zone=public --query-service=photon-airplay >/dev/null 2>&1 && fail "AirPlay is open in the public zone"
-rules=$(firewall-cmd --get-active-zones 2>/dev/null | tr '\n' ' ')
-[[ $rules == *home* ]] || fail "no network is in the home zone: $rules"
+# On a later boot the mark is already there, and NetworkManager may not have
+# brought the connection (and with it the zone) up yet: give it time.
+home_active() { firewall-cmd --get-active-zones 2>/dev/null | grep -q '^home'; }
+wait_for 45 home_active || {
+  nmcli -t -f NAME,DEVICE,STATE,connection.zone connection show --active 2>&1 | dump
+  fail "no network is in the home zone: $(firewall-cmd --get-active-zones 2>/dev/null | tr '\n' ' ')"
+}
 # Remote login (D-23): installed, off, no root logins, and SSH is not open
 # outside the home network.
 command -v sshd >/dev/null || fail "openssh is not installed"
