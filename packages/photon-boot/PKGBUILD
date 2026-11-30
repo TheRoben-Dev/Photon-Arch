@@ -11,9 +11,9 @@ arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('limine' 'limine-mkinitcpio-hook' 'limine-snapper-sync' 'mkinitcpio' 'efibootmgr'
-         'btrfs-progs' 'snapper' 'snap-pac' 'inotify-tools' 'photon-settings')
-source=('mkinitcpio-photon.conf' 'limine-photon.conf' 'snapper-root' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+         'btrfs-progs' 'snapper' 'snap-pac' 'inotify-tools' 'photon-settings' 'sbctl' 'diffutils')
+source=('mkinitcpio-photon.conf' 'limine-photon.conf' 'snapper-root' 'photon-secureboot' 'photon-secureboot-fallback' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -23,5 +23,8 @@ package() {
   install -Dm644 mkinitcpio-photon.conf "$pkgdir/etc/mkinitcpio.conf.d/10-photon.conf"
   install -Dm644 limine-photon.conf "$pkgdir/etc/limine-entry-tool.d/10-photon.conf"
   # Template for /etc/snapper/configs/root; the installer copies it.
+  # Secure Boot with own keys (D-19): off until "photon-secureboot setup".
+  install -Dm755 photon-secureboot "$pkgdir/usr/bin/photon-secureboot"
+  install -Dm755 photon-secureboot-fallback "$pkgdir/usr/lib/photon/photon-secureboot-fallback"
   install -Dm644 snapper-root "$pkgdir/usr/share/photon/defaults/snapper-root"
 }
