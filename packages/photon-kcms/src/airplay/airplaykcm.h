@@ -34,6 +34,7 @@ class AirplayKcm : public KQuickConfigModule
     Q_PROPERTY(bool firewall READ firewall NOTIFY stateChanged)
     Q_PROPERTY(int screenPairedDevices READ screenPairedDevices NOTIFY stateChanged)
     Q_PROPERTY(QString effectivePin READ effectivePin NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList networks READ networks NOTIFY stateChanged)
     Q_PROPERTY(QString audioState READ audioState NOTIFY stateChanged)
     Q_PROPERTY(QString screenState READ screenState NOTIFY stateChanged)
     Q_PROPERTY(QString nqptpState READ nqptpState NOTIFY stateChanged)
@@ -71,6 +72,7 @@ public:
     bool firewall() const { return m_firewall; }
     int screenPairedDevices() const { return m_screenPairedDevices; }
     QString effectivePin() const { return m_effectivePin; }
+    QVariantList networks() const { return m_networks; }
     QString audioState() const { return m_audioState; }
     QString screenState() const { return m_screenState; }
     QString nqptpState() const { return m_nqptpState; }
@@ -105,6 +107,8 @@ public:
     Q_INVOKABLE void disconnectAudio();
     Q_INVOKABLE void forgetScreenDevices();
     Q_INVOKABLE void setInGroup(const QString &description, bool in);
+    // Mark the network(s) this computer is on as home, or not (D-08).
+    Q_INVOKABLE void setHomeNetwork(bool home);
 
 public Q_SLOTS:
     void load() override;
@@ -134,7 +138,7 @@ private:
     bool m_firewall = false;
     int m_screenPairedDevices = 0;
     QString m_audioState, m_screenState, m_nqptpState, m_avahiState, m_error;
-    QVariantList m_speakers, m_outputs;
+    QVariantList m_speakers, m_outputs, m_networks;
     bool m_playing = false;
     QString m_playingFrom, m_playingTitle, m_playingArtist;
 };

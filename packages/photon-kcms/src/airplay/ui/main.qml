@@ -22,6 +22,8 @@ KCM.SimpleKCM {
         if (state === "activating") return i18n("Starting")
         return i18n("Not running")
     }
+    readonly property bool onHome: kcm.networks.length > 0 && kcm.networks.every(n => n.home)
+    readonly property string networkNames: kcm.networks.map(n => n.name).join(", ")
     readonly property var realSpeakers: kcm.speakers.filter(sp => sp.group !== true)
     readonly property string shownName: kcm.name.length > 0 ? kcm.name : kcm.hostname
 
@@ -74,6 +76,28 @@ KCM.SimpleKCM {
                     maximumLength: 50
                     Layout.preferredWidth: 260
                     onTextEdited: kcm.name = text
+                }
+            }
+        }
+
+        P.Panel {
+            title: i18n("Home network")
+            active: page.onHome
+            P.SettingRow {
+                label: kcm.networks.length === 0 ? i18n("Not connected to a network")
+                       : i18n("This is my home network")
+                hint: kcm.networks.length === 0 ? ""
+                      : page.onHome ? i18n("Apple devices on %1 can find and use this computer. Elsewhere, AirPlay stays closed.", page.networkNames)
+                                    : i18n("AirPlay is closed on %1. Turn this on only for your own network, not a café or hotel.", page.networkNames)
+                P.StatusPill {
+                    visible: kcm.networks.length > 0
+                    level: page.onHome ? "ok" : "warn"
+                    text: page.onHome ? i18n("Open") : i18n("Closed")
+                }
+                QQC2.Switch {
+                    visible: kcm.networks.length > 0
+                    checked: page.onHome
+                    onToggled: kcm.setHomeNetwork(checked)
                 }
             }
         }
@@ -331,7 +355,7 @@ KCM.SimpleKCM {
                 QQC2.Label { text: i18n("AirPlay 2 timing (nqptp)"); color: P.Tokens.text_1 }
                 P.StatusPill { level: kcm.nqptpState === "active" ? "ok" : "warn"; text: kcm.nqptpState || "?" }
                 QQC2.Label { text: i18n("Firewall"); color: P.Tokens.text_1 }
-                P.StatusPill { level: kcm.firewall ? "ok" : "warn"; text: kcm.firewall ? i18n("Open for home networks") : i18n("Not opened yet") }
+                P.StatusPill { level: kcm.firewall ? "ok" : "warn"; text: kcm.firewall ? i18n("Open on home networks only") : i18n("Not set up yet") }
                 QQC2.Label { text: i18n("Screen mirroring ports"); color: P.Tokens.text_1 }
                 QQC2.Label { text: kcm.screenPorts; font.family: P.Tokens.fontMono; color: P.Tokens.text_0 }
             }

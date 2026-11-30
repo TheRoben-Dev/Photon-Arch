@@ -1,8 +1,8 @@
 [Unit]
-Description=Let AirPlay through the firewall (once)
-After=firewalld.service
-Wants=firewalld.service
-ConditionPathExists=!/var/lib/photon/airplay-firewall-applied
+Description=Let AirPlay through the firewall on the home network (once)
+After=firewalld.service NetworkManager.service network-online.target
+Wants=firewalld.service network-online.target
+ConditionPathExists=!/var/lib/photon/airplay-firewall-v2
 
 [Service]
 Type=oneshot

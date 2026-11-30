@@ -69,7 +69,7 @@ json=$(as_user photon-airplay status --json 2>&1)
 python3 -c 'import json,sys; json.loads(sys.argv[1])' "$json" 2>/dev/null || fail "photon-airplay status --json is not JSON: $(cut -c1-160 <<<"$json")"
 info "airplay json: $(cut -c1-200 <<<"$json")"
 as_user photon-airplay print screen | grep -q -- ' -pin [0-9]\{4\} -reg ' || fail "screen mirroring does not ask new devices for a PIN"
-for k in effectivePin audioOutput fixedVolume offsetMs screenResolution screenFps screenTakeover sendGroup sendFavourite screenPairedDevices; do
+for k in networks effectivePin audioOutput fixedVolume offsetMs screenResolution screenFps screenTakeover sendGroup sendFavourite screenPairedDevices; do
   grep -q "\"$k\"" <<<"$json" || fail "photon-airplay status --json has no $k"
 done
 spk=$(as_user photon-airplay speakers list 2>&1)

@@ -188,6 +188,7 @@ cmd_status() {
   printf 'send:    %s\n' "${cfg[AIRPLAY_SEND]}"
   printf 'nqptp:   %s\n' "$(systemctl is-active nqptp.service 2>/dev/null || true)"
   printf 'avahi:   %s\n' "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
+  cmd_home status | sed 's/^/network: /'
 }
 
 # One JSON object for the System Settings page (kcm_photon_airplay). Values
@@ -197,7 +198,7 @@ cmd_status_json() {
   load
   local host fw=no
   host=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo Photon)
-  [[ -e /var/lib/photon/airplay-firewall-applied ]] && fw=yes
+  [[ -e /var/lib/photon/airplay-firewall-v2 ]] && fw=yes
   b() { [[ $1 == yes ]] && echo true || echo false; }
   printf '{"name":"%s","configuredName":"%s","hostname":"%s",' "$name" "${cfg[AIRPLAY_NAME]}" "$host"
   printf '"audio":%s,"screen":%s,"fullscreen":%s,"send":%s,"pin":"%s",' \
@@ -212,6 +213,15 @@ cmd_status_json() {
   local paired=0
   [[ -s $state/uxplay.register ]] && paired=$(grep -c . "$state/uxplay.register")
   printf '"screenPairedDevices":%s,"effectivePin":"%s",' "$paired" "$(screen_pin)"
+  # Networks this computer is on, and whether each is marked as home (D-08)
+  local line rest zone id sep='' nets=''
+  while IFS= read -r line; do
+    rest=${line#*:}; rest=${rest#*:}; zone=${rest##*:}; id=${rest%:*}
+    id=${id//\\/\\\\}; id=${id//\"/\\\"}
+    nets+=$(printf '%s{"name":"%s","home":%s}' "$sep" "$id" "$([[ $zone == home ]] && echo true || echo false)")
+    sep=,
+  done < <(active_networks)
+  printf '"networks":[%s],' "$nets"
   printf '"services":{"audio":"%s","screen":"%s","nqptp":"%s","avahi":"%s"}}\n' \
     "$(unit_state photon-airplay-audio.service)" "$(unit_state photon-airplay-screen.service)" \
     "$(systemctl is-active nqptp.service 2>/dev/null || true)" "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
@@ -273,22 +283,72 @@ cmd_settings() {
   kdialog --title 'AirPlay' --passivepopup 'AirPlay settings applied.' 4 2>/dev/null || true
 }
 
-# Root, once: let AirPlay through firewalld, for senders on private
-# (home network) addresses only. Recorded in a state file so that removing
-# the rules by hand sticks.
+# Root, once: AirPlay is let through firewalld's "home" zone only, and the
+# network this computer is on at that moment is taken to be the home network
+# (Roben, 2026-11-30: "only devices connected to the same home network").
+# A zone is bound to the network connection, not to address ranges, so an
+# iPhone with a public IPv6 address on the home network is covered, and a
+# network joined later stays in the default zone until it is marked with
+# "photon-airplay home on". Recorded in a state file so that changing the
+# rules or the zone by hand sticks.
+old_sources=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fe80::/10 fc00::/7)
 cmd_firewall() {
   [[ $EUID -eq 0 ]] || die 'firewall: run as root'
-  local mark=/var/lib/photon/airplay-firewall-applied src fam
+  local mark=/var/lib/photon/airplay-firewall-v2 src fam uuid marked=0
   [[ -e $mark && ${1:-} != --force ]] && exit 0
   command -v firewall-cmd >/dev/null || exit 0
   firewall-cmd --state >/dev/null 2>&1 || die 'firewalld is not running; will retry at the next boot'
-  for src in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fe80::/10 fc00::/7; do
+  # The first version of this step accepted every private source address.
+  for src in "${old_sources[@]}"; do
     fam=ipv4; [[ $src == *:* ]] && fam=ipv6
-    firewall-cmd --permanent --add-rich-rule="rule family=\"$fam\" source address=\"$src\" service name=\"photon-airplay\" accept" >/dev/null \
-      || die "could not add the firewall rule for $src"
+    firewall-cmd --permanent --remove-rich-rule="rule family=\"$fam\" source address=\"$src\" service name=\"photon-airplay\" accept" >/dev/null 2>&1 || true
   done
+  firewall-cmd --permanent --zone=home --add-service=photon-airplay >/dev/null \
+    || die 'could not add AirPlay to the home zone'
   firewall-cmd --reload >/dev/null
+  local dev
+  while read -r uuid dev; do
+    [[ -n $uuid ]] || continue
+    nmcli connection modify "$uuid" connection.zone home 2>/dev/null || continue
+    marked=$((marked + 1))
+    # Now, not at the next connect.
+    nmcli device reapply "$dev" >/dev/null 2>&1 || firewall-cmd --zone=home --change-interface="$dev" >/dev/null 2>&1 || true
+  done < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active 2>/dev/null | awk -F: '$2 ~ /ethernet|wireless/ { print $1, $3 }')
+  # Without a network there is nothing to mark yet: try again at the next boot.
+  (( marked > 0 )) || die 'no active network connection to mark as the home network; will retry at the next boot'
   mkdir -p "$(dirname "$mark")" && date -u +%FT%TZ > "$mark"
+}
+
+# The active connections and their firewall zone, one "uuid:device:name:zone" per line.
+active_networks() {
+  local uuid dev
+  while read -r uuid dev; do
+    [[ -n $uuid ]] || continue
+    printf '%s:%s:%s:%s\n' "$uuid" "$dev" "$(nmcli -g connection.id connection show "$uuid" 2>/dev/null)" \
+      "$(nmcli -g connection.zone connection show "$uuid" 2>/dev/null)"
+  done < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active 2>/dev/null | awk -F: '$2 ~ /ethernet|wireless/ { print $1, $3 }')
+}
+
+# home [status|on|off]: is the network this computer is on the home network?
+cmd_home() {
+  local line uuid rest zone id rc=0
+  case ${1:-status} in
+    status)
+      while IFS= read -r line; do
+        rest=${line#*:}; rest=${rest#*:}; zone=${rest##*:}; id=${rest%:*}
+        printf '%s: %s\n' "$id" "$([[ $zone == home ]] && echo 'home network, AirPlay allowed' || echo 'not marked as home, AirPlay blocked')"
+      done < <(active_networks)
+      ;;
+    on|off)
+      while IFS= read -r line; do
+        uuid=${line%%:*}; rest=${line#*:}
+        nmcli connection modify "$uuid" connection.zone "$([[ $1 == on ]] && echo home)" || rc=1
+        nmcli device reapply "${rest%%:*}" >/dev/null 2>&1 || true
+      done < <(active_networks)
+      return $rc
+      ;;
+    *) die 'usage: photon-airplay home [status|on|off]' ;;
+  esac
 }
 
 case ${1:-status} in
@@ -297,6 +357,7 @@ case ${1:-status} in
   apply) cmd_apply ;;
   settings) cmd_settings ;;
   firewall) shift; cmd_firewall "$@" ;;
+  home) shift; cmd_home "$@" ;;
   enabled) # for ExecCondition: exit 0 when the feature is on
     load
     case ${2:-} in

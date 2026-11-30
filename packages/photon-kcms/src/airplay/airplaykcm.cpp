@@ -77,6 +77,7 @@ void AirplayKcm::readStatus(bool settingsToo)
     m_firewall = flag(o, "firewall");
     m_screenPairedDevices = num(o, "screenPairedDevices");
     m_effectivePin = str(o, "effectivePin");
+    m_networks = o.value(QStringLiteral("networks")).toArray().toVariantList();
     if (settingsToo) {
         m_saved = o;
         m_name = str(o, "configuredName");
@@ -267,6 +268,12 @@ void AirplayKcm::setInGroup(const QString &description, bool in)
         g << description;
     g.sort(Qt::CaseInsensitive);
     setSendGroup(g);
+}
+
+void AirplayKcm::setHomeNetwork(bool home)
+{
+    if (run({QStringLiteral("home"), home ? QStringLiteral("on") : QStringLiteral("off")}))
+        readStatus(false);
 }
 
 bool AirplayKcm::nameValid() const

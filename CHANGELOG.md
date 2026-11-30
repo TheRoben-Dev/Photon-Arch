@@ -19,7 +19,7 @@ All notable changes to this project. Newest first.
 - For homes with several AirPlay speakers: every speaker with its own volume and a "Play here" button, a speaker group that plays as one "AirPlay group" output, and a favourite speaker that becomes the output by itself when it turns on (`photon-airplay-send-watch.service`).
 - Receiving: Now playing with the track and the device, and a Disconnect button; the output received audio plays through; following the device's volume or fixed full volume; a sync offset of up to a second either way.
 - Mirroring: quality (auto, 1080p, 1440p, 4K) and 30 or 60 fps; whether a new device can take over; forgetting devices that entered the PIN.
-- D-22 (Roben's decision): a device that mirrored before connects straight away, and a new device enters a PIN once. The PIN is made per user and shown on the AirPlay page, or set by hand. Audio can't ask for a PIN (shairport-sync has no pairing), so it stays limited to the home network by the firewall.
+- D-22 (Roben's decision): a device that mirrored before connects straight away, and a new device enters a PIN once. The PIN is made per user and shown on the AirPlay page, or set by hand. Audio can't ask for a PIN (shairport-sync has no pairing), so it stays limited to the home network by the firewall. The page has a "This is my home network" switch for the network the computer is on (`photon-airplay home`).
 - `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
 
 ### App integration, batch 1 (2026-11-30)
