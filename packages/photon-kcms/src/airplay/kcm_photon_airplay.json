@@ -6,6 +6,6 @@
         "FormFactors": ["desktop"]
     },
     "X-KDE-Keywords": "AirPlay,Apple,iPhone,iPad,Mac,speaker,screen mirroring,shairport,UxPlay,stream",
-    "X-KDE-System-Settings-Parent-Category": "audio",
+    "X-KDE-System-Settings-Parent-Category": "audio-and-video",
     "X-KDE-Weight": 60
 }
