@@ -1,0 +1,71 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Fluxer (chat and voice), repackaged from Fluxer's own Arch package (D-31).
+# Not from the AUR: the source is the package file in Fluxer's pacman
+# repository, at a pinned version. It is checked twice before it is unpacked:
+# against the checksum below, and against Fluxer's signature with the key
+# whose fingerprint is pinned below. The contents are not modified.
+#
+# Photon ships it from [photon] and never configures Fluxer's repository on a
+# user's system (D-32: no one else's outage may block OS updates).
+#
+# To update: read the new version and sha256 from Fluxer's repository
+# database (ci/probe.sh prints them in the "Package facts" job), set pkgver
+# and the first checksum.
+pkgname=fluxer
+pkgver=2026.1129.234430
+pkgrel=1
+_upstream_rel=1
+pkgdesc='Instant messaging and VoIP application'
+arch=('x86_64')
+url='https://fluxer.com'
+license=('AGPL-3.0-or-later')
+depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'glibc' 'gtk3' 'libcups'
+         'libgcc' 'libnotify' 'libpipewire' 'libpulse' 'libsecret' 'libstdc++' 'libx11' 'libxcb'
+         'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxkbcommon' 'libxrandr' 'mesa'
+         'nspr' 'nss' 'pango' 'systemd-libs' 'xdg-utils')
+optdepends=('libdbusmenu-glib: tray icon menu support'
+            'libspeechd: text to speech support'
+            'xdg-desktop-portal: screen sharing and file dialogs on Wayland')
+makedepends=('gnupg')
+provides=('fluxer-bin')
+conflicts=('fluxer-bin')
+options=('!strip' '!debug')
+_fingerprint=09D01339EE128925F75E675C855C5BDE34D205D2
+_file="fluxer-$pkgver-$_upstream_rel-x86_64.pkg.tar.zst"
+_repo=https://pkgs.fluxer.com/arch/fluxer/os/x86_64
+source=("$_repo/$_file"
+        "$_repo/$_file.sig"
+        'fluxer-archive-keyring.asc::https://pkgs.fluxer.com/keys/fluxer-archive-keyring.asc')
+noextract=("$_file")
+sha256sums=('d3cb3436c57f9e8fe7f95a022d9ebd5fa1dd5a96ff4fb8b3b4d6bdddb68db0d8'
+            '603e39e3b0f99781bf1ec0425a47346ed30fa5c7327b9a8bd09a92f4e72ebe17'
+            'SKIP')
+
+prepare() {
+  # The key file may be re-issued (new expiry date), so it is not pinned by
+  # checksum: the primary key's fingerprint is.
+  local home fprs status
+  home=$(mktemp -d)
+  gpg --batch --quiet --homedir "$home" --import fluxer-archive-keyring.asc
+  fprs=$(gpg --batch --homedir "$home" --list-keys --with-colons | awk -F: '$1=="pub"{want=1} $1=="fpr"&&want{print $10; want=0}')
+  if [[ $fprs != "$_fingerprint" ]]; then
+    rm -rf "$home"
+    echo "The downloaded Fluxer key is not the pinned one. Expected $_fingerprint, got: ${fprs:-none}" >&2
+    return 1
+  fi
+  status=$(gpg --batch --homedir "$home" --status-fd 1 --verify "$_file.sig" "$_file" 2>/dev/null || true)
+  rm -rf "$home"
+  # VALIDSIG ends with the primary key's fingerprint.
+  if ! grep -qE "^\[GNUPG:\] VALIDSIG .* $_fingerprint\$" <<<"$status"; then
+    echo "Fluxer's package is not signed by the pinned key:" >&2
+    echo "$status" >&2
+    return 1
+  fi
+}
+
+package() {
+  # -p keeps the modes (chrome-sandbox is setuid root).
+  bsdtar -xpf "$_file" -C "$pkgdir" --exclude '.BUILDINFO' --exclude '.MTREE' --exclude '.PKGINFO' --exclude '.INSTALL'
+  install -Dm644 "$pkgdir/opt/fluxer/LICENSE.electron.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.electron.txt"
+}

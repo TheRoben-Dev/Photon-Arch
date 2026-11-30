@@ -1,0 +1,6 @@
+Not an AUR package: written for Photon (D-31).
+Source: Fluxer's pacman repository, https://pkgs.fluxer.com/arch/fluxer/os/x86_64
+Pinned: fluxer 2026.1129.234430-1 (repository database read in CI on 2026-11-30)
+Signing key: 09D01339EE128925F75E675C855C5BDE34D205D2 (from https://fluxer.com/download, no second source)
+Modified: no. The package's files are repacked unchanged and signed with Photon's key.
+If the pinned file disappears from Fluxer's server, CI's package cache still holds the built package; a rebuild then needs a new pin.

@@ -46,6 +46,9 @@ if [[ $phase == theme ]]; then
   other=$(pacman-conf --repo-list | grep -vxE 'core|extra|multilib|photon(-[a-z]+)?' | tr '\n' ' ')
   [[ -z $other ]] || fail "third-party repository in pacman.conf: $other"
   say "INFO theme: repositories: $(pacman-conf --repo-list | tr '\n' ' ')"
+  pacman -Q fluxer >/dev/null 2>&1 || fail "Fluxer is not installed"
+  [[ $(pacman -Qi fluxer | sed -n 's/^Packager *: //p') != *Fluxer* ]] || fail "fluxer is Fluxer's own build, not the one from [photon]"
+  [[ $(stat -c %a /opt/fluxer/chrome-sandbox 2>/dev/null) == 4755 ]] || fail "Fluxer's chrome-sandbox lost its setuid bit"
   # Web browser (D-29).
   pacman -Q zen-browser-bin >/dev/null 2>&1 || fail "Zen is not installed"
   pacman -Q firefox >/dev/null 2>&1 && fail "Firefox is still installed"
