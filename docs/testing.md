@@ -176,3 +176,36 @@ Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPl
 - [ ] `gamemoderun` and `mangohud` work as launch options on the desktop.
 - [ ] Luma Modman and Scanline start.
 - [ ] Double-click a `.exe` in Dolphin: the Windows program dialog appears, and each of its three choices works.
+
+### Apple devices (D-25)
+
+On the installed system, after updating to a build with `photon-apple`. Everything is under Control Center, "Apple devices". Run `photon-apple status` and paste the output with any failure.
+
+**Magic Keyboard, Trackpad and shortcuts**
+- [ ] The keyboard and trackpad (USB and Bluetooth) appear on the Keyboard page, with the keyboard's battery.
+- [ ] The F-keys setting, the ⌥/⌘ swap and the ISO layout fix (the `<` and `§` keys) apply right away and survive a reboot.
+- [ ] "Apple trackpad defaults": natural scrolling, tap to click and two-finger right-click work.
+- [ ] Mac-style shortcuts on: ⌘C, ⌘V, ⌘X, ⌘Z, ⌘A, ⌘T and ⌘W work in Dolphin, Kate and Zen; ⌘Tab switches windows; ⌘Space opens the launcher; ⌘←/→ jump to the line start or end; ⇧⌘4 takes a screenshot of an area. A tap of ⌘ alone does nothing; the right ⌘ still opens the menu.
+- [ ] Apple key symbols on: the Keyboard page preview shows ⌘C. After logging out and in again, Dolphin's Edit menu shows ⌃C (⌘C with Mac-style shortcuts), and so do tooltips and System Settings' shortcut lists. Nothing shows a `Ctrl` word or garbled text. Turning it off and logging in again brings the key names back.
+
+**iCloud**
+- [ ] Connecting with your Apple ID and an app-specific password adds iCloud calendars and contacts; they show in Merkuro and the panel calendar.
+- [ ] iCloud Drive: the 2FA code prompt appears, then Drive opens in Dolphin. A file saved on the PC shows up on the iPhone and the other way round.
+- [ ] iCloud Photos (read-only) opens in Dolphin.
+- [ ] Reboot: Drive and Photos mount again without a new code.
+
+**AirPods**
+- [ ] With AirPods support on, pair the AirPods: battery for each bud and the case, ear detection pausing playback, and noise control modes all work.
+- [ ] Media keys and the stems' play/pause work; Bluetooth with other devices still works after the BlueZ change.
+
+**iPad as a second screen**
+- [ ] Start it for your iPad model, then connect from a VNC app on the iPad (for example RealVNC Viewer) to `<PC IP>:5901` with the password the page shows. The iPad is a second screen at a sharp, Retina-size resolution, and a window can be dragged onto it.
+- [ ] Touch moves the pointer. Stopping it removes the screen, and port 5901 is closed again (`firewall-cmd --zone=home --list-services`).
+
+**AirDrop and LocalSend**
+- [ ] The AirDrop page marks the MT7922 as "Can't do AirDrop" and points to LocalSend.
+- [ ] LocalSend installs from the page and sends a photo both ways with the LocalSend app on the iPhone.
+- [ ] Only with a carl9170 USB adapter: AirDrop from the iPhone ("Everyone for 10 Minutes") lands in `~/Downloads/AirDrop`.
+
+**Apple Music**
+- [ ] Cider and Sidra both install from the Apple Music page, sign in, and play.
