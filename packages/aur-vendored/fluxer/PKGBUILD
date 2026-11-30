@@ -35,26 +35,29 @@ _fingerprint=09D01339EE128925F75E675C855C5BDE34D205D2
 _file="fluxer-$pkgver-$_upstream_rel-x86_64.pkg.tar.zst"
 _repo=https://pkgs.fluxer.com/arch/fluxer/os/x86_64
 source=("$_repo/$_file"
-        "$_repo/$_file.sig"
-        'fluxer-archive-keyring.asc::https://pkgs.fluxer.com/keys/fluxer-archive-keyring.asc')
+        "fluxer-package.signature::$_repo/$_file.sig"
+        'fluxer-archive-keyring.pubkey::https://pkgs.fluxer.com/keys/fluxer-archive-keyring.asc')
 noextract=("$_file")
 sha256sums=('d3cb3436c57f9e8fe7f95a022d9ebd5fa1dd5a96ff4fb8b3b4d6bdddb68db0d8'
             '603e39e3b0f99781bf1ec0425a47346ed30fa5c7327b9a8bd09a92f4e72ebe17'
             'SKIP')
 
+# The signature and key are saved under names makepkg does not recognise, so
+# it leaves the verification to prepare() (which needs no key in the
+# builder's own keyring).
 prepare() {
   # The key file may be re-issued (new expiry date), so it is not pinned by
   # checksum: the primary key's fingerprint is.
   local home fprs status
   home=$(mktemp -d)
-  gpg --batch --quiet --homedir "$home" --import fluxer-archive-keyring.asc
+  gpg --batch --quiet --homedir "$home" --import fluxer-archive-keyring.pubkey
   fprs=$(gpg --batch --homedir "$home" --list-keys --with-colons | awk -F: '$1=="pub"{want=1} $1=="fpr"&&want{print $10; want=0}')
   if [[ $fprs != "$_fingerprint" ]]; then
     rm -rf "$home"
     echo "The downloaded Fluxer key is not the pinned one. Expected $_fingerprint, got: ${fprs:-none}" >&2
     return 1
   fi
-  status=$(gpg --batch --homedir "$home" --status-fd 1 --verify "$_file.sig" "$_file" 2>/dev/null || true)
+  status=$(gpg --batch --homedir "$home" --status-fd 1 --verify fluxer-package.signature "$_file" 2>/dev/null || true)
   rm -rf "$home"
   # VALIDSIG ends with the primary key's fingerprint.
   if ! grep -qE "^\[GNUPG:\] VALIDSIG .* $_fingerprint\$" <<<"$status"; then
