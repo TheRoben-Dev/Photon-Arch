@@ -242,14 +242,15 @@ def wallpaper(c, width, height):
             i += 3
         return bytes(out)
 
-    # The frame: brackets one major cell in from the top left (cyan) and the
+    # The frame: short brackets in the top left corner (cyan) and the
     # bottom right (magenta), each with a cut corner, like a Nightgrid panel.
     t = 2 * scale                         # line thickness
     cut = 28 * scale
-    run = 3 * major                       # length of each bracket arm
-    fx0, fy0 = ox + major, oy + major
-    fx1 = ox + ((width - ox) // major - 1) * major
-    fy1 = oy + ((height - oy) // major - 1) * major
+    run = major                           # length of each bracket arm
+    inset = major // 2                    # short arms near the screen corners: a
+    fx0, fy0 = inset, inset               # long outline reads as a window edge
+    fx1 = width - inset
+    fy1 = height - inset - major // 2     # clear of the panel
     leadb, secondb = bytes(lead), bytes(second)
 
     def spans(y):
