@@ -6,7 +6,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export ROOT
 
 # Packages built on every run, in dependency order.
-PACKAGES=(photon-keyring photon-release photon-migrate photon-settings photon-theme photon-airplay photon-desktop photon-boot photon-installer photon-live photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-ui photon-kcms photon-peripherals)
+PACKAGES=(photon-keyring photon-release photon-migrate photon-settings photon-theme photon-airplay photon-desktop photon-boot photon-installer photon-live photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-ui photon-kcms photon-peripherals photon-control-center)
 export PACKAGES
 
 msg() { printf '\n==> %s\n' "$*"; }

@@ -258,9 +258,11 @@ cmd_apply() {
 }
 
 cmd_settings() {
-  # The AirPlay page, when it is installed (photon-kcms), in a window of its
-  # own: System Settings opened its overview instead of the page in CI.
-  # Control Center (D-24) will host the page later.
+  # The AirPlay page in Control Center (D-24); without it, the page in a
+  # window of its own (System Settings opened its overview instead in CI).
+  if command -v photon-control-center >/dev/null; then
+    exec photon-control-center airplay
+  fi
   if [[ -e /usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_photon_airplay.so ]] && command -v kcmshell6 >/dev/null; then
     exec kcmshell6 kcm_photon_airplay
   fi

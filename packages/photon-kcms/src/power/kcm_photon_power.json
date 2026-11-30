@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Idle Node",
+        "Description": "Wake-on-LAN, low-power standby and sleep",
+        "Icon": "preferences-system-power-management",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "idle,wake on lan,wol,sleep,suspend,power,standby,magic packet",
+    "X-Photon-Section": "power",
+    "X-Photon-Order": 10
+}

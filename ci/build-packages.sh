@@ -42,7 +42,7 @@ for pkg in "${PACKAGES[@]}"; do
     echo "-- makedepends: ${mdeps[*]}"
     pacman -S --needed --noconfirm "${mdeps[@]}" >/dev/null || die "could not install makedepends for $pkg"
   fi
-  [[ $pkg == photon-kcms ]] && tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/src.tar" src
+  [[ $pkg == photon-kcms || $pkg == photon-control-center ]] && tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/src.tar" src
   if [[ $pkg == photon-migrate ]]; then
     if [[ ${PHOTON_CI_TEST_MIGRATION:-0} == 1 ]]; then
       cat > "$work/$pkg/migrations/system/9999-ci-test.sh" <<'M'

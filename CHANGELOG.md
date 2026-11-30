@@ -4,6 +4,13 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Control Center (2026-11-30)
+
+- New app `photon-control-center` (D-24): one settings window with every KDE settings page and Photon's own, in Photon's sections (Updates, Network, Devices, AirPlay, Remote access, Gaming, Power, Apps, Appearance, System, About), with search and an overview of updates, network, AirPlay, SSH, Game Mode and Idle Node. KDE System Settings stays installed but is hidden from the menu.
+- New Photon pages: Updates and channel (`photon-update`: what is waiting, install, switch channel, recent changes), Remote access (SSH), Game Mode, Idle Node and Wake-on-LAN, Peripherals and About (with "Copy report").
+- "AirPlay" in the menu opens the AirPlay page in Control Center.
+- Fix: the panel's Nightgrid pin, its AppStream entry and the VM test pointed at `Nightgrid.desktop`, which 1.28.0's package no longer ships.
+
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
 - Game Mode output mode is a setting: `photon-gamemode output auto|native|WIDTHxHEIGHT`. With the NVIDIA driver, 4K screens default to 1920x1080: at 4K gamescope shows bands of garbage whenever Steam animates once the desktop has used the GPU (scattered scanout buffers, CachyOS/gamescope-session#29). Confirmed clean at 1080p by Roben, RTX 4070 Super.

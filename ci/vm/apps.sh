@@ -29,7 +29,7 @@ as_user() {
 say "INFO apps: user=$user display=${display:-none} installed: $(pacman -Qq | grep -- '-bin$' | tr '\n' ' ')"
 
 # Packaged files that the desktop needs.
-for f in /usr/share/applications/Nightgrid.desktop /usr/share/applications/lightcone.desktop \
+for f in /usr/share/applications/dev.nightgrid.Nightgrid.desktop /usr/share/applications/lightcone.desktop \
          /usr/share/applications/savefile.desktop /usr/share/nightgrid/packaged /usr/share/savefile/packaged; do
   [[ -e $f ]] || say "INFO apps: missing $f"
 done

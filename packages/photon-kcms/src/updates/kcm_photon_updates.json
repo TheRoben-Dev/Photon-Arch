@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Updates and channel",
+        "Description": "Install updates, switch the update channel and see what changed",
+        "Icon": "system-software-update",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "update,upgrade,pacman,channel,stable,testing,dev,snapshot,flatpak",
+    "X-Photon-Section": "updates",
+    "X-Photon-Order": 10
+}

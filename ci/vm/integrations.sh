@@ -124,13 +124,37 @@ for k in /usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_pulseaudio.so /usr/
 done
 info "audio categories: $(grep -l -i 'audio\|sound' /usr/share/systemsettings/categories/*.desktop 2>/dev/null | xargs -r grep -h '^X-KDE-System-Settings-\(Category\|Parent-Category\)=' | tr '\n' ' ')"
 info "kcm list: $(as_user timeout 20 kcmshell6 --list 2>/dev/null | grep -i -m3 'airplay\|pulseaudio' | tr '\n' '|')"
-# Open the page and leave it on screen for the phase screenshot.
-# The way "AirPlay" in the menu opens it (photon-airplay settings: kcmshell6).
+# 4. Control Center (D-24): every page listed and loadable, System Settings
+# hidden from the menu, the Updates backend answers.
+command -v photon-control-center >/dev/null || fail "photon-control-center is not installed"
+pages=$(as_user timeout 60 photon-control-center --list 2>/dev/null)
+info "control center: $(wc -l <<<"$pages") pages; per section: $(cut -f1 <<<"$pages" | uniq -c | awk '{printf "%s=%s ", $2, $1}')"
+for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about; do
+  grep -q "	$p	" <<<"$pages" || fail "Control Center does not list $p"
+done
+info "control center in 'system' (unmapped KDE pages): $(awk -F'\t' '$1 == "system" { printf "%s ", $2 }' <<<"$pages")"
+ours=$(grep -o 'kcm_photon_[a-z_]*' <<<"$pages" | sort -u | tr '\n' ' ')
+# shellcheck disable=SC2086
+check=$(as_user timeout 120 photon-control-center --check $ours 2>&1)
+grep -a '^ok \|^FAIL \|failed$' <<<"$check" | cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true
+grep -q '^0 page(s) failed' <<<"$check" || fail "a Photon page does not load in Control Center"
+all=$(as_user timeout 300 photon-control-center --check 2>&1)
+info "control center, every page: $(grep -c '^ok ' <<<"$all") load, failing: $(grep '^FAIL ' <<<"$all" | cut -d' ' -f2 | tr -d ':' | tr '\n' ' ')"
+hidden=/usr/share/photon/xdg/applications/systemsettings.desktop
+[[ -f /usr/share/applications/systemsettings.desktop ]] && { grep -qx 'NoDisplay=true' "$hidden" 2>/dev/null || fail "System Settings is not hidden ($hidden)"; }
+info "session XDG_DATA_DIRS: $(grep '^XDG_DATA_DIRS=' "$envfile" | cut -c1-160)"
+grep -q '^XDG_DATA_DIRS=/usr/share/photon/xdg:' "$envfile" || info "the session does not put /usr/share/photon/xdg first; System Settings may still show in the menu"
+upd=$(as_user timeout 60 photon-update status --json 2>&1)
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert "pending" in d and "channel" in d' "$upd" 2>/dev/null || fail "photon-update status --json: $(cut -c1-160 <<<"$upd")"
+info "photon-update: $(cut -c1-200 <<<"$upd")"
+
+# The AirPlay page in Control Center, opened the way "AirPlay" in the menu
+# opens it (photon-airplay settings), left on screen for the phase screenshot.
 as_user photon-airplay settings > /run/photon-test-kcm.log 2>&1 &
 sleep 15
-if pgrep -u "$user" -x kcmshell6 >/dev/null; then info "the AirPlay page: running"; else
-  info "kcmshell6 exited"; fi
+if pgrep -u "$user" -f '^photon-control-center' >/dev/null; then info "Control Center: running"; else
+  info "Control Center exited"; fi
 grep -a -i -m5 'qml\|error\|warning' /run/photon-test-kcm.log | cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true
 grep -aqi 'photon/ui.*error\|is not a type\|module "org.photon.ui" is not installed\|kcm_photon_airplay.*fail' /run/photon-test-kcm.log && fail "the AirPlay page did not load (see PHOTON_TEST_LOG lines)"
-say "SHOT"; sleep 8   # the AirPlay page, for the phase screenshot
+say "SHOT"; sleep 8   # Control Center on the AirPlay page, for the phase screenshot
 say "PASS $phase"

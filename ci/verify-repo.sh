@@ -73,7 +73,7 @@ fi
 # libraries), which migration 0004 switched on.
 check "multilib enabled by migration 0004" grep -qx '\[multilib\]' /etc/pacman.conf
 pacman -Sy >/dev/null 2>&1 || true
-for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-kcms photon-peripherals; do
+for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-kcms photon-peripherals photon-control-center; do
   check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' 2>&1 >/dev/null | tail -n 5 >&2; exit \${PIPESTATUS[0]}"
 done
 # Apps photon-peripherals offers: each must install from the repos Photon uses.
