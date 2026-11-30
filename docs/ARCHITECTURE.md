@@ -43,7 +43,7 @@ How Photon Orchestrator is put together. This describes the target for v0.1 and 
 | `photon-live` | config + tool | Live medium only: live user, autologin, pacman keyring on tmpfs. Inert on an installed system; the installer does not install it |
 | `photon-gaming` | meta | Steam, gamescope, MangoHud, GameMode, Proton tooling, launchers, controller rules |
 | `photon-gamemode` | config + tool | Session files, `os-session-select` hook, switch tool, "Return to Game Mode", fallback logic |
-| `photon-nvidia` | meta + config | Driver packages, early KMS, kernel parameters, suspend services |
+| `photon-nvidia` | meta + config | Open driver through DKMS, module options, suspend services |
 | `photon-airplay` | config + tool + UI | shairport-sync and UxPlay units, config generator, firewalld service, settings module |
 | `photon-winapps` | tool + UI | `.exe`/`.msi`/`.bat` handler and dialog |
 | `<app>-bin` | app | One per packaged app, from upstream release artifacts |
@@ -119,7 +119,7 @@ Plasma Login Manager starts either session (D-05). Autologin is on by default fo
 
 ## Graphics
 
-The live ISO carries Mesa and boots on any GPU with a safe-graphics entry (R3, R9). The installer detects the GPU and installs one of: `photon-nvidia` with open modules (Turing and newer), the legacy 580xx variant, or nothing extra for AMD and Intel. `photon-nvidia` owns early KMS, kernel parameters, `lib32` userspace and suspend services, so the same package fixes existing installs when NVIDIA requirements change.
+The live ISO carries Mesa and, since 2026-11-30, the NVIDIA open driver built for its kernel; a safe-graphics entry renders in software (R3, R9). The installer reads the graphics card's PCI id and installs `photon-nvidia` with the open modules (GTX 16xx, RTX 20xx and newer) or nothing extra for AMD and Intel; the legacy 580xx variant for older cards is not packaged yet. `photon-nvidia` owns the driver choice, the module options and the suspend services, so the same package fixes existing installs when NVIDIA requirements change. Early KMS in the initramfs is left out until it is tested on hardware.
 
 ## Audio and AirPlay
 

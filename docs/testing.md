@@ -139,7 +139,16 @@ If the screen stays black after the boot menu, pick the **safe graphics** entry 
 
 ## Hardware checklist
 
-More is added at M8 (NVIDIA, Game Mode, suspend).
+### NVIDIA (M8)
+
+On a machine with a GTX 16xx / RTX 20xx or newer card:
+
+1. Live ISO, first boot entry: wallpaper visible, panel does not flicker. `lsmod | grep nvidia` lists `nvidia_drm`, and `cat /proc/driver/nvidia/version` prints a version.
+2. `photon-install` shows the line "graphics   NVIDIA driver (open modules)" before it asks for `erase`.
+3. Installed system: the same two commands work, `dkms status` shows the module installed for `linux-zen` and `linux-lts`, `nvidia-smi` lists the card, and with gaming installed `pacman -Q lib32-nvidia-utils` succeeds.
+4. Suspend and wake: windows come back intact.
+
+More is added at M8 (Game Mode, suspend).
 
 ### AirPlay (M6)
 

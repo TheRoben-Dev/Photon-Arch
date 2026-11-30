@@ -9,3 +9,5 @@ efibootmgr
 photon-desktop
 photon-live
 photon-installer
+linux-zen-headers
+photon-nvidia

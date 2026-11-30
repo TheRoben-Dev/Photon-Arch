@@ -1,0 +1,9 @@
+# Photon Orchestrator, NVIDIA settings.
+# Kernel mode setting and the framebuffer console: Wayland needs the first,
+# and with the second the screen is driven by the NVIDIA driver from the
+# moment it loads. Both are the driver's defaults in current versions and are
+# written out so that an older default cannot bring a black screen back.
+options nvidia_drm modeset=1 fbdev=1
+# Keep video memory across suspend (with the nvidia-suspend, nvidia-resume and
+# nvidia-hibernate services), otherwise windows come back corrupted.
+options nvidia NVreg_PreserveVideoMemoryAllocations=1
