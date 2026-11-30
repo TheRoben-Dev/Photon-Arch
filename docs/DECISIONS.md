@@ -205,6 +205,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Recommendation.**
 - `[photon-dev]`: every commit on `main` that passes package builds. Optional on installed systems.
+  Changed 2026-11-30 (Roben): until PR #1 merges, every push to the work branch `claude/project-thread-sbgrva` that passes build and verify is published to dev as well, so that his test install gets fixes with `pacman -Syu` (`sudo photon-channel set dev` once). Testing and stable are untouched by this.
 - `[photon-testing]`: built from `main` on demand or nightly, after packages pass `namcap`, clean-chroot builds and the ISO smoke test.
 - `[photon]` (stable): promoted **manually** by a workflow run. Promotion copies the exact signed files from testing. Nothing is rebuilt.
 - **Gate:** the upgrade acceptance test (previous stable in a VM, switch to testing, `pacman -Syu`, reboot, verify services, theme and migrations).
