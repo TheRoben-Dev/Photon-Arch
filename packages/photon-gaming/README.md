@@ -19,7 +19,7 @@ Not included, on purpose: Lutris (optional dependency), Heroic and Bottles (not 
 
 Proton is a package, not a download. Steam finds it in `/usr/share/steam/compatibilitytools.d/` and lists it as **Proton-GE** (Settings, Compatibility, or per game under Properties). The name stays the same across updates, so a game set to "Proton-GE" follows `pacman -Syu`. `/usr/lib/environment.d/60-photon-proton.conf` sets `PROTONPATH`, so `umu-run` and anything started from the desktop use the same Proton. `proton-ge <program.exe>` runs it directly.
 
-Two things still come from Valve at first use, because they are not Proton and are not packaged anywhere for Arch:
+Two things are left. The first is by decision (D-20: Valve's archive is not bundled):
 
 - Steam downloads the **Steam Linux Runtime** (the container every Proton runs in) the first time a Proton game starts. `umu-run` downloads the same runtime to `~/.local/share/umu`.
 - Steam does not use Proton-GE for every game until it is chosen once as the default (Settings, Compatibility). Setting that for new users automatically is open (M8, needs a real Steam login to test).

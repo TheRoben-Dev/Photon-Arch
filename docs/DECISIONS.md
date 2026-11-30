@@ -257,7 +257,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Verified from the source** (umu-launcher, commit e2b203a): with `PROTONPATH` set to a directory, umu does not download a Proton. It still downloads the Steam Linux Runtime to `~/.local/share/umu` unless `UMU_NO_RUNTIME=1`.
 
-**What is still downloaded at first use, and why.** Proton runs inside Valve's Steam Linux Runtime container. Steam downloads it as a tool the first time a Proton game starts, and umu downloads its own copy. It is not packaged for Arch. Packaging it means redistributing a Valve archive of several hundred MB from the public repository, so it is left for Roben to decide: (a) accept this one download, (b) package the runtime for umu (Steam would still fetch its own copy), or (c) run umu without the container (`UMU_NO_RUNTIME=1`, not recommended upstream).
+**What is still downloaded at first use, and why.** Proton runs inside Valve's Steam Linux Runtime container. Steam downloads it as a tool the first time a Proton game starts, and umu downloads its own copy. It is not packaged for Arch. **Decided 2026-11-30 (Roben: "Dont bundle valves archive"):** the runtime is not packaged or redistributed. Steam and umu fetch it from Valve at first use; that one download is accepted. umu keeps the container (no `UMU_NO_RUNTIME=1`).
 
 **Open.**
 - Making Proton-GE Steam's default for all games without a click needs an entry in each user's Steam `config.vdf`. To do and test at M8 with a real Steam login.
