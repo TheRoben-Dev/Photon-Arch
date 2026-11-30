@@ -16,11 +16,10 @@ depends=('qt6-base' 'qt6-declarative' 'qt6-connectivity' 'qt6-multimedia' 'opens
 makedepends=('cmake' 'qt6-tools')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/librepods-org/librepods/archive/refs/tags/v$pkgver.tar.gz"
         'librepods.desktop')
-# The tag archive's checksum is filled in from the first CI build (see VENDOR).
-sha256sums=('SKIP' 'SKIP')
+sha256sums=('4adb9084dd7d599191eac6e966e789f1bf39fe46fa937dba77cc671ee2084b1a'
+            'SKIP')
 
 build() {
-  echo "sha256 of the source archive: $(sha256sum "$pkgname-$pkgver.tar.gz")"
   cmake -B build -S "$pkgname-$pkgver/linux" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -Wno-dev
   cmake --build build
 }
