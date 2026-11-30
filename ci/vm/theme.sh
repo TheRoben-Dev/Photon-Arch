@@ -41,6 +41,13 @@ if [[ $phase == theme ]]; then
   # For the Screening integration: who pulls Spectacle in (it also claims Print).
   say "INFO theme: spectacle required by: $(LC_ALL=C pacman -Qi spectacle 2>/dev/null | sed -n 's/^Required By *: *//p' | tr -s " " || echo "not installed")"
   say "INFO theme: plasma-meta depends on: $(LC_ALL=C pacman -Qi plasma-meta 2>/dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | sed '$d' | sed 's/^Depends On *: *//' | tr -s ' \n' ' ')"
+  # Fluxer (D-31): the repository and key must be in place; the app comes from
+  # Fluxer's server, so its absence is reported, not failed.
+  fl=$(grep -nxF 'Include = /etc/pacman.d/fluxer-repo.conf' /etc/pacman.conf | cut -d: -f1)
+  ex=$(grep -n '^\[extra\]' /etc/pacman.conf | cut -d: -f1)
+  [[ -n $fl && -n $ex ]] && (( fl > ex )) || fail "Fluxer's repository is missing from pacman.conf or comes before Arch's"
+  pacman-key --list-keys 09D01339EE128925F75E675C855C5BDE34D205D2 >/dev/null 2>&1 || fail "Fluxer's key is not in pacman's keyring"
+  say "INFO theme: fluxer: $(pacman -Q fluxer 2>/dev/null || echo 'not installed')"
   # Web browser (D-29).
   pacman -Q zen-browser-bin >/dev/null 2>&1 || fail "Zen is not installed"
   pacman -Q firefox >/dev/null 2>&1 && fail "Firefox is still installed"

@@ -312,3 +312,16 @@ Also found on the way: Steam turns HDR on through gamescope for every HDR-capabl
 | Zen Browser | Not in the Arch repositories; `zen-browser-bin` in the AUR packages the project's own release archive (MPL-2.0), 1.25b on 2026-11-29 | AUR mirror on GitHub, PKGBUILD read |
 
 **What Photon ships.** `zen-browser-bin` vendored (`packages/aur-vendored`), so updates reach users when CI rebuilds it at a new pin: slower than a browser from Arch's own repositories, which matters for security fixes. To do: a scheduled check that bumps the pin when Zen releases. `/etc/xdg/mimeapps.list` makes Zen the handler for web links and keeps PDFs, pictures, media and JSON/XML with Okular, Gwenview, Haruna and Kate, because Zen's desktop file offers to open those too. Existing installs keep Firefox until it is removed by hand (`sudo pacman -Rns firefox`); Photon does not remove packages on its own. Revisit Orion if a fork ships real releases.
+
+### D-31 · Fluxer
+
+**Decision (Roben, 2026-11-30): ship Fluxer from Fluxer's own pacman repository.** The alternatives were repackaging it into `[photon]` (no outside key, but updates lag) and a Flatpak offered in Welcome.
+
+| What was checked | Result | How |
+|---|---|---|
+| License | AGPL-3.0-or-later (client and server, one repository); artwork CC BY-SA 4.0; "Fluxer" is a trademark of Fluxer Platform AB | github.com/fluxerapp/fluxer, fluxer.com, read 2026-11-30 |
+| Linux client | Yes: deb, rpm, AppImage, tar.gz, Flatpak (Flathub `app.fluxer.Fluxer`), and a signed pacman repository with package `fluxer` | fluxer.com/download |
+| Arch repositories | Not in them. The ArchWiki page could not be read from here | |
+| Signing key | Fingerprint `09D01339EE128925F75E675C855C5BDE34D205D2`, from the download page only | fluxer.com/download |
+
+**What Photon ships.** `photon-fluxer` (key as a pacman keyring, repository included last in `pacman.conf`), a dependency of `photon-desktop`; the installer then installs `fluxer`. Costs, both in the package README: a third-party key is trusted for that repository, and `pacman -Syu` stops while Fluxer's server is unreachable. If the second bites, switch to repackaging.

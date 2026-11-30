@@ -1,0 +1,48 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Fluxer's own package repository for Arch (D-31): its signing key and the
+# pacman configuration. The Fluxer app itself is the package "fluxer" from
+# that repository; the installer adds it. See README.md.
+#
+# The key is downloaded at build time and must carry the fingerprint pinned
+# below, so a changed file with the same key (new expiry date) still builds
+# and a different key never does.
+pkgname=photon-fluxer
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: the Fluxer chat app from its own signed repository'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('pacman' 'sed' 'grep')
+makedepends=('gnupg')
+install=photon-fluxer.install
+_fingerprint=09D01339EE128925F75E675C855C5BDE34D205D2
+source=('fluxer-archive-keyring.asc::https://pkgs.fluxer.com/keys/fluxer-archive-keyring.asc'
+        'fluxer-repo.conf' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+  local home fprs
+  home=$(mktemp -d)
+  gpg --batch --quiet --homedir "$home" --import fluxer-archive-keyring.asc
+  fprs=$(gpg --batch --homedir "$home" --list-keys --with-colons | awk -F: '$1=="pub"{want=1} $1=="fpr"&&want{print $10; want=0}')
+  rm -rf "$home"
+  if [[ $fprs != "$_fingerprint" ]]; then
+    echo "The downloaded Fluxer key is not the pinned one. Expected $_fingerprint, got: ${fprs:-none}" >&2
+    return 1
+  fi
+}
+
+build() {
+  # A pacman keyring: the key, who is trusted, who is revoked.
+  gpg --batch --yes --dearmor -o fluxer.gpg fluxer-archive-keyring.asc
+  echo "$_fingerprint:4:" > fluxer-trusted
+  : > fluxer-revoked
+}
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings" fluxer.gpg fluxer-trusted fluxer-revoked
+  install -Dm644 fluxer-repo.conf "$pkgdir/etc/pacman.d/fluxer-repo.conf"
+}
