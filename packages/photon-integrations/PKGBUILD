@@ -17,8 +17,9 @@ source=('photon-krunner' 'photon-krunner.desktop' 'org.photon.krunner.service'
         'photon-nightgrid.desktop' 'photon-lightcone.desktop' 'photon-savefile.desktop'
         'photon-scanline.desktop' 'photon-luma.desktop' 'photon-servicemenu'
         'photon-app-updates' 'photon-app-updates.hook' 'photon-app-updates.path' 'photon-app-updates.service'
-        'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE'
+        'spectacle-off.kglobalshortcutsrc')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   local lib="$pkgdir/usr/lib/photon" units="$pkgdir/usr/lib/systemd/user"
@@ -29,8 +30,9 @@ package() {
   install -Dm644 photon-krunner.desktop "$pkgdir/usr/share/krunner/dbusplugins/photon-apps.desktop"
   install -Dm644 org.photon.krunner.service "$pkgdir/usr/share/dbus-1/services/org.photon.krunner.service"
 
-  # TODO(screening): see screening/README.md for what to install once the
-  # screening package exists (Screening ships its own shortcuts).
+  # Screening brings its own Print shortcuts. While Spectacle is still
+  # installed (plasma-meta), its keys are unbound so Print goes to Screening.
+  install -Dm644 spectacle-off.kglobalshortcutsrc "$pkgdir/etc/xdg/kglobalshortcutsrc"
   # Global shortcuts (kglobalaccel reads this directory)
   install -Dm644 -t "$pkgdir/usr/share/kglobalaccel" \
     photon-nightgrid.desktop photon-lightcone.desktop photon-savefile.desktop

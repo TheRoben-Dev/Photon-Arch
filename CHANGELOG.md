@@ -29,9 +29,11 @@ All notable changes to this project. Newest first.
 - D-23 (Roben's decision): OpenSSH ships installed, off until switched on in Photon Welcome, and reachable only from the home network. The package side is built (`photon-ssh`); the Welcome step comes with Welcome.
 - `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
 
-### Screening (2026-11-30, staged)
+### Screening (2026-11-30)
 
-- Screening will be the system screenshot app (Print, Shift+Print, Meta+Print, Ctrl+Print, its own defaults), and Spectacle will no longer be installed, which also frees Meta+Alt+R for Savefile. Staged in `packages/photon-integrations/screening/` and not installed until the `screening` package is published.
+- Screening 1.1.2 is the system screenshot app: Print takes a selection, Shift+Print the screen, Meta+Print a window, Ctrl+Print copies only, Meta+Shift+T reads text (OCR). It captures through KWin, sits in the tray from login, and is updated by pacman (its own updater is off). Built into `[photon]` from Screening's own PKGBUILD, with one fix to its licence path.
+- `tesseract` is installed for Capture Text.
+- Spectacle still comes with `plasma-meta` for now; its shortcuts are unbound (`/etc/xdg/kglobalshortcutsrc`) so Print goes to Screening.
 - `xdg-desktop-portal` and its KDE back end are now explicit dependencies of `photon-desktop`.
 
 ### Peripherals (2026-11-30)

@@ -24,8 +24,9 @@ depends=(
   'photon-integrations'
   # Photon's own system apps and System Settings pages (D-21)
   'photon-kcms'
-  # TODO(screening): add 'screening' here once its Arch package is published;
-  # it becomes the system screenshot app (packages/photon-integrations/screening/)
+  # Screenshots: Screening (Roben's app, built into [photon]) instead of
+  # Spectacle; tesseract for its Capture Text
+  'screening' 'tesseract'
   'photon-peripherals'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'

@@ -53,6 +53,21 @@ for _ in $(seq 20); do grep -qxF -- "$line" "$state/app-updates.seen" && break; 
 grep -qxF -- "$line" "$state/app-updates.seen" || fail "the update did not reach the user's notifier"
 info "notifier: $(as_user systemctl --user show -p ActiveState,Result photon-app-updates.service | tr '\n' ' ')"
 
+# 3b. Screening, the screenshot app (enforced: installed, packaged, answers on D-Bus)
+for f in /usr/bin/screening /usr/share/applications/io.github.theroben.Screening.desktop \
+         /usr/share/kglobalaccel/io.github.theroben.Screening.desktop \
+         /usr/share/dbus-1/services/io.github.theroben.Screening.service /usr/share/screening/packaged; do
+  [[ -e $f ]] || fail "screening: missing $f"
+done
+grep -q 'org.kde.KWin.ScreenShot2' /usr/share/applications/io.github.theroben.Screening.desktop || fail "screening: desktop file does not name KWin ScreenShot2"
+info "screening --version: $(as_user timeout 20 screening --version 2>&1 | head -n1)"
+sobj=(io.github.theroben.Screening /io/github/theroben/Screening io.github.theroben.Screening)
+ver=$(as_user timeout 30 busctl --user get-property "${sobj[@]}" Version 2>&1)
+info "screening D-Bus Version: $ver; Backend: $(as_user timeout 10 busctl --user get-property "${sobj[@]}" Backend 2>&1); Packaged: $(as_user timeout 10 busctl --user get-property "${sobj[@]}" Packaged 2>&1)"
+[[ $ver == s\ * ]] || fail "screening did not answer on D-Bus (Version: $ver)"
+info "spectacle: $(pacman -Qi spectacle 2>/dev/null | grep -E '^(Version|Required By)' | tr -s ' ' | tr '\n' ';' || echo 'not installed')"
+info "kglobalaccel screenshot components: $(as_user timeout 10 busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel allComponents 2>&1 | grep -oiE '[a-z_]*(screening|spectacle)[a-z_]*' | sort -u | tr '\n' ' ')"
+
 # 4. Reported only
 comps=$(as_user timeout 10 busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel allComponents 2>&1 | grep -o 'photon_[a-z_]*' | sort -u | tr '\n' ' ')
 info "kglobalaccel components: ${comps:-none}"

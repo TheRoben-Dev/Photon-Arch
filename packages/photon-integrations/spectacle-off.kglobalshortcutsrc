@@ -1,0 +1,16 @@
+# Installed to /etc/xdg/kglobalshortcutsrc by photon-integrations.
+# Screening is Photon's screenshot app and owns Print (its own defaults). While
+# Spectacle is still installed (it comes with plasma-meta), its keys are unbound
+# here so it does not take Print. A user's own ~/.config/kglobalshortcutsrc wins.
+# Can go once Spectacle is no longer installed. Format: action=active,default,name.
+[services][org.kde.spectacle.desktop]
+_launch=none
+ActiveWindowScreenShot=none
+CurrentMonitorScreenShot=none
+FullScreenScreenShot=none
+OpenWithoutScreenshot=none
+RectangularRegionScreenShot=none
+WindowUnderCursorScreenShot=none
+RecordRegion=none
+RecordScreen=none
+RecordWindow=none
