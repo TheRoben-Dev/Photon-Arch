@@ -131,7 +131,7 @@ KCM.SimpleKCM {
             active: kcm.macShortcuts
             P.SettingRow {
                 label: i18n("Mac-style shortcuts")
-                hint: i18n("⌘C copies, ⌘V pastes, ⌘Tab switches apps, ⌘Space opens search, ⌘⇧4 takes a screenshot, ⌥← and ⌥→ jump by word. ⌃C still stops a program in a terminal. On other keyboards the Windows key acts as ⌘. Right ⌘ stays the Meta key for Plasma's own shortcuts. Applies to every user.")
+                hint: i18n("⌘C copies, ⌘V pastes, ⌘Tab switches apps, ⌘Space opens search, ⌘⇧4 takes a screenshot, ⌥← and ⌥→ jump by word. ⌃C still stops a program in a terminal. On other keyboards the Windows key acts as ⌘. Right ⌘ stays the Meta key for the launcher and Plasma's own shortcuts. Applies to every user.")
                 P.StatusPill {
                     visible: kcm.macShortcuts
                     level: kcm.keydActive ? "ok" : "warn"
