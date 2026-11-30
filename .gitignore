@@ -10,3 +10,4 @@
 *.asc
 !packages/distro-keyring/**/*.asc
 .env
+__pycache__/

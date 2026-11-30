@@ -141,7 +141,7 @@ KCM.SimpleKCM {
             }
             P.SettingRow {
                 label: i18n("Show Apple key symbols")
-                hint: i18n("Shortcut hints in Photon's apps use ⌘ ⌥ ⌃ ⇧ instead of key names. Copy is shown as %1, a new tab as %2.",
+                hint: i18n("Shortcut hints use ⌘ ⌥ ⌃ ⇧ instead of key names. Copy is shown as %1, a new tab as %2. Photon's apps change right away; other KDE apps after you log in again, when Photon's language is English.",
                            page.sample("Ctrl+C"), page.sample("Ctrl+T"))
                 QQC2.Switch { checked: kcm.appleSymbols; onToggled: kcm.appleSymbols = checked }
             }

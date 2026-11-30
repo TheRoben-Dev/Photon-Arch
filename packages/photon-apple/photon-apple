@@ -238,6 +238,9 @@ def cmd_status(argv):
         "keydActive": subprocess.run(["systemctl", "is-active", "--quiet", "keyd.service"],
                                      stderr=subprocess.DEVNULL).returncode == 0,
         "appleSymbols": ui.get("Keyboard/appleSymbols") == "true",
+        # tag active in Plasma's language list, and whether apps can show symbols (English UI)
+        "appSymbols": qt_symbols_state()[0],
+        "appSymbolsPossible": qt_symbols_state()[1],
     }
     if "--json" in argv:
         print(json.dumps(status))
@@ -261,6 +264,7 @@ def cmd_mac_shortcuts(argv):
         die("mac-shortcuts on|off", 2)
     as_root("mac-shortcuts", argv[0])
     sync_ui_conf()
+    sync_qt_symbols()
 
 
 def cmd_symbols(argv):
@@ -268,6 +272,56 @@ def cmd_symbols(argv):
         die("symbols on|off", 2)
     ui_conf_set("Keyboard/appleSymbols", "true" if argv[0] == "on" else "false")
     sync_ui_conf()
+    sync_qt_symbols()
+
+
+# ---------- Apple symbols in every KDE app (D-25) ----------
+# KDE apps (through KI18n) load Qt's own catalogue "qt_<language>.qm" for the
+# first UI language in LANGUAGE. Photon ships two English variants of that
+# catalogue that only rename the shortcut words Qt prints ("Ctrl" -> "⌃" or
+# "⌘", "+" -> a hair space, "Backspace" -> "⌫"...). Turning symbols on puts
+# the variant's tag in front of Plasma's LANGUAGE list, which Plasma exports
+# at login. Only for English: in another language the tag would replace Qt's
+# real translations, so there it stays limited to Photon's own apps.
+QT_TAGS = ("en_Psym", "en_Pmac")
+
+
+def localerc_language():
+    r = subprocess.run(["kreadconfig6", "--file", "plasma-localerc", "--group", "Translations", "--key", "LANGUAGE"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def qt_symbols_state():
+    """(tag in use or None, whether the UI language is English)."""
+    langs = [l for l in localerc_language().split(":") if l]
+    tag = next((l for l in langs if l in QT_TAGS), None)
+    rest = [l for l in langs if l not in QT_TAGS]
+    first = rest[0] if rest else (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en")
+    return tag, first.split(".")[0].startswith("en") or first.startswith("C")
+
+
+def sync_qt_symbols():
+    ui = ui_conf_read()
+    langs = [l for l in localerc_language().split(":") if l]
+    rest = [l for l in langs if l not in QT_TAGS]
+    _, english = qt_symbols_state()
+    added = ui.get("Keyboard/qtLanguageAdded") == "true"
+    if ui.get("Keyboard/appleSymbols") == "true" and english:
+        tag = "en_Pmac" if mac_shortcuts_on() else "en_Psym"
+        if not rest:  # Plasma had no list of its own: start from LANG, and remember we made it
+            lang = (os.environ.get("LANG") or "en_US").split(".")[0]
+            rest = [lang if lang.startswith("en") else "en_US"]
+            added = not langs or added
+        value = ":".join([tag] + rest)
+    else:
+        value = "" if added else ":".join(rest)
+        added = False
+    if value != ":".join(langs):
+        cmd = ["kwriteconfig6", "--file", "plasma-localerc", "--group", "Translations", "--key", "LANGUAGE"]
+        subprocess.run(cmd + ([value] if value else ["--delete"]), check=False)
+        print("Apple symbols in other apps take effect the next time you log in.")
+    ui_conf_set("Keyboard/qtLanguageAdded", "true" if added else "false")
 
 
 def cmd_trackpad(argv):

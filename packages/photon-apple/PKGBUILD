@@ -13,6 +13,7 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify' 'bluez' 'procps-ng' 'iproute2' 'iw')
 # Installed on demand by "photon-apple icloud ..." through the root helper:
+makedepends=('python' 'qt6-tools')
 optdepends=('akonadi: iCloud calendars and contacts'
             'kdepim-runtime: iCloud calendars and contacts (DAV resource)'
             'kdepim-addons: iCloud events in the panel calendar'
@@ -26,8 +27,14 @@ optdepends=('akonadi: iCloud calendars and contacts'
             'sidra-bin: free Apple Music client')
 source=('photon-apple' 'photon-apple-root' 'keyd-mac.conf' 'org.photon.apple.policy' 'apple-devices.json'
         'icloud.desktop' 'photon-icloud-mount@.service' 'photon-icloud-check.service' 'photon-icloud-check.timer' 'photon-ipad-display.xml'
-        'photon-airdrop-link@.service' 'photon-airdrop-receive.service' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'photon-airdrop-link@.service' 'photon-airdrop-receive.service' 'qt-symbols.py' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  # Qt catalogues that print shortcuts with Apple symbols in KDE apps (see qt-symbols.py)
+  python qt-symbols.py .
+  /usr/lib/qt6/bin/lrelease -silent qt_en_Psym.ts qt_en_Pmac.ts
+}
 
 package() {
   install -Dm755 photon-apple "$pkgdir/usr/bin/photon-apple"
@@ -41,5 +48,6 @@ package() {
     photon-airdrop-receive.service
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system" photon-airdrop-link@.service
   install -Dm644 photon-ipad-display.xml "$pkgdir/usr/lib/firewalld/services/photon-ipad-display.xml"
+  install -Dm644 -t "$pkgdir/usr/share/qt6/translations" qt_en_Psym.qm qt_en_Pmac.qm
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -111,6 +111,41 @@ check "AirDrop refuses an adapter that does not exist" bash -c "! /usr/lib/photo
 check "photon-apple airdrop status is JSON" bash -c "photon-apple airdrop status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"running\"] is False'"
 check "Control Center section file installed" python3 -c "import json; assert json.load(open('/usr/share/photon/control-center/sections/apple-devices.json'))['title']"
 
+echo "==> Apple symbols in KDE apps (D-25): KI18n loads qt_<LANGUAGE tag>.qm"
+check "symbol catalogues installed" test -s /usr/share/qt6/translations/qt_en_Psym.qm -a -s /usr/share/qt6/translations/qt_en_Pmac.qm
+pacman -S --noconfirm --needed ki18n qt6-base gcc >/dev/null 2>&1 || true
+q=$(mktemp -d)
+cat > "$q/t.cpp" <<'CPP'
+#include <QGuiApplication>
+#include <QKeySequence>
+#include <QLocale>
+#include <cstdio>
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    QCoreApplication::processEvents();
+    std::printf("uiLanguages=%s\n", qPrintable(QLocale::system().uiLanguages().join(QLatin1Char(','))));
+    for (const char *s : {"Ctrl+Shift+C", "Meta+Return", "Alt+Backspace", "Ctrl+Alt+Left"})
+        std::printf("%s => %s\n", s, qPrintable(QKeySequence(QString::fromLatin1(s)).toString(QKeySequence::NativeText)));
+}
+CPP
+# Linked against KF6I18n only for its startup function, as every KDE app is.
+if g++ -std=c++17 -fPIC "$q/t.cpp" -o "$q/t" -I/usr/include/qt6 -I/usr/include/qt6/QtCore -I/usr/include/qt6/QtGui \
+     -Wl,--no-as-needed -lKF6I18n -lQt6Gui -lQt6Core 2>"$q/cc.log"; then
+  for lang in en_US en_Psym:en_US en_Pmac:en_US en_Psym:sv_SE; do
+    QT_QPA_PLATFORM=offscreen LANG=en_US.UTF-8 LANGUAGE=$lang "$q/t" > "$q/out-${lang//:/-}" 2>/dev/null || true
+    sed "s/^/  [$lang] /" "$q/out-${lang//:/-}"
+  done
+  check "plain English keeps Ctrl+Shift+C" grep -qx 'Ctrl+Shift+C => Ctrl+Shift+C' "$q/out-en_US"
+  check "en_Psym shows ⌃ and ⇧, Meta as ⌘" bash -c "grep -q '^Ctrl+Shift+C => ⌃.⇧.C$' $q/out-en_Psym-en_US && grep -q '^Meta+Return => ⌘.↩$' $q/out-en_Psym-en_US"
+  check "en_Pmac shows Control as ⌘" grep -q '^Ctrl+Shift+C => ⌘.⇧.C$' "$q/out-en_Pmac-en_US"
+else
+  sed 's/^/  cc: /' "$q/cc.log" | head -n 20; fail "could not build the KI18n test program"
+fi
+h=$(mktemp -d)
+check "symbols on puts en_Psym first in Plasma's language list" bash -c "XDG_CONFIG_HOME=$h LANG=en_US.UTF-8 photon-apple symbols on >/dev/null && [[ \$(XDG_CONFIG_HOME=$h kreadconfig6 --file plasma-localerc --group Translations --key LANGUAGE) == en_Psym:en_US ]]"
+check "symbols off takes it out again" bash -c "XDG_CONFIG_HOME=$h LANG=en_US.UTF-8 photon-apple symbols off >/dev/null && [[ -z \$(XDG_CONFIG_HOME=$h kreadconfig6 --file plasma-localerc --group Translations --key LANGUAGE) ]]"
+check "symbols on keeps a non-English list untouched" bash -c "XDG_CONFIG_HOME=$h kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE sv && XDG_CONFIG_HOME=$h photon-apple symbols on >/dev/null; [[ \$(XDG_CONFIG_HOME=$h kreadconfig6 --file plasma-localerc --group Translations --key LANGUAGE) == sv ]]"
+
 echo "==> Per-user migrations"
 id photon-ci >/dev/null 2>&1 || useradd -m photon-ci
 runuser -u photon-ci -- photon-migrate --user

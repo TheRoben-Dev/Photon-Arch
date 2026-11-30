@@ -6,6 +6,7 @@ All notable changes to this project. Newest first.
 
 ### Apple devices, part 1 (2026-11-30, D-25)
 
+- Apple key symbols now reach every KDE app (menus, tooltips, shortcut settings) after the next login, through two small Qt catalogues; English UI only.
 - AirDrop: MediaTek MT7922 (`mt7921e`) tested and marked as unable to AirDrop (it hears Apple devices but they never see it); `filin --check` passing no longer counts as "works". The page points to a carl9170 USB adapter and LocalSend when no adapter qualifies.
 - `photon-apple`: Apple keyboards, trackpads and mice. Finds them over USB and Bluetooth with their battery level, sets the top row (media keys or F1 to F12), swaps ⌥ and ⌘, and fixes the § and < keys on ISO (Swedish) keyboards, now and at boot (`hid_apple` options, through polkit).
 - Mac-style shortcuts (Roben's choice, off by default): ⌘C, ⌘V, ⌘Tab, ⌘Space, ⌘⇧4 and the rest through keyd, on every keyboard. ⌃C still stops a program in a terminal.
