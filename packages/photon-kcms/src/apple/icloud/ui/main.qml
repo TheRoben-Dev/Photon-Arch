@@ -67,7 +67,7 @@ KCM.SimpleKCM {
                 }
             }
             QQC2.Label {
-                text: i18n("Reminders can't be synced: Apple no longer offers upgraded Reminders lists to other apps. Notes, Messages and Find My have no way in either.")
+                text: i18n("Not available on Linux: Reminders (Apple no longer offers upgraded lists to other apps), Passwords and Keychain (Apple's app and browser extension need a Mac or Windows), Notes, Messages and Find My. Use the Passwords app on your iPhone for passwords.")
                 color: P.Tokens.text_1
                 font.pixelSize: P.Tokens.fsSm
                 wrapMode: Text.WordWrap
