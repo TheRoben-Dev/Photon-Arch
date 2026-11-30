@@ -27,17 +27,17 @@
           "vendor": "1532"
         }
       ],
-      "app": "OpenRazer with Polychromatic",
-      "summary": "Lighting, DPI, polling rate and battery for Razer mice, keyboards and headsets.",
+      "app": "OpenRazer with OpenRGB",
+      "summary": "Lighting, DPI, polling rate and battery for Razer mice, keyboards and headsets: OpenRazer is the driver, OpenRGB the app.",
       "install": {
         "pacman": [
           "openrazer-daemon",
           "openrazer-driver-dkms",
-          "polychromatic"
+          "openrgb"
         ]
       },
       "note": "Adds you to the openrazer group; takes effect at the next login.",
-      "desktop": "polychromatic.desktop"
+      "desktop": "org.openrgb.OpenRGB.desktop"
     },
     {
       "id": "corsair-peripherals",

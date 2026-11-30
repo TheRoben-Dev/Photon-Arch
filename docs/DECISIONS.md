@@ -360,11 +360,13 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - Control Center: the same list on a Devices page (D-24).
 - Later: a user service runs at each login, and a udev rule starts it when a recognised device is plugged in (`SYSTEMD_USER_WANTS`). It sends one notification per device type: Install, Not now (asks again next login), Don't ask again.
 
-**The list (first version).** Logitech: OpenLogi (`openlogi-bin`, repackaged into `[photon]` from its signed Arch release; conflicts with Solaar, as upstream says). Razer: OpenRazer and Polychromatic. Gaming headsets (SteelSeries, Corsair, HyperX, Logitech, Razer): HeadsetControl. Corsair keyboards and mice: ckb-next. RGB (ASUS Aura such as Roben's 0b05:19af, MSI, Gigabyte, Corsair): OpenRGB. Liquid coolers and fan hubs (NZXT, Corsair): CoolerControl. Elgato Stream Deck: StreamController from Flathub. Controllers need nothing: Steam and the kernel handle them.
+**The list (first version).** Logitech: OpenLogi (`openlogi-bin`, repackaged into `[photon]` from its signed Arch release; conflicts with Solaar, as upstream says). Razer: OpenRazer with OpenRGB as the app (Polychromatic, Razer's usual front end, is AUR-only and needs `python-colour`, itself an unmaintained AUR package from 2017; parked until it is worth vendoring both). Gaming headsets (SteelSeries, Corsair, HyperX, Logitech, Razer): HeadsetControl. Corsair keyboards and mice: ckb-next. RGB (ASUS Aura such as Roben's 0b05:19af, MSI, Gigabyte, Corsair): OpenRGB. Liquid coolers and fan hubs (NZXT, Corsair): CoolerControl. Elgato Stream Deck: StreamController from Flathub. Controllers need nothing: Steam and the kernel handle them.
 
 **Installing.** pacman packages through `pkexec pacman -S` in a terminal window so progress and questions are visible; Flathub apps with `flatpak install --user`. Nothing is installed without the user choosing it.
 
-**Not verified.** Which of those packages are in Arch's repositories and which are AUR-only (this environment cannot reach either; CI lists the ones that do not install, and those get vendored into `[photon]` like `uxplay`). OpenLogi on Linux is young (upstream calls it "in active development"). The name patterns for shared vendors (Corsair, SteelSeries, ASUS) are a first guess and need real devices.
+**Checked in CI (2026-11-30):** every pacman package in the list installs from Arch's repositories or `[photon]`; Polychromatic was the only one missing, hence the change above.
+
+**Not verified.** OpenLogi on Linux is young (upstream calls it "in active development"). The name patterns for shared vendors (Corsair, SteelSeries, ASUS) are a first guess and need real devices.
 
 ### D-27 · Steam sign-in in Welcome
 

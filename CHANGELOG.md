@@ -27,7 +27,7 @@ All notable changes to this project. Newest first.
 
 ### Peripherals (2026-11-30)
 
-- `photon-peripherals` (D-26): recognises Logitech, Razer, gaming headsets, Corsair, RGB controllers, liquid coolers and Stream Decks, and offers the open-source app for each. At login and when one is plugged in, a notification offers Install, Not now or Don't ask again. Welcome and Control Center will list the same. `photon-peripherals detect` shows what it finds.
+- `photon-peripherals` (D-26): recognises Logitech, Razer (OpenRazer with OpenRGB), gaming headsets, Corsair, RGB controllers, liquid coolers and Stream Decks, and offers the open-source app for each. At login and when one is plugged in, a notification offers Install, Not now or Don't ask again. Welcome and Control Center will list the same. `photon-peripherals detect` shows what it finds.
 - `openlogi-bin` 0.9.0 in `[photon]`: OpenLogi, an open-source Logi Options+, repackaged from its signed Arch release, offered for Logitech devices. Its agent runs for each user once installed.
 
 ### App integration, batch 2 (2026-11-30)
