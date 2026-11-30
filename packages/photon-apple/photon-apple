@@ -1,0 +1,294 @@
+#!/usr/bin/python3
+"""photon-apple: Apple devices on Photon (D-25).
+
+Today: Magic Keyboard, Trackpad and Mouse, Mac-style shortcuts and Apple key
+symbols. iCloud, AirPods, the iPad display and AirDrop follow.
+
+  photon-apple devices [--json]          Apple keyboards, trackpads and mice
+  photon-apple detect [keyboard|trackpad|mouse|any]
+                                         exit 0 when one is connected
+  photon-apple status --json             everything the Control Center page shows
+  photon-apple keyboard set KEY=VALUE..  fnmode=0..3 swap_opt_cmd=0|1
+                                         swap_fn_leftctrl=0|1 iso_layout=-1|0|1
+  photon-apple mac-shortcuts on|off      ⌘C copies, ⌘Tab switches apps (keyd)
+  photon-apple symbols on|off            show ⌘ ⌥ ⌃ ⇧ in Photon's shortcut hints
+  photon-apple trackpad defaults         tap to click, natural scrolling
+
+System changes go through /usr/lib/photon/photon-apple-root with pkexec.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# PHOTON_APPLE_SYS points the device scan at a fake /sys (tests).
+SYS = Path(os.environ.get("PHOTON_APPLE_SYS", "/sys"))
+HID = SYS / "bus/hid/devices"
+POWER = SYS / "class/power_supply"
+PARAMS = SYS / "module/hid_apple/parameters"
+ROOT_HELPER = "/usr/lib/photon/photon-apple-root"
+KEYD_CONF = Path("/etc/keyd/photon-mac.conf")
+APPLE_VENDORS = {0x05AC, 0x004C}  # USB, Bluetooth
+UI_CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "photon" / "ui.conf"
+KEYBOARD_KEYS = {
+    "fnmode": {"0", "1", "2", "3"},
+    "swap_opt_cmd": {"0", "1"},
+    "swap_fn_leftctrl": {"0", "1"},
+    "iso_layout": {"-1", "0", "1"},
+}
+
+
+def die(msg, code=1):
+    print(f"photon-apple: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def read(p, default=""):
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return default
+
+
+def kind_of(name, driver):
+    n = name.lower()
+    if "trackpad" in n:
+        return "trackpad"
+    if "mouse" in n:
+        return "mouse"
+    if "keyboard" in n or driver == "apple":
+        return "keyboard"
+    return None
+
+
+def batteries():
+    """Map a HID device directory name to its battery percentage."""
+    out = {}
+    if not POWER.is_dir():
+        return out
+    for ps in POWER.iterdir():
+        if not ps.name.startswith("hid-"):
+            continue
+        try:
+            dev = (ps / "device").resolve().name
+        except OSError:
+            continue
+        cap = read(ps / "capacity")
+        if cap.isdigit():
+            out[dev] = int(cap)
+    return out
+
+
+def devices():
+    found = {}
+    if not HID.is_dir():
+        return []
+    bats = batteries()
+    for d in sorted(HID.iterdir()):
+        m = re.match(r"([0-9A-F]{4}):([0-9A-F]{4}):([0-9A-F]{4})\.", d.name)
+        if not m or int(m.group(2), 16) not in APPLE_VENDORS:
+            continue
+        uevent = dict(l.split("=", 1) for l in read(d / "uevent").splitlines() if "=" in l)
+        name = uevent.get("HID_NAME", "")
+        driver = os.path.basename(os.readlink(d / "driver")) if (d / "driver").exists() else ""
+        kind = kind_of(name, driver)
+        if not kind:
+            continue
+        key = uevent.get("HID_UNIQ") or name
+        dev = found.setdefault(key, {
+            "name": name, "kind": kind,
+            "bus": {"0003": "usb", "0005": "bluetooth"}.get(m.group(1), "other"),
+            "vendor": m.group(2).lower(), "product": m.group(3).lower(),
+            "driver": driver, "battery": None,
+        })
+        if d.name in bats:
+            dev["battery"] = bats[d.name]
+        if driver in ("apple", "magicmouse"):
+            dev["driver"] = driver
+    return list(found.values())
+
+
+def keyboard_params():
+    p = {}
+    for k in KEYBOARD_KEYS:
+        v = read(PARAMS / k)
+        # sysfs shows booleans as Y/N on some kernels
+        p[k] = {"Y": "1", "N": "0"}.get(v, v) if v else None
+    return p
+
+
+def ui_conf_read():
+    vals, section = {}, None
+    for line in read(UI_CONF).splitlines():
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+        elif "=" in line and section:
+            k, v = line.split("=", 1)
+            vals[f"{section}/{k.strip()}"] = v.strip()
+    return vals
+
+
+def ui_conf_set(key, value):
+    """Set Section/key in ui.conf (the INI file QtCore's Settings reads)."""
+    section, name = key.split("/", 1)
+    lines = read(UI_CONF).splitlines()
+    out, in_sec, done = [], False, False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if in_sec and not done:
+                out.append(f"{name}={value}")
+                done = True
+            in_sec = s[1:-1] == section
+        elif in_sec and s.split("=", 1)[0].strip() == name:
+            if not done:
+                out.append(f"{name}={value}")
+                done = True
+            continue
+        out.append(line)
+    if not done:
+        if not in_sec:
+            if out and out[-1].strip():
+                out.append("")
+            out.append(f"[{section}]")
+        out.append(f"{name}={value}")
+    UI_CONF.parent.mkdir(parents=True, exist_ok=True)
+    tmp = UI_CONF.with_suffix(".tmp")
+    tmp.write_text("\n".join(out) + "\n")
+    tmp.replace(UI_CONF)
+
+
+def mac_shortcuts_on():
+    return KEYD_CONF.exists()
+
+
+def sync_ui_conf():
+    """The remap is system-wide, the symbols are per user: keep ui.conf's copy
+    of the remap state current so the symbols mean the right keys."""
+    want = "true" if mac_shortcuts_on() else "false"
+    if ui_conf_read().get("Keyboard/macShortcuts") != want:
+        try:
+            ui_conf_set("Keyboard/macShortcuts", want)
+        except OSError:
+            pass
+
+
+def as_root(*args):
+    cmd = [ROOT_HELPER, *args] if os.geteuid() == 0 else ["pkexec", ROOT_HELPER, *args]
+    r = subprocess.run(cmd)
+    if r.returncode == 126 or r.returncode == 127 and os.geteuid() != 0:
+        die("not authorised", 126)
+    if r.returncode:
+        die(f"{' '.join(args)} failed", r.returncode)
+
+
+def cmd_devices(argv):
+    devs = devices()
+    if "--json" in argv:
+        print(json.dumps(devs))
+        return
+    if not devs:
+        print("No Apple keyboard, trackpad or mouse connected.")
+    for d in devs:
+        bat = f", battery {d['battery']}%" if d["battery"] is not None else ""
+        print(f"{d['kind']:9} {d['name']} ({d['bus']}{bat})")
+
+
+def cmd_detect(argv):
+    want = argv[0] if argv else "any"
+    if want not in ("keyboard", "trackpad", "mouse", "any"):
+        die("detect keyboard|trackpad|mouse|any", 2)
+    sys.exit(0 if any(want in ("any", d["kind"]) for d in devices()) else 1)
+
+
+def cmd_status(argv):
+    sync_ui_conf()
+    ui = ui_conf_read()
+    status = {
+        "devices": devices(),
+        "keyboard": keyboard_params(),
+        "driverLoaded": PARAMS.is_dir(),
+        "macShortcuts": mac_shortcuts_on(),
+        "keydActive": subprocess.run(["systemctl", "is-active", "--quiet", "keyd.service"],
+                                     stderr=subprocess.DEVNULL).returncode == 0,
+        "appleSymbols": ui.get("Keyboard/appleSymbols") == "true",
+    }
+    if "--json" in argv:
+        print(json.dumps(status))
+    else:
+        for k, v in status.items():
+            print(f"{k}: {v}")
+
+
+def cmd_keyboard(argv):
+    if not argv or argv[0] != "set" or len(argv) < 2:
+        die("keyboard set KEY=VALUE...", 2)
+    for kv in argv[1:]:
+        k, _, v = kv.partition("=")
+        if k not in KEYBOARD_KEYS or v not in KEYBOARD_KEYS[k]:
+            die(f"bad setting {kv!r}", 2)
+    as_root("keyboard", *argv[1:])
+
+
+def cmd_mac_shortcuts(argv):
+    if argv[:1] not in (["on"], ["off"]):
+        die("mac-shortcuts on|off", 2)
+    as_root("mac-shortcuts", argv[0])
+    sync_ui_conf()
+
+
+def cmd_symbols(argv):
+    if argv[:1] not in (["on"], ["off"]):
+        die("symbols on|off", 2)
+    ui_conf_set("Keyboard/appleSymbols", "true" if argv[0] == "on" else "false")
+    sync_ui_conf()
+
+
+def cmd_trackpad(argv):
+    if argv[:1] != ["defaults"]:
+        die("trackpad defaults", 2)
+    pads = [d for d in devices() if d["kind"] == "trackpad"]
+    if not pads:
+        die("no Apple trackpad connected")
+    for d in pads:
+        # KWin keeps per-device input settings in kcminputrc under
+        # [Libinput][vendor][product][name], vendor and product in decimal.
+        group = ["Libinput", str(int(d["vendor"], 16)), str(int(d["product"], 16)), d["name"]]
+        for key, val in (("TapToClick", "true"), ("NaturalScroll", "true"), ("TapAndDrag", "true"),
+                         ("ClickMethodClickfinger", "true"), ("ClickMethodAreas", "false")):
+            args = ["kwriteconfig6", "--file", "kcminputrc"]
+            for g in group:
+                args += ["--group", g]
+            subprocess.run(args + ["--key", key, val], check=False)
+    # Apply now: KWin's input devices take the same settings over D-Bus (and
+    # store them in kcminputrc themselves); the file above covers a device that
+    # is not connected to KWin at this moment.
+    names = {d["name"] for d in pads}
+    r = subprocess.run(["busctl", "--user", "--json=short", "get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice",
+                        "org.kde.KWin.InputDeviceManager", "devicesSysNames"], capture_output=True, text=True)
+    sysnames = json.loads(r.stdout)["data"] if r.returncode == 0 and r.stdout else []
+    for sn in sysnames:
+        path = f"/org/kde/KWin/InputDevice/{sn}"
+        r = subprocess.run(["busctl", "--user", "--json=short", "get-property", "org.kde.KWin", path,
+                            "org.kde.KWin.InputDevice", "name"], capture_output=True, text=True)
+        if r.returncode or json.loads(r.stdout).get("data") not in names:
+            continue
+        for prop in ("tapToClick", "naturalScroll", "tapAndDrag", "clickMethodClickfinger"):
+            subprocess.run(["busctl", "--user", "set-property", "org.kde.KWin", path,
+                            "org.kde.KWin.InputDevice", prop, "b", "true"], check=False)
+    print(f"Mac-style defaults applied to {len(pads)} trackpad(s).")
+
+
+COMMANDS = {
+    "devices": cmd_devices, "detect": cmd_detect, "status": cmd_status, "keyboard": cmd_keyboard,
+    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad,
+}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        print(__doc__.strip())
+        sys.exit(0 if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help") else 2)
+    COMMANDS[sys.argv[1]](sys.argv[2:])

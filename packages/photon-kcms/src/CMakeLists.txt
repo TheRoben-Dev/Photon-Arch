@@ -15,3 +15,4 @@ find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KCMUtils CoreAddons I18n)
 add_definitions(-DTRANSLATION_DOMAIN=\"photon-kcms\")
 
 add_subdirectory(airplay)
+add_subdirectory(apple)

@@ -73,9 +73,33 @@ fi
 # libraries), which migration 0004 switched on.
 check "multilib enabled by migration 0004" grep -qx '\[multilib\]' /etc/pacman.conf
 pacman -Sy >/dev/null 2>&1 || true
-for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-kcms; do
+for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-apple photon-kcms; do
   check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' 2>&1 >/dev/null | tail -n 5 >&2; exit \${PIPESTATUS[0]}"
 done
+
+echo "==> photon-apple against a fake /sys (D-25)"
+pacman -S --noconfirm --needed photon-apple >/dev/null
+f=$(mktemp -d)
+mkdir -p "$f/bus/hid/drivers/apple" "$f/bus/hid/drivers/magicmouse" "$f/class/power_supply/hid-aa-battery" "$f/module/hid_apple/parameters"
+fake_hid() { # dir name uniq driver
+  mkdir -p "$f/bus/hid/devices/$1"
+  printf 'HID_NAME=%s\nHID_UNIQ=%s\n' "$2" "$3" > "$f/bus/hid/devices/$1/uevent"
+  ln -s "../../drivers/$4" "$f/bus/hid/devices/$1/driver"
+}
+fake_hid 0005:004C:029C.0001 'Magic Keyboard' aa apple
+fake_hid 0003:05AC:0265.0002 'Apple Inc. Magic Trackpad' bb magicmouse
+echo 64 > "$f/class/power_supply/hid-aa-battery/capacity"; ln -s "$f/bus/hid/devices/0005:004C:029C.0001" "$f/class/power_supply/hid-aa-battery/device"
+echo 3 > "$f/module/hid_apple/parameters/fnmode"
+check "photon-apple finds the keyboard and trackpad" bash -c "PHOTON_APPLE_SYS=$f photon-apple devices | grep -q 'keyboard  Magic Keyboard (bluetooth, battery 64%)' && PHOTON_APPLE_SYS=$f photon-apple detect trackpad"
+check "photon-apple status is JSON" bash -c "PHOTON_APPLE_SYS=$f photon-apple status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"keyboard\"][\"fnmode\"]==\"3\" and len(d[\"devices\"])==2'"
+check "root helper refuses bad values" bash -c "! PHOTON_APPLE_MODPROBE=$f/m.conf /usr/lib/photon/photon-apple-root keyboard 'fnmode=1;x' 2>/dev/null"
+check "root helper writes the boot options" bash -c "PHOTON_APPLE_SYS=$f PHOTON_APPLE_MODPROBE=$f/m.conf /usr/lib/photon/photon-apple-root keyboard fnmode=2 iso_layout=1 && grep -qx 'options hid_apple fnmode=2 iso_layout=1' $f/m.conf && grep -qx 2 $f/module/hid_apple/parameters/fnmode"
+if keyd help 2>&1 | grep -qw check; then
+  check "keyd accepts the Mac-style shortcuts config" keyd check /usr/share/photon/apple/keyd-mac.conf
+else
+  echo "  skip keyd has no 'check' command in this version"
+fi
+check "Control Center section file installed" python3 -c "import json; assert json.load(open('/usr/share/photon/control-center/sections/apple-devices.json'))['title']"
 
 echo "==> Per-user migrations"
 id photon-ci >/dev/null 2>&1 || useradd -m photon-ci

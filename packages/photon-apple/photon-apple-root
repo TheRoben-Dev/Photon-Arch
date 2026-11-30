@@ -1,0 +1,81 @@
+#!/usr/bin/bash
+# Root half of photon-apple (D-25), run through pkexec. Only the changes below
+# are possible, and every value is checked again here.
+#
+#   photon-apple-root keyboard KEY=VALUE...   hid_apple options, now and at boot
+#   photon-apple-root mac-shortcuts on|off    the keyd remap
+set -euo pipefail
+umask 022
+
+MODPROBE=${PHOTON_APPLE_MODPROBE:-/etc/modprobe.d/photon-apple.conf}
+PARAMS=${PHOTON_APPLE_SYS:-/sys}/module/hid_apple/parameters
+KEYD_DIR=${PHOTON_APPLE_KEYD_DIR:-/etc/keyd}
+TEMPLATE=${PHOTON_APPLE_TEMPLATE:-/usr/share/photon/apple/keyd-mac.conf}
+SYSTEMCTL=${PHOTON_APPLE_SYSTEMCTL:-systemctl}
+
+die() { echo "photon-apple-root: $*" >&2; exit 1; }
+
+valid() {
+  case $1 in
+    fnmode) [[ $2 =~ ^[0-3]$ ]] ;;
+    swap_opt_cmd|swap_fn_leftctrl) [[ $2 =~ ^[01]$ ]] ;;
+    iso_layout) [[ $2 =~ ^(-1|0|1)$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+keyboard() {
+  (( $# )) || die 'keyboard KEY=VALUE...'
+  declare -A want=()
+  # Keep what is already set at boot, then apply the new values on top.
+  if [[ -f $MODPROBE ]]; then
+    for kv in $(sed -n 's/^options hid_apple //p' "$MODPROBE"); do
+      valid "${kv%%=*}" "${kv#*=}" && want[${kv%%=*}]=${kv#*=}
+    done
+  fi
+  for kv in "$@"; do
+    [[ $kv == *=* ]] && valid "${kv%%=*}" "${kv#*=}" || die "bad setting '$kv'"
+    want[${kv%%=*}]=${kv#*=}
+  done
+  local line='options hid_apple'
+  for k in fnmode swap_opt_cmd swap_fn_leftctrl iso_layout; do
+    [[ -n ${want[$k]:-} ]] && line+=" $k=${want[$k]}"
+  done
+  mkdir -p "$(dirname "$MODPROBE")"
+  printf '# Written by photon-apple (Control Center, Apple devices). Do not edit.\n%s\n' "$line" > "$MODPROBE.tmp"
+  mv "$MODPROBE.tmp" "$MODPROBE"
+  # Apply now when the driver is loaded; hid_apple reads these on each key.
+  if [[ -d $PARAMS ]]; then
+    for kv in "$@"; do
+      [[ -w $PARAMS/${kv%%=*} ]] && echo "${kv#*=}" > "$PARAMS/${kv%%=*}" || true
+    done
+  fi
+}
+
+mac_shortcuts() {
+  case ${1:-} in
+    on)
+      [[ -f $TEMPLATE ]] || die "missing $TEMPLATE"
+      mkdir -p "$KEYD_DIR"
+      install -m644 "$TEMPLATE" "$KEYD_DIR/photon-mac.conf"
+      $SYSTEMCTL enable --now keyd.service >/dev/null 2>&1 || die 'could not start keyd'
+      command -v keyd >/dev/null && keyd reload >/dev/null 2>&1 || true
+      ;;
+    off)
+      rm -f "$KEYD_DIR/photon-mac.conf"
+      # Leave keyd running if someone added their own configuration.
+      if compgen -G "$KEYD_DIR/*.conf" >/dev/null; then
+        command -v keyd >/dev/null && keyd reload >/dev/null 2>&1 || true
+      else
+        $SYSTEMCTL disable --now keyd.service >/dev/null 2>&1 || true
+      fi
+      ;;
+    *) die 'mac-shortcuts on|off' ;;
+  esac
+}
+
+case ${1:-} in
+  keyboard) shift; keyboard "$@" ;;
+  mac-shortcuts) shift; mac_shortcuts "$@" ;;
+  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off' ;;
+esac

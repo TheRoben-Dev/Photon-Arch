@@ -1,5 +1,6 @@
 module org.photon.ui
 singleton Tokens 1.0 Tokens.qml
+singleton Prefs 1.0 Prefs.qml
 Chamfer 1.0 Chamfer.qml
 SectionLabel 1.0 SectionLabel.qml
 Panel 1.0 Panel.qml

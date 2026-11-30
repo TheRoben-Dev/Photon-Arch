@@ -4,6 +4,13 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Apple devices, part 1 (2026-11-30, D-25)
+
+- `photon-apple`: Apple keyboards, trackpads and mice. Finds them over USB and Bluetooth with their battery level, sets the top row (media keys or F1 to F12), swaps ⌥ and ⌘, and fixes the § and < keys on ISO (Swedish) keyboards, now and at boot (`hid_apple` options, through polkit).
+- Mac-style shortcuts (Roben's choice, off by default): ⌘C, ⌘V, ⌘Tab, ⌘Space, ⌘⇧4 and the rest through keyd, on every keyboard. ⌃C still stops a program in a terminal.
+- Apple key symbols (off by default): `org.photon.ui`'s new `Prefs` shows shortcuts as ⌘ ⌥ ⌃ ⇧ in Photon's own apps, matching whether Mac-style shortcuts are on.
+- Control Center page "Magic Keyboard & Trackpad" (`kcm_photon_apple_keyboard`, section "Apple devices"), with Mac-style trackpad defaults in one click.
+
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. Not yet confirmed on that hardware.
