@@ -34,9 +34,8 @@ symbols. iCloud, AirPods, the iPad display and AirDrop follow.
                                          (experimental, a spare Wi-Fi adapter)
   photon-apple localsend install|open    LocalSend, files to and from Apple devices
                                          on the normal network (Flatpak)
-  photon-apple music status --json|install|open
-                                         Cider, the Apple Music app (Flatpak from
-                                         Flathub; Cider is paid, Photon does not ship it)
+  photon-apple music status --json      Cider (paid, Flathub) and Sidra (free)
+  photon-apple music install|open cider|sidra
 
 System changes go through /usr/lib/photon/photon-apple-root with pkexec.
 """
@@ -800,15 +799,21 @@ def flathub_install(app):
 
 def cmd_music(argv):
     sub = argv[0] if argv else ""
+    app = argv[1] if len(argv) > 1 else "cider"
     if sub == "status":
-        st = {"flatpak": have("flatpak"), "installed": flatpak_has(CIDER)}
+        st = {"flatpak": have("flatpak"), "cider": flatpak_has(CIDER), "sidra": have("sidra")}
         print(json.dumps(st) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in st.items()))
-    elif sub == "install":
+    elif sub == "install" and app == "cider":
         sys.exit(flathub_install(CIDER))
-    elif sub == "open":
+    elif sub == "install" and app == "sidra":
+        # Free, packaged in Photon's own repository (sidra-bin).
+        as_root("install", "sidra")
+    elif sub == "open" and app == "cider":
         subprocess.Popen(["flatpak", "run", CIDER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    elif sub == "open" and app == "sidra":
+        subprocess.Popen(["sidra"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     else:
-        die("music status [--json]|install|open", 2)
+        die("music status [--json] | install|open cider|sidra", 2)
 
 
 COMMANDS = {

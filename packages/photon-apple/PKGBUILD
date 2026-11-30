@@ -23,7 +23,8 @@ optdepends=('akonadi: iCloud calendars and contacts'
             'krfb: iPad as a second screen (krfb-virtualmonitor)'
             'opendrop-rs: AirDrop receiving (experimental)'
             'iw: AirDrop adapter check'
-            'flatpak: LocalSend')
+            'flatpak: LocalSend and Cider'
+            'sidra-bin: free Apple Music client')
 source=('photon-apple' 'photon-apple-root' 'keyd-mac.conf' 'org.photon.apple.policy' 'apple-devices.json'
         'icloud.desktop' 'photon-icloud-mount@.service' 'photon-icloud-check.service' 'photon-icloud-check.timer' 'photon-ipad-display.xml'
         'photon-airdrop-link@.service' 'photon-airdrop-receive.service' 'LICENSE')

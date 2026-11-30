@@ -22,7 +22,8 @@ void MusicKcm::refresh()
         return;
     const QJsonObject o = QJsonDocument::fromJson(p.readAllStandardOutput()).object();
     m_flatpak = o.value(QStringLiteral("flatpak")).toBool();
-    m_installed = o.value(QStringLiteral("installed")).toBool();
+    m_cider = o.value(QStringLiteral("cider")).toBool();
+    m_sidra = o.value(QStringLiteral("sidra")).toBool();
     Q_EMIT stateChanged();
 }
 
@@ -31,11 +32,12 @@ void MusicKcm::load()
     refresh();
 }
 
-void MusicKcm::install()
+void MusicKcm::install(const QString &app)
 {
     if (m_busy)
         return;
     m_busy = true;
+    m_busyApp = app;
     m_error.clear();
     Q_EMIT stateChanged();
     auto *p = new QProcess(this);
@@ -43,16 +45,18 @@ void MusicKcm::install()
         const QString err = QString::fromUtf8(p->readAllStandardError()).trimmed();
         p->deleteLater();
         m_busy = false;
+        m_busyApp.clear();
         if (status != QProcess::NormalExit || code != 0)
-            m_error = err.isEmpty() ? i18n("Installing Cider did not work.") : err.section(QLatin1Char('\n'), -1);
+            m_error = code == 126 ? i18n("Not installed: the password was not given.")
+                                  : err.isEmpty() ? i18n("Installing did not work.") : err.section(QLatin1Char('\n'), -1);
         refresh();
     });
-    p->start(QStringLiteral("photon-apple"), {QStringLiteral("music"), QStringLiteral("install")});
+    p->start(QStringLiteral("photon-apple"), {QStringLiteral("music"), QStringLiteral("install"), app});
 }
 
-void MusicKcm::open()
+void MusicKcm::open(const QString &app)
 {
-    QProcess::startDetached(QStringLiteral("photon-apple"), {QStringLiteral("music"), QStringLiteral("open")});
+    QProcess::startDetached(QStringLiteral("photon-apple"), {QStringLiteral("music"), QStringLiteral("open"), app});
 }
 
 #include "musickcm.moc"

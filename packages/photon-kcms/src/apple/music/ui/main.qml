@@ -1,4 +1,5 @@
-// Apple Music page (D-25), drawn with org.photon.ui.
+// Apple Music page (D-25), drawn with org.photon.ui. Cider is recommended
+// (paid); Sidra is the free option. Welcome offers the same two.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -14,10 +15,10 @@ KCM.SimpleKCM {
 
         P.Hero {
             title: i18n("Apple Music")
-            subtitle: i18n("Your Apple Music library, playlists and radio on this computer.")
+            subtitle: i18n("Your Apple Music library, playlists and radio on this computer. Both apps need an Apple Music subscription.")
             trailing: P.StatusPill {
-                level: kcm.installed ? "ok" : "off"
-                text: kcm.installed ? i18n("Cider installed") : i18n("Not installed")
+                level: kcm.cider || kcm.sidra ? "ok" : "off"
+                text: kcm.cider ? i18n("Cider installed") : kcm.sidra ? i18n("Sidra installed") : i18n("No app yet")
             }
         }
 
@@ -25,7 +26,7 @@ KCM.SimpleKCM {
             visible: kcm.busy
             spacing: 8
             QQC2.BusyIndicator { running: visible; implicitWidth: 22; implicitHeight: 22 }
-            QQC2.Label { text: i18n("Installing Cider from Flathub…"); color: P.Tokens.text_1 }
+            QQC2.Label { text: kcm.busyApp === "cider" ? i18n("Installing Cider from Flathub…") : i18n("Installing Sidra…"); color: P.Tokens.text_1 }
         }
         QQC2.Label {
             visible: kcm.error.length > 0
@@ -36,26 +37,36 @@ KCM.SimpleKCM {
         }
 
         P.Panel {
-            title: i18n("Cider")
-            active: kcm.installed
+            title: i18n("Cider (recommended)")
+            active: kcm.cider
             P.SettingRow {
-                label: kcm.installed ? i18n("Cider is installed") : i18n("Install Cider")
-                hint: i18n("Cider is an Apple Music app for Linux by Cider Collective, a paid app (from $3.49 at cider.sh), not made by Apple or Photon. You need an Apple Music subscription. Play and pause work with the keyboard's media keys and the panel's media controls.")
+                label: kcm.cider ? i18n("Cider is installed") : i18n("A full Apple Music app")
+                hint: i18n("By Cider Collective, not Apple or Photon. Paid, from $3.49 at cider.sh. Its own look, lyrics, themes, Discord and Last.fm, and media keys. Installed from Flathub. Lossless is not available: it plays through Apple's web player.")
                 P.PhotonButton {
-                    visible: !kcm.installed
+                    visible: !kcm.cider
                     primary: true
                     enabled: kcm.flatpak && !kcm.busy
                     text: i18n("Install")
-                    onClicked: kcm.install()
+                    onClicked: kcm.install("cider")
                 }
-                P.PhotonButton { visible: kcm.installed; primary: true; text: i18n("Open Cider"); onClicked: kcm.open() }
+                P.PhotonButton { visible: kcm.cider; primary: true; text: i18n("Open"); onClicked: kcm.open("cider") }
             }
-            QQC2.Label {
-                text: i18n("Lossless is not available in Cider: it plays through Apple's web player, which does not offer it.")
-                color: P.Tokens.text_1
-                font.pixelSize: P.Tokens.fsSm
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
+        }
+
+        P.Panel {
+            title: i18n("Sidra (free)")
+            accent: P.Tokens.secondary
+            active: kcm.sidra
+            P.SettingRow {
+                label: kcm.sidra ? i18n("Sidra is installed") : i18n("Apple's own web player as an app")
+                hint: i18n("Free and open source. Shows music.apple.com in its own window, with media keys and the panel's media controls. Fewer extras than Cider.")
+                P.PhotonButton {
+                    visible: !kcm.sidra
+                    enabled: !kcm.busy
+                    text: i18n("Install")
+                    onClicked: kcm.install("sidra")
+                }
+                P.PhotonButton { visible: kcm.sidra; text: i18n("Open"); onClicked: kcm.open("sidra") }
             }
         }
     }

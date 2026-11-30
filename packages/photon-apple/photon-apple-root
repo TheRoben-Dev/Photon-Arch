@@ -85,7 +85,8 @@ install_feature() {
     airpods) pkgs=(librepods) ;;
     ipad) pkgs=(krfb) ;;
     airdrop) pkgs=(opendrop-rs iw) ;;
-    *) die 'install pim|rclone|airpods|ipad|airdrop' ;;
+    sidra) pkgs=(sidra-bin) ;;
+    *) die 'install pim|rclone|airpods|ipad|airdrop|sidra' ;;
   esac
   pacman -S --needed --noconfirm "${pkgs[@]}" || die "could not install ${pkgs[*]}"
 }
