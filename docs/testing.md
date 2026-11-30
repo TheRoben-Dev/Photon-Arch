@@ -107,7 +107,7 @@ x86_64 is emulated on an M-series Mac, so it is slow: expect minutes to reach th
 | Architecture | x86_64, system `q35` |
 | CPU | Default, 4 to 6 cores, "Force multicore" on |
 | Memory | 6144 MB or more (the live system lives in RAM) |
-| Boot | UEFI on (the ISO has no BIOS boot, D-19) |
+| Boot | UEFI on (the ISO has no BIOS boot), Secure Boot off: the ISO is not signed yet (D-19) |
 | Display | `virtio-vga` or `virtio-gpu-pci`. Leave GPU acceleration off at first |
 | Drive | The ISO as a removable CD/DVD (USB or IDE interface); a 40 GB VirtIO disk for the installer from M3 |
 | Network | Shared network, `virtio-net-pci` |
@@ -139,7 +139,16 @@ If the screen stays black after the boot menu, pick the **safe graphics** entry 
 
 ## Hardware checklist
 
-More is added at M8 (NVIDIA, Game Mode, suspend).
+### NVIDIA (M8)
+
+On a machine with a GTX 16xx / RTX 20xx or newer card:
+
+1. Live ISO, first boot entry: wallpaper visible, panel does not flicker. `lsmod | grep nvidia` lists `nvidia_drm`, and `cat /proc/driver/nvidia/version` prints a version.
+2. `photon-install` shows the line "graphics   NVIDIA driver (open modules)" before it asks for `erase`.
+3. Installed system: the same two commands work, `dkms status` shows the module installed for `linux-zen` and `linux-lts`, `nvidia-smi` lists the card, and with gaming installed `pacman -Q lib32-nvidia-utils` succeeds.
+4. Suspend and wake: windows come back intact.
+
+More is added at M8 (Game Mode, suspend).
 
 ### AirPlay (M6)
 

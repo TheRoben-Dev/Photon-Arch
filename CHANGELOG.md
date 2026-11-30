@@ -4,6 +4,11 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### M8: NVIDIA and real hardware (started 2026-11-30)
+
+- `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. Not yet confirmed on that hardware.
+- Secure Boot is planned and in scope for v0.1 (D-19); until it is built, install with Secure Boot off.
+
 ### App integration, batch 1 (2026-11-30)
 
 - `photon-integrations`, in `photon-desktop`: Roben's apps built into Plasma rather than shipped next to it. No daemon; each piece is a file Plasma, pacman or systemd already reads, and skips an app that is not installed.

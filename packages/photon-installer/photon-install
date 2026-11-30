@@ -17,6 +17,7 @@
 #   HOSTNAME=photon
 #   AUTOLOGIN=no             yes: log USERNAME in at boot without a password
 #   GAMING=yes               no: leave out Steam, Game Mode and the gaming tools
+#   NVIDIA=auto              yes or no: install the NVIDIA driver (photon-nvidia); auto looks at the graphics card
 #   TIMEZONE, XKB_LAYOUT, CONSOLE_KEYMAP, SYSTEM_LANG, FORMAT_LOCALE
 #                            default: /usr/share/photon/defaults/locale
 #   ESP_SIZE=4G              EFI system partition; it holds the kernels of
@@ -48,7 +49,7 @@ esac
 [[ $EUID -eq 0 ]] || die "run as root: sudo photon-install"
 
 # Defaults, then the distro's locale defaults, then the config file.
-DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no; GAMING=yes
+DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no; GAMING=yes; NVIDIA=auto
 XKB_LAYOUT=us; CONSOLE_KEYMAP=us; TIMEZONE=UTC; SYSTEM_LANG=en_US.UTF-8; FORMAT_LOCALE=
 ESP_SIZE=4G; KERNELS="linux-zen linux-lts"; EXTRA_PACKAGES=; KERNEL_CMDLINE_EXTRA=; REPO_BASE_URL=
 # shellcheck source=/dev/null
@@ -119,6 +120,21 @@ fi
 size=$(lsblk -bdno SIZE "$DISK")
 (( size >= 24 * 1024 * 1024 * 1024 )) || die "$DISK is smaller than 24 GiB"
 
+# NVIDIA: the open driver supports GTX 16xx / RTX 20xx and newer, which are
+# the PCI device ids from 0x1e00 up. Older cards stay on the kernel's driver.
+nvidia_card=
+for dev in /sys/bus/pci/devices/*; do
+  [[ $(cat "$dev/vendor" 2>/dev/null) == 0x10de && $(cat "$dev/class" 2>/dev/null) == 0x03* ]] || continue
+  id=$(cat "$dev/device")
+  if (( id >= 0x1e00 )); then nvidia_card=supported; break; fi
+  nvidia_card=legacy
+done
+case $NVIDIA in
+  auto) [[ $nvidia_card == supported ]] && NVIDIA=yes || NVIDIA=no ;;
+  yes|no) ;;
+  *) die "NVIDIA must be auto, yes or no" ;;
+esac
+
 echo
 echo "About to install Photon Orchestrator:"
 echo "  disk       $DISK  ($(lsblk -dno SIZE,MODEL "$DISK" | tr -s ' '))   ALL DATA ON IT IS ERASED"
@@ -127,6 +143,11 @@ echo "  user       $USERNAME$([[ $AUTOLOGIN == yes ]] && echo '  (automatic logi
 echo "  time zone  $TIMEZONE, keyboard $XKB_LAYOUT ($CONSOLE_KEYMAP), language $SYSTEM_LANG${FORMAT_LOCALE:+, formats $FORMAT_LOCALE}"
 echo "  kernels    $KERNELS"
 echo "  gaming     $([[ $GAMING == yes ]] && echo "Steam, Game Mode and gaming tools" || echo "not installed")"
+if [[ $NVIDIA == yes ]]; then
+  echo "  graphics   NVIDIA driver (open modules)"
+elif [[ $nvidia_card == legacy ]]; then
+  echo "  graphics   this NVIDIA card is too old for the packaged driver; it will use the kernel's nouveau driver"
+fi
 if [[ -z $config ]]; then
   read -r -p "Type 'erase' to continue: " reply
   [[ $reply == erase ]] || die "cancelled, nothing was changed"
@@ -253,12 +274,17 @@ if [[ $GAMING == yes ]]; then
     printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacconf"
   fi
 fi
+nvidia=()
+if [[ $NVIDIA == yes ]]; then
+  nvidia=(photon-nvidia)
+  [[ $GAMING == yes ]] && nvidia+=(lib32-nvidia-utils)
+fi
 pacman --config "$pacconf" -Sy >/dev/null
 # -K: the new system gets its own pacman keyring instead of a copy of the
 # live session's.
 # shellcheck disable=SC2086
 pacstrap -C "$pacconf" -K "$TARGET" base $KERNELS "${headers[@]}" linux-firmware amd-ucode intel-ucode \
-  photon-desktop photon-boot "${providers[@]}" "${gaming[@]}" $EXTRA_PACKAGES
+  photon-desktop photon-boot "${providers[@]}" "${gaming[@]}" "${nvidia[@]}" $EXTRA_PACKAGES
 
 # The package database that pacstrap synced may come from the medium. The
 # channel's database is a different file with its own signature, and pacman

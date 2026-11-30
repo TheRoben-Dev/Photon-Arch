@@ -246,7 +246,16 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-19 · Firmware and boot mode
 
-**Status:** Proposed. UEFI only for v0.1, no Secure Boot. Secure Boot with DKMS NVIDIA modules needs key enrollment and module signing, which is a project of its own. Revisit after v0.1.
+**Status:** Changed 2026-11-30. UEFI only stands. "No Secure Boot" is replaced by the plan below, after Roben's install on his desktop stopped at a Secure Boot error (Secure Boot was on; the ISO and the installed boot chain are unsigned). Nothing of it is built yet. Roben decided on 2026-11-30 that both parts are in v0.1.
+
+**Why it matters here.** A gaming desktop that dual boots Windows often has Secure Boot on, because Windows 11 and some anti-cheat on the Windows side expect it. Turning it off to install works, but it is the first thing a new install runs into.
+
+**Plan, in two parts.**
+
+1. *Installed system: own keys with `sbctl`* (official repos). A command `photon-secureboot` and a page in Photon Settings: check that the firmware is in Setup Mode, `sbctl create-keys`, `sbctl enroll-keys --microsoft` (Microsoft's keys stay enrolled so that Windows and the option ROMs of graphics cards keep working; enrolling without them can leave a board without display output), sign Limine's EFI binary and the kernels, and keep them signed on every update. Limine reads its config and kernels from the ESP unverified unless the config's hash is enrolled into the binary (`limine enroll-config`), so the plan is unified kernel images, signed, plus the enrolled config hash; snapshot entries must keep working with that. Opt-in: it changes firmware key storage, so the user starts it, and the install itself still happens with Secure Boot off or in Setup Mode.
+2. *ISO that boots with Secure Boot on: a Microsoft-signed shim* taken from another distribution (Fedora's or Ubuntu's, as `shim-signed` does) in front of systemd-boot, with a one-time key enrollment in MokManager at first boot. A shim signed for Photon itself is not realistic for a personal distro (Microsoft's shim review). After part 1.
+
+**Not verified, to check when the work starts.** `limine-entry-tool`'s own Secure Boot support (signing through sbctl, UKI mode, config enrollment) and whether `limine-snapper-sync` entries survive an enrolled config. Whether Arch's kernel refuses unsigned DKMS modules under Secure Boot (expected: no, Arch does not enforce module signatures or lockdown by default, which would make the NVIDIA concern in the first version of this decision moot). Whether Roben's board offers Setup Mode and which Microsoft CA generation it trusts (2011 or 2023), which decides which third-party shim still boots. Testing: OVMF with Secure Boot and enrolled keys in CI for part 1; the firmware steps themselves only on his hardware (M8).
 
 ### D-20 · System-level Proton
 

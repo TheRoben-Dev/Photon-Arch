@@ -28,6 +28,8 @@ if [[ $phase == theme ]]; then
            /usr/share/plasma/desktoptheme/Photon/widgets/panel-background.svg \
            /usr/share/icons/Photon/index.theme /usr/share/icons/Photon/places/scalable/folder.svg \
            /usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/contents/splash/Splash.qml \
+           /usr/share/Kvantum/Photon/Photon.svg /usr/share/Kvantum/Photon/Photon.kvconfig /etc/xdg/Kvantum/kvantum.kvconfig \
+           /usr/lib/qt6/plugins/styles/libkvantum.so \
            /usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.kwin.aurorae.so; do
     [[ -e $f ]] || fail "missing $f"
   done
@@ -39,6 +41,8 @@ if [[ $phase == theme ]]; then
   [[ $icons == Photon ]] || fail "the icon theme is '$icons', not Photon"
   [[ $style == Photon ]] || fail "the Plasma style is '$style', not Photon"
   [[ $deco == __aurorae__svg__Photon ]] || fail "the window decoration is '$deco'"
+  widget=$(as_user kreadconfig6 --file kdeglobals --group KDE --key widgetStyle)
+  [[ $widget == kvantum ]] || fail "the widget style is '$widget', not kvantum"
   # Nightgrid's yellow must not be a desktop role any more.
   grep -q '243,230,0' /usr/share/color-schemes/PhotonNightgrid.colors && fail "the colour scheme still uses the yellow accent"
 
