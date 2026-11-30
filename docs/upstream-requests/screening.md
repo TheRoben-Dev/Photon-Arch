@@ -1,6 +1,6 @@
 # Screening: requests from Photon
 
-Status: Screening 1.1.2 ships as Photon's screenshot app (2026-11-30), built
+Status: request 1 sent to Screening by Roben 2026-11-30; drop the vendored fix once upstream has it. Screening 1.1.2 ships as Photon's screenshot app (2026-11-30), built
 from `linux/packaging/arch/PKGBUILD`. Photon follows `docs/INTEGRATION.md` as is.
 
 ## 1. PKGBUILD: the LICENSE path for 1.1.2 (small fix)
