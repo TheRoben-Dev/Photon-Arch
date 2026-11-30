@@ -1,0 +1,28 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# org.photon.ui: Nightgrid's look as QML components (chamfered panels and
+# buttons, labels, status pills, page header) for Photon's own apps and
+# System Settings pages (D-21). Pure QML, nothing compiled. Tokens.qml is
+# generated from photon-theme's tokens.json at build time.
+pkgname=photon-ui
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: QML components in Nightgrid style'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono')
+makedepends=('python')
+_qml=(qmldir Chamfer.qml SectionLabel.qml Panel.qml StatusPill.qml PhotonButton.qml Hero.qml SettingRow.qml)
+source=("${_qml[@]/#/qml/}" 'gen-tokens.py' 'tokens.json' 'LICENSE')
+sha256sums=($(for _ in "${_qml[@]}"; do echo SKIP; done) 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  python3 gen-tokens.py tokens.json Tokens.qml
+}
+
+package() {
+  local dir="$pkgdir/usr/lib/qt6/qml/org/photon/ui"
+  install -Dm644 -t "$dir" "${_qml[@]}" Tokens.qml
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

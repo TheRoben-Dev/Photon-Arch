@@ -22,6 +22,8 @@ depends=(
   'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'
   # The apps built into Plasma: search, shortcuts, menus, update notes
   'photon-integrations'
+  # Photon's own system apps and System Settings pages (D-21)
+  'photon-kcms'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
   # Audio

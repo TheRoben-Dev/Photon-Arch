@@ -1,0 +1,9 @@
+module org.photon.ui
+singleton Tokens 1.0 Tokens.qml
+Chamfer 1.0 Chamfer.qml
+SectionLabel 1.0 SectionLabel.qml
+Panel 1.0 Panel.qml
+StatusPill 1.0 StatusPill.qml
+PhotonButton 1.0 PhotonButton.qml
+Hero 1.0 Hero.qml
+SettingRow 1.0 SettingRow.qml

@@ -139,6 +139,25 @@ cmd_status() {
   printf 'avahi:   %s\n' "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
 }
 
+# One JSON object for the System Settings page (kcm_photon_airplay). Values
+# are validated by load(), and a name cannot hold quotes or backslashes, so
+# plain printf is safe here.
+cmd_status_json() {
+  load
+  local host fw=no
+  host=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo Photon)
+  [[ -e /var/lib/photon/airplay-firewall-applied ]] && fw=yes
+  b() { [[ $1 == yes ]] && echo true || echo false; }
+  printf '{"name":"%s","configuredName":"%s","hostname":"%s",' "$name" "${cfg[AIRPLAY_NAME]}" "$host"
+  printf '"audio":%s,"screen":%s,"fullscreen":%s,"send":%s,"pin":"%s",' \
+    "$(b "${cfg[AIRPLAY_AUDIO]}")" "$(b "${cfg[AIRPLAY_SCREEN]}")" "$(b "${cfg[AIRPLAY_SCREEN_FULLSCREEN]}")" \
+    "$(b "${cfg[AIRPLAY_SEND]}")" "${cfg[AIRPLAY_SCREEN_PIN]}"
+  printf '"screenPorts":"%s-%s","firewall":%s,' "$screen_port" "$((screen_port + 2))" "$(b $fw)"
+  printf '"services":{"audio":"%s","screen":"%s","nqptp":"%s","avahi":"%s"}}\n' \
+    "$(unit_state photon-airplay-audio.service)" "$(unit_state photon-airplay-screen.service)" \
+    "$(systemctl is-active nqptp.service 2>/dev/null || true)" "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
+}
+
 cmd_set() {
   [[ $# -eq 2 ]] || die 'usage: photon-airplay set KEY VALUE'
   [[ -v cfg[$1] ]] || die "unknown setting '$1' (one of: ${keys[*]})"
@@ -169,6 +188,10 @@ cmd_apply() {
 }
 
 cmd_settings() {
+  # The AirPlay page in System Settings, when it is installed (photon-kcms).
+  if [[ -e /usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_photon_airplay.so ]] && command -v systemsettings >/dev/null; then
+    exec systemsettings kcm_photon_airplay
+  fi
   command -v kdialog >/dev/null || die 'kdialog is not installed'
   load
   local picked new_name pin k
@@ -209,7 +232,7 @@ cmd_firewall() {
 }
 
 case ${1:-status} in
-  status) cmd_status ;;
+  status) if [[ ${2:-} == --json ]]; then cmd_status_json; else cmd_status; fi ;;
   set) shift; cmd_set "$@" ;;
   apply) cmd_apply ;;
   settings) cmd_settings ;;
@@ -238,6 +261,6 @@ case ${1:-status} in
     esac ;;
   sync-send) load; sync_send; exit 0 ;;
   -h|--help|help)
-    echo 'usage: photon-airplay [status | set KEY VALUE | apply | settings | print audio|screen]' ;;
+    echo 'usage: photon-airplay [status [--json] | set KEY VALUE | apply | settings | print audio|screen]' ;;
   *) die "unknown command '$1' (try --help)" ;;
 esac

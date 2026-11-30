@@ -208,7 +208,7 @@ jobs:
       - name: Screenshots for review
         if: always()
         run: |
-          for f in out/smoke/screen.png out/install/rollback-theme.png out/install/rollback-launcher.png out/install/boot.png; do
+          for f in out/smoke/screen.png out/install/rollback-theme.png out/install/rollback-launcher.png out/install/rollback-integrations.png out/install/boot.png; do
             [ -f "$f" ] || continue
             name=$(basename "$f" .png)
             if command -v convert >/dev/null; then

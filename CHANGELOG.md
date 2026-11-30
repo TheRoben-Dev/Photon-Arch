@@ -9,6 +9,13 @@ All notable changes to this project. Newest first.
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. Not yet confirmed on that hardware.
 - Secure Boot is planned and in scope for v0.1 (D-19); until it is built, install with Secure Boot off.
 
+### Photon system apps, part 1: AirPlay (2026-11-30)
+
+- D-21: Photon's own system apps are built with Qt 6 QML and Kirigami (Roben's choice). AirPlay comes first, then Photon Update and Photon Welcome.
+- `photon-ui`: the QML module `org.photon.ui`, Nightgrid's look as components (chamfered panels and buttons, section labels, status pills, page header). Its colours and sizes are generated from `tokens.json` at build time.
+- `photon-kcms`: an AirPlay page in System Settings, covering the name, audio and screen receiving with live service state, full screen, the PIN, sending to speakers with the list of found speakers, and the background services. "AirPlay" in the menu opens it. It's the first compiled `photon-*` package: CI now installs each package's `makedepends`.
+- `photon-airplay status --json` for the page.
+
 ### App integration, batch 1 (2026-11-30)
 
 - `photon-integrations`, in `photon-desktop`: Roben's apps built into Plasma rather than shipped next to it. No daemon; each piece is a file Plasma, pacman or systemd already reads, and skips an app that is not installed.
