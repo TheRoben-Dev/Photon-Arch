@@ -34,9 +34,10 @@ as_user() {
 plasma_pid() { pgrep -u "$user" -x plasmashell | head -n1; }
 
 # Installed and wired up.
-for b in steam gamescope mangohud gamemoderun umu-run protontricks start-gamescope-session steamos-session-select photon-gamemode luma scanline photon-winapps; do
+for b in steam gamescope mangohud gamemoderun umu-run protontricks start-gamescope-session steamos-session-select xbindkeys photon-gamemode luma scanline photon-winapps; do
   command -v "$b" >/dev/null || fail "$b is not installed"
 done
+grep -qs "photon-gamemode switch desktop" /etc/xbindkeysrc || fail "the Game Mode exit hotkey is not configured"
 # The system Proton (D-20).
 sysproton=/usr/share/steam/compatibilitytools.d/proton-ge-custom
 [[ -x $sysproton/proton ]] || fail "the system Proton is not installed in $sysproton"

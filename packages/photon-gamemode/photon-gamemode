@@ -40,8 +40,14 @@ case ${1:-status} in
           || loginctl terminate-session "${XDG_SESSION_ID:-}" \
           || die "could not end the desktop session; log out by hand to enter Game Mode" ;;
       desktop)
-        in_game_mode || die "not in Game Mode"
-        exec steamos-session-select plasma ;;
+        # Works from Steam, from the hotkey (Ctrl+Alt+Backspace), from a text
+        # console (Ctrl+Alt+F3) and over SSH: it needs no display. Stopping the
+        # target closes Steam cleanly (steam-launcher.service, ExecStop).
+        in_game_mode || systemctl --user -q is-active gamescope-session.target \
+          || die "not in Game Mode"
+        helper to-desktop
+        systemctl --user stop gamescope-session.target \
+          || die "could not stop Game Mode (systemctl --user stop gamescope-session.target)" ;;
       *) die "usage: photon-gamemode switch game|desktop" ;;
     esac ;;
   boot)

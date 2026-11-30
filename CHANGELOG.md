@@ -6,6 +6,7 @@ All notable changes to this project. Newest first.
 
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
+- `photon-gamemode`: a way out of Game Mode that does not depend on Steam. Ctrl+Alt+Backspace (xbindkeys, `/etc/xbindkeysrc`) and `photon-gamemode switch desktop`, which now also works from a text console or SSH. Hotkey untested on hardware.
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. The same driver installed by hand fixed it there (RTX 4070 Super); the package and the detection themselves are not yet confirmed on hardware.
 - AirPlay is open on the home network only (firewalld `home` zone; the network at first boot is marked as home, `photon-airplay home on|off` for others). Mirrored screens open in a window by default. Audio receive and screen mirroring confirmed on Roben's desktop.
 - OpenSSH is installed but off (D-23). `photon-ssh on|off|status`, `photon-ssh add-key <key|file|github:USER>`, `photon-ssh passwords on|off`; no root logins; SSH is removed from the public firewall zone and open on the home network only.
