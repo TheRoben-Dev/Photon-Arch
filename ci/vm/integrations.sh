@@ -148,6 +148,12 @@ upd=$(as_user timeout 60 photon-update status --json 2>&1)
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert "pending" in d and "channel" in d' "$upd" 2>/dev/null || fail "photon-update status --json: $(cut -c1-160 <<<"$upd")"
 info "photon-update: $(cut -c1-200 <<<"$upd")"
 
+# 5. Welcome: installed, starts at login (not in this test: photon.smoke).
+for f in /usr/bin/photon-welcome /etc/xdg/autostart/org.photon.Welcome.desktop /usr/share/applications/org.photon.Welcome.desktop; do
+  [[ -e $f ]] || fail "missing $f"
+done
+info "welcome: credential $(ls /run/credentials/@system/ 2>/dev/null | tr '\n' ' '), running: $(pgrep -u "$user" -f '^photon-welcome' >/dev/null && echo yes || echo no)"
+
 # The AirPlay page in Control Center, opened the way "AirPlay" in the menu
 # opens it (photon-airplay settings), left on screen for the phase screenshot.
 as_user photon-airplay settings > /run/photon-test-kcm.log 2>&1 &

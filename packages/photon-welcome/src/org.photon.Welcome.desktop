@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+GenericName=Set up Photon
+Comment=Steam, Apple Music, peripherals, remote access and updates
+Exec=photon-welcome
+Icon=start-here
+Categories=Qt;KDE;System;Settings;
+Keywords=setup;first run;steam;apple music;peripherals;ssh;welcome;
+StartupNotify=true
