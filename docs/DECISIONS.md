@@ -350,3 +350,61 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **System Settings itself.** Stays installed, because it ships with Plasma and other parts of Plasma open it, but its menu entry is hidden and "Settings" in the menu, the panel and KRunner opens Control Center. Plasma's own shortcuts into a specific page (for example "Configure display settings" in the display applet) still open System Settings at first; sending those to Control Center is a later step, to check how Plasma 6 launches them before relying on it.
 
 **Not verified.** That every KDE KCM loads cleanly outside System Settings (a few rely on System Settings' sidebar or are sub-pages); CI will open each one in the shell and list those that fail. That hiding the menu entry survives Plasma updates (done with a desktop file in a Photon data directory earlier in XDG_DATA_DIRS, not by editing Plasma's file).
+
+### D-25 · Apple devices: iCloud, AirPods, iPad as a second screen, AirDrop, Magic Keyboard and Trackpad, Apple key glyphs
+
+**Status:** Proposed 2026-11-30, waiting on Roben's go-ahead. Asked for by Roben: "Add iCloud account support, AirPods, iPad Sidecar, AirDrop for compatible hardware (similar to how Google & Samsung phones have started supporting it) and Magic Keyboard & Trackpad support. If possible, id also like the on-screen hints to use the Apple glyphs for command, option etc if the user wants to." Nothing below is built. AirPlay (D-22) is already done and is not part of this.
+
+**Where it lives.** One Control Center section, **Apple devices** (D-24), with a page per feature, and one optional Welcome step, "Your Apple devices", that only shows what applies (an Apple keyboard was detected, AirPods are paired, and so on). Command line and back ends in a new package `photon-apple`; the pages go into `photon-kcms`. UI is built with the Control Center thread, not separately.
+
+**Summary.**
+
+| Feature | Verdict | Needs | Effort |
+|---|---|---|---|
+| iCloud calendars and contacts | Works | App-specific password | Small |
+| iCloud Reminders | Not possible for upgraded lists | - | - |
+| iCloud Drive and Photos in Dolphin | Works, experimental upstream | 2FA approval on an Apple device, again every 30 days | Medium |
+| AirPods | Works: battery, ear detection, noise modes | Bluetooth on the PC | Medium |
+| iPad as a second screen | Works wirelessly, not real Sidecar | A VNC app on the iPad | Small to medium |
+| AirDrop | Receive only, and only with special Wi-Fi hardware | A second, compatible USB Wi-Fi adapter | Large, experimental |
+| Magic Keyboard, Trackpad, Mouse | Works | - | Small |
+| Apple glyphs in shortcut hints | Photon's own UI: yes. All Qt/KDE apps: likely, to prototype | - | Small to medium |
+
+**iCloud accounts.**
+- *Calendars and contacts:* standard CalDAV (`caldav.icloud.com`) and CardDAV (`contacts.icloud.com`) with an app-specific password from account.apple.com. Set up through KDE's DAV groupware resource (Akonadi), so Merkuro, KOrganizer, KAddressBook, the panel calendar and KRunner see them. The Control Center page asks for the Apple ID and app password and creates the resource with the iCloud servers filled in.
+- *Reminders:* iCloud Reminders lists upgraded since iOS 13 are no longer served over CalDAV, so they can't be synced. Shown as "not available" with the reason, not hidden.
+- *Notes, Messages, Find My, Keychain:* no usable API. Not offered.
+- *iCloud Drive and Photos:* rclone's `iclouddrive` backend (added in rclone 1.69, marked experimental upstream), mounted per user with a systemd user unit and shown in Dolphin's sidebar. Drive is read-write; Photos (`service=photos`) is read-only. Limits from rclone's documentation: app-specific passwords are not accepted, so it signs in with the real Apple ID plus a 2FA code; the trust token lasts 30 days, after which Photon sends a notification that reconnects with one click and a new code. Advanced Data Protection is supported only with "Access iCloud Data on the Web" turned on. Files are fetched on demand with a local VFS cache, not a full offline copy.
+
+**AirPods.**
+- *Audio:* AirPods speak only SBC and AAC. PipeWire with AAC is the default to check for (Arch's Bluetooth plugin and the AAC encoder it uses), and Photon prefers AAC over SBC for Apple headphones. The headset (microphone) profile drops quality on every Bluetooth headset; Photon keeps A2DP unless an app opens the microphone.
+- *Battery, ear detection, noise control:* LibrePods (open source, Qt 6 on Linux, being rewritten in Rust upstream) talks Apple's own AirPods protocol: battery for each bud and the case, play/pause on taking a bud out, noise cancellation / transparency / adaptive, conversational awareness. It needs BlueZ to present an Apple device ID (`DeviceID = bluetooth:004C:0000:0000` in `/etc/bluetooth/main.conf`) and the AirPods paired again once. Photon ships that setting only when the user turns AirPods features on, packages LibrePods (vendored like the AUR packages, or from source), and shows the battery in the Bluetooth applet and the Control Center page.
+- *Hardware:* the desktop needs Bluetooth. Many boards have it on the Wi-Fi card; a USB adapter works too.
+- *Not possible:* automatic switching between Apple devices, spatial audio with head tracking, Siri.
+
+**iPad as a second screen.** Real Sidecar is Apple-only. The closest equivalent: KDE's `krfb-virtualmonitor` (part of KRFB, works on Plasma 6 Wayland) creates a real extra virtual display on the PC at the iPad's resolution and serves it over VNC; the iPad connects with a VNC app. The Control Center page has "Use iPad as a display": pick a resolution (iPad models listed), set a password, and it shows the address to type. It is opened only in the home firewall zone like AirPlay (D-08). Wireless only; touch works as a mouse, no Apple Pencil pressure. A later option with much lower latency, for gaming or video, is Sunshine on the RTX 4070 Super with Moonlight on the iPad; it mirrors or streams rather than extends, and is a separate decision.
+
+**AirDrop.** What exists, checked 2026-11-30:
+- Google added AirDrop to Pixel 10 phones (November 2025) and Samsung to the Galaxy S26 (March 2026). Both work because the phone's Wi-Fi chip and firmware implement Apple's AWDL link with vendor support; Tarish, an open Android implementation, still depends on Google's closed kernel module on Pixel 10. The Apple device has to be set to "Everyone for 10 Minutes".
+- On Linux the open implementations are OWL and OpenDrop (SEEMOO lab, original unmaintained) and newer Rust ports: `opendrop-rs` (minios-linux) and `owl_rs`. They need a Wi-Fi adapter in monitor mode with frame injection on channel 44 or 149. `opendrop-rs` reports receiving from an iPhone on iOS 18 working end to end with an Atheros carl9170 USB adapter; sending to an iPhone is not supported there, and Realtek rtw88 adapters fail to send data frames. `owl_rs` claims sending to an iPhone set to Everyone, with receiving off. Intel and most onboard cards are not usable.
+- The adapter is taken out of normal use while AWDL runs, so it has to be a second adapter, not the one the PC is online with.
+
+**Recommendation:** an experimental, off-by-default "AirDrop" page that probes adapters (`filin --check`-style test) and only offers AirDrop when a compatible one is plugged in, receive-first, with "Everyone for 10 Minutes" explained. Otherwise the page offers LocalSend (open source, apps for iPhone, iPad and Mac, works on the normal network with any hardware) as Photon's default way to send files to Apple devices, with a Dolphin "Send to device" entry. AirDrop is the last item to build.
+
+**Magic Keyboard, Trackpad and Mouse.** The kernel drivers (`hid-apple`, `hid-magicmouse`) support all three over USB and Bluetooth, including battery levels. Photon adds a Control Center page and, when one is detected, the Welcome step:
+- *Keyboard:* function keys or media keys first (`hid_apple fnmode`), swap ⌥ and ⌘ positions (`swap_opt_cmd`), and the ISO layout fix (`iso_layout`) that Swedish Magic Keyboards need so `§` and `<` land on the right keys. Set through a modprobe drop-in, applied live through sysfs.
+- *Optional "Mac-style shortcuts":* ⌘C, ⌘V, ⌘Tab and so on, through a key remapper (keyd or Toshy, to choose). Off by default.
+- *Trackpad:* tap to click, natural scrolling and Plasma 6's three- and four-finger gestures, with macOS-like defaults when a Magic Trackpad is detected. Force Touch and the haptic "deep click" are not supported on Linux; the normal click works.
+- *Not possible:* Touch ID on the Magic Keyboard with Touch ID (it only works with Apple silicon Macs).
+
+**Apple glyphs in shortcut hints (⌘ ⌥ ⌃ ⇧).** An Appearance or Keyboard setting, "Show Apple key symbols", off by default and suggested by Welcome when an Apple keyboard is found.
+- *Photon's own UI* (Control Center, Welcome, KRunner plugin, OSDs) reads the setting directly from `org.photon.ui`: certain.
+- *All Qt and KDE apps:* Qt builds shortcut text from translatable strings ("Ctrl", "Alt", "Meta", "Shift"). A Photon translation catalogue for English can replace those with the symbols, without patching Qt. To prototype: whether KDE apps load Qt's English catalogue at all, and the `+` between keys (macOS shows `⌘C`, Qt shows `⌘+C`).
+- *GTK apps:* the same approach with GTK's "keyboard label" strings, lower priority.
+- *Which symbol means which key:* on Linux the physical ⌘ key is Meta/Super, and Copy is the Control key. So without Mac-style shortcuts, Copy shows as `⌃C`, which is correct for the key you press. With Mac-style shortcuts on, Control shortcuts are shown as ⌘. The setting follows the remap automatically.
+
+**Build order if accepted.** 1) Magic devices and glyphs in Photon's UI, 2) iCloud calendars and contacts, 3) AirPods, 4) iPad display, 5) iCloud Drive and Photos, 6) LocalSend, then AirDrop (experimental), then glyphs across all apps.
+
+**Questions for Roben.** Which Wi-Fi and Bluetooth chips the desktop has (`lspci -nn | grep -i net; lsusb`), which decides AirPods and whether AirDrop needs a USB adapter. Whether Advanced Data Protection is on for the Apple ID (Drive and Photos then need "Access iCloud Data on the Web"). Whether "Mac-style shortcuts" should exist at all, which decides what the glyphs mean.
+
+**Not verified.** Everything above is from upstream documentation and source, not run: no Apple hardware, Bluetooth or monitor-mode Wi-Fi in CI. Arch package availability of LibrePods, LocalSend and KRFB's virtual monitor to check when building. AirDrop claims are the projects' own and not reproduced.
