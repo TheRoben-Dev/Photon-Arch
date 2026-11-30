@@ -317,3 +317,17 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Audio.** shairport-sync has no pairing or allow list for AirPlay 2 senders, so a PIN is not possible there. Audio receiving stays limited to the home network by the firewall: D-08 opens AirPlay only in firewalld's `home` zone, on networks marked as home. If shairport-sync gains pairing, audio follows the same rule.
 
 **Not verified.** The pairing flow with a real iPhone (`docs/testing.md`).
+
+### D-23 · OpenSSH in the box, switched on in Welcome
+
+**Status:** Decided 2026-11-30 by Roben: "it should ship with OpenSSH and include it in the Welcome setup". The defaults below are Claude's proposal, open to change.
+
+**Shipped.** `openssh` is installed on every Photon system, so `ssh` works as a client and the server is ready to switch on.
+
+**Off until chosen.** `sshd.service` is not enabled by the preset. Photon Welcome has a "Remote access" step: leave it off, or turn it on. Turning it on enables `sshd` and offers to paste a public key (or import one from GitHub by user name). It can be changed later from the same place in System Settings or with a small `photon-ssh on|off` command.
+
+**Home network only.** Like AirPlay (D-08), the `ssh` service is opened only in firewalld's `home` zone, so a café or hotel network cannot reach it.
+
+**Hardening.** A drop-in in `/etc/ssh/sshd_config.d/` turns off root login. Passwords stay allowed when no key was added in Welcome, so the step never locks Roben out; once a key is added, Welcome offers to turn password login off.
+
+**Not verified.** That firewalld's home-zone default already allows `ssh` (it does on upstream firewalld; Photon's zone setup must keep it). The Welcome step is built with Welcome at M9.
