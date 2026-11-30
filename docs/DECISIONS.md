@@ -211,7 +211,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ## D-14 · Update UI
 
-**Status:** Proposed.
+**Status:** Proposed. Extended by D-21 (proposed 2026-11-30): the "System Update" view becomes the Photon Update app, which also takes over app, Flatpak and firmware updates from Discover.
 
 **Recommendation.** **Discover plus a custom "System Update" view.** Discover handles Flatpaks and app browsing. System package updates go through our own small updater, which runs pacman, shows channel, version, pending migrations, changelog and the latest snapshot, and notifies. Reason: Arch has long advised against updating the system through PackageKit, which is what Discover uses for pacman packages (not verified today; confirm at M1). Order: a CLI (`photon-update`) and notifier in M1, the graphical view at M9, sharing a look with the AirPlay settings module.
 
@@ -277,3 +277,24 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - Making Proton-GE Steam's default for all games without a click needs an entry in each user's Steam `config.vdf`. To do and test at M8 with a real Steam login.
 - Not verified: a game actually starting with it (needs a GPU, M8).
 - The package adds about 600 MB to the repository and to a gaming install.
+
+### D-21 · Photon system apps and their toolkit
+
+**Status:** Proposed 2026-11-30, waiting on Roben. Asked for by Roben: "the OS will need its own version of the typical system apps (or reskins, but new apps where applicable), i want dedicated AirPlay settings, an updater app that includes OS updates etc".
+
+**The set.** New: Photon Update, AirPlay, Photon Welcome for v0.1; Game Mode settings and a proper Windows-programs window after v0.1. Everything else is reskinned through the theme rework (D-09 pass 2). Table and reasons in PLAN.md, "Photon system apps". The app store stays parked (After v0.1).
+
+**Toolkit. Recommendation: Tauri 2 + Svelte 5 on Nightgrid's own design system**, as one app (`photon-apps`) with one window and menu entry per tool.
+- It looks exactly like Nightgrid, because it uses the same components and `tokens.json`, which is what Roben asked of the theme ("as much as possible should have Nightgrid's unique style").
+- It is the stack Roben already maintains in Nightgrid and the one the app store sketch uses, so the store can later reuse it.
+- One codebase for several tools keeps the cost of a new tool low.
+- Privileged work (pacman, snapper, firewalld) happens in a small Rust system service that D-Bus starts on demand, with polkit asking for the password. The UI never runs as root. `photon-update` and `photon-airplay` stay as the command line for the same functions.
+
+**What it costs.** WebKitGTK per open window (roughly 100 MB of memory while a tool is open; the tools are short-lived), and the NVIDIA DMA-BUF workaround Nightgrid already carries. The tools are not native System Settings pages: System Settings gets entries that open them. CI gains a Rust and Node build (Nightgrid's CI shows it is done in minutes).
+
+**Alternative: Qt 6 QML with Kirigami.** Native to Plasma, light, can become real System Settings pages, and gets Kvantum's styling for free. Nightgrid's look would have to be rebuilt as QML components (chamfers, glow, type), and it shares nothing with Nightgrid's code or the store. Better choice if native System Settings pages matter more than an exact Nightgrid look.
+
+**Not verified.** That Plasma 6 System Settings can list an entry that opens an external app (to check before relying on it; otherwise the entries live in the application menu and the panel only). Memory figures for WebKitGTK windows are an estimate, to be measured.
+
+**Visual style** follows the theme rework in D-09: cyan leads, magenta and red second, yellow kept out of the chrome.
+
