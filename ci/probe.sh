@@ -61,4 +61,9 @@ if curl -fsSL -o "$fx/fluxer.db" "$fxu/fluxer.db"; then
 else
   echo "PROBE fluxer db: download failed"
 fi
+# Desktop without Spectacle: plasma-meta's dependency list, and who needs spectacle.
+echo "PROBE plasma-meta depends: $(LC_ALL=C pacman -Si plasma-meta 2>/dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | sed '$d' | sed 's/^Depends On *: *//' | tr -s ' \n' ' ')"
+echo "PROBE spectacle required by: $(LC_ALL=C pacman -Sii spectacle 2>/dev/null | sed -n 's/^Required By *: //p')"
+echo "PROBE sbctl: $(LC_ALL=C pacman -Si sbctl 2>/dev/null | awk -F': ' '/^Version/{print $2}')"
+pacman -S --noconfirm --needed sbctl >/dev/null 2>&1; echo "PROBE sbctl verify usage: $(sbctl verify --help 2>&1 | grep -i usage -A2 | tr '\n' ' ')"; echo "PROBE sbctl status json: $(sbctl status --json 2>&1 | tr -d '\n' | cut -c1-300)"
 exit 0
