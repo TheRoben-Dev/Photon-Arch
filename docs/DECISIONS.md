@@ -282,3 +282,21 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - Making Proton-GE Steam's default for all games without a click needs an entry in each user's Steam `config.vdf`. To do and test at M8 with a real Steam login.
 - Not verified: a game actually starting with it (needs a GPU, M8).
 - The package adds about 600 MB to the repository and to a gaming install.
+
+### D-26 · Game Mode at 4K with the NVIDIA driver
+
+**Decision (Roben, 2026-11-30): Game Mode runs at 1080p on 4K screens with the NVIDIA driver until upstream fixes it.** No forked driver, no forked gamescope. (D-21 to D-25 are on the app integration branch.)
+
+| What was checked | Result | How |
+|---|---|---|
+| Symptom on an RTX 4070 Super, driver 620.73.04, gamescope 3.17.0, 4K TV over HDMI | Bands of garbage whenever Steam animates. Clean when Game Mode starts straight from boot, broken once the desktop has used the GPU | Roben, hardware, video |
+| Nested gamescope on the desktop | Clean | Roben, hardware |
+| HDR | Not the cause: still broken with HDR really off (gamescope display script, no HDR logo on the TV) | Roben, hardware |
+| `--force-composition` | No effect | Roben, hardware |
+| `NVreg_RegistryDwords=RMDisableNoncontigAlloc=1` | No effect on Arch's driver (clean only on the first start after boot, which is clean anyway) | Roben, hardware |
+| `-W 1920 -H 1080` | Clean, three starts from the desktop | Roben, hardware |
+| Upstream | CachyOS/gamescope-session#29: scattered scanout buffers at large modes; the fixes are an unmerged driver patch (NVIDIA/open-gpu-kernel-modules PR 1305) or an unmerged gamescope patch (PR 2348) | Read 2026-11-30 |
+
+**What Photon ships.** `photon-gamemode output auto|native|WIDTHxHEIGHT`; `auto` halves the mode when the NVIDIA driver is loaded and the screen is 2160 lines or more. `native` is there to test a new driver. Revisit when either upstream patch is released.
+
+Also found on the way: Steam turns HDR on through gamescope for every HDR-capable screen and ignores `STEAM_GAMESCOPE_HDR_SUPPORTED`. `photon-gamemode hdr off` therefore links a gamescope display script (`gamescope-sdr.lua`) that reports no HDR; verified on the same TV.
