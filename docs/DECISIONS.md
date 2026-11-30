@@ -368,7 +368,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ### D-27 · Steam sign-in in Welcome
 
-**Status:** Asked for by Roben 2026-11-30: "the welcome setup should also have an embedded Steam Sign In step for the user, themed after the OS ofc", then "yes, QR code only, or a button to \"log in later in steam\"". Built as below: the step points to the QR code and has "Log in later in Steam". Open question for Roben: Steam's own window also shows the password fields next to its QR code, and Photon cannot hide them (see "Why not truly embedded").
+**Status:** Asked for by Roben 2026-11-30: "the welcome setup should also have an embedded Steam Sign In step for the user, themed after the OS ofc", then "yes, QR code only, or a button to \"log in later in steam\"". Built as below: the step points to the QR code and has "Log in later in Steam". Steam's own window also shows the password fields next to its QR code and Photon cannot hide them; Roben accepted that on 2026-11-30 ("Steam's window, point to QR") over Photon drawing its own QR.
 
 **Rule.** Photon never asks for or sees the Steam password or a Steam Guard code. Sign-in happens in Steam's own window, so Valve's login (password, Steam Guard, QR code for the Steam app) is what the user types into.
 
