@@ -84,7 +84,7 @@ install_feature() {
     rclone) pkgs=(rclone fuse3) ;;
     airpods) pkgs=(librepods) ;;
     ipad) pkgs=(krfb) ;;
-    airdrop) pkgs=(opendrop-rs iw) ;;
+    airdrop) pkgs=(opendrop-rs) ;;
     sidra) pkgs=(sidra-bin) ;;
     *) die 'install pim|rclone|airpods|ipad|airdrop|sidra' ;;
   esac

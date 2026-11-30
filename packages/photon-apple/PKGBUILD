@@ -11,7 +11,7 @@ pkgdesc='Photon Orchestrator: Apple keyboards, trackpads and Mac-style shortcuts
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify' 'bluez' 'procps-ng' 'iproute2')
+depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify' 'bluez' 'procps-ng' 'iproute2' 'iw')
 # Installed on demand by "photon-apple icloud ..." through the root helper:
 optdepends=('akonadi: iCloud calendars and contacts'
             'kdepim-runtime: iCloud calendars and contacts (DAV resource)'
@@ -22,7 +22,6 @@ optdepends=('akonadi: iCloud calendars and contacts'
             'librepods: AirPods battery, ear detection and noise control'
             'krfb: iPad as a second screen (krfb-virtualmonitor)'
             'opendrop-rs: AirDrop receiving (experimental)'
-            'iw: AirDrop adapter check'
             'flatpak: LocalSend and Cider'
             'sidra-bin: free Apple Music client')
 source=('photon-apple' 'photon-apple-root' 'keyd-mac.conf' 'org.photon.apple.policy' 'apple-devices.json'
