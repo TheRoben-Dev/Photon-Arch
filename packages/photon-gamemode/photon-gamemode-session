@@ -24,6 +24,15 @@ date -u +%FT%TZ > "$marker"
 # up there.
 [[ $(photon-gamemode boot --get) == game ]] || pkexec "$helper" to-desktop
 
+# HDR ("photon-gamemode hdr"): while it is off, gamescope gets a display
+# script that says the screen has no HDR. See gamescope-sdr.lua for why.
+gs_scripts=${XDG_CONFIG_HOME:-$HOME/.config}/gamescope/scripts
+if [[ $(photon-gamemode hdr --get) == off ]]; then
+  mkdir -p "$gs_scripts" && ln -sfn /usr/lib/photon/gamescope-sdr.lua "$gs_scripts/photon-hdr.lua"
+elif [[ -L $gs_scripts/photon-hdr.lua ]]; then
+  unlink "$gs_scripts/photon-hdr.lua"
+fi
+
 # gamescope writes this file once it is up. Then the start counts as good.
 (
   for _ in $(seq 90); do

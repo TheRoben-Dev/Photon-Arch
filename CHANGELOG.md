@@ -6,6 +6,7 @@ All notable changes to this project. Newest first.
 
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
+- `photon-gamemode hdr off` now really keeps the screen out of HDR: Steam enables HDR through gamescope regardless of the session's "HDR supported" hint, so the session gives gamescope a display script without HDR.
 - Game Mode HDR is a setting: `photon-gamemode hdr on|off|auto`. Default `auto`: HDR only if the desktop had it on when you switched; upstream always offered it, so Steam put every HDR-capable screen into HDR (noticed by Roben on his TV).
 - `photon-gamemode`: HDR hand-over. Switching to Game Mode turns the desktop's HDR off first and the desktop turns it back on when it returns; Unproven: the corruption on NVIDIA it was written for also happens with desktop HDR off.
 - `photon-gamemode`: a way out of Game Mode that does not depend on Steam. Ctrl+Alt+Backspace (xbindkeys, `/etc/xbindkeysrc`) and `photon-gamemode switch desktop`, which now also works from a text console or SSH. Hotkey untested on hardware.
