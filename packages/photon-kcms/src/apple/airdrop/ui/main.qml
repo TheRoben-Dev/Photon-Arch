@@ -77,9 +77,9 @@ KCM.SimpleKCM {
                 Layout.fillWidth: true
             }
             P.SettingRow {
-                visible: kcm.adapters.length === 0
-                label: i18n("No Wi-Fi adapter found")
-                hint: i18n("A USB adapter with an Atheros AR9170 (carl9170 driver) is known to work.")
+                visible: !kcm.adapters.some(a => a.verdict !== "no")
+                label: kcm.adapters.length === 0 ? i18n("No Wi-Fi adapter found") : i18n("No adapter here can do AirDrop")
+                hint: i18n("Plug in a USB adapter with an Atheros AR9170 chip (carl9170 driver), which is known to work. Until then, use LocalSend below.")
             }
             Repeater {
                 model: kcm.adapters
@@ -87,7 +87,7 @@ KCM.SimpleKCM {
                     required property var modelData
                     label: modelData.name + (modelData.driver.length > 0 ? " · " + modelData.driver : "")
                     hint: modelData.inUse ? i18n("Switch to Ethernet first, or plug in a second adapter for AirDrop.")
-                          : modelData.verdict === "untested" ? i18n("MediaTek Wi-Fi supports the needed mode, but AirDrop on it is not proven. Try it, and tell us how it went.")
+                          : modelData.verdict === "untested" ? i18n("This adapter supports the needed mode, but AirDrop on it is not proven. Try it, and tell us how it went.")
                           : modelData.check
                     P.StatusPill { level: page.verdictLevel(modelData); text: page.verdictText(modelData) }
                     P.PhotonButton {
