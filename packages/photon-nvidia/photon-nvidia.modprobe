@@ -7,3 +7,11 @@ options nvidia_drm modeset=1 fbdev=1
 # Keep video memory across suspend (with the nvidia-suspend, nvidia-resume and
 # nvidia-hibernate services), otherwise windows come back corrupted.
 options nvidia NVreg_PreserveVideoMemoryAllocations=1
+# Contiguous video memory. Without it Game Mode (gamescope driving the screen
+# directly) shows bands of garbage whenever Steam animates, at 4K: the display
+# hardware cannot scan out the scattered buffers gamescope gets. Known
+# upstream (ValveSoftware/gamescope#1593, CachyOS/gamescope-session#29);
+# Bazzite ships the same setting. Confirmed on an RTX 4070 Super, driver 620.
+# Remove once a driver release fixes it. Reported downside: games may fail to
+# allocate memory on cards with little VRAM.
+options nvidia NVreg_RegistryDwords="RMDisableNoncontigAlloc=1"
