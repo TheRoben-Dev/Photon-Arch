@@ -18,8 +18,9 @@ source=('photon-krunner' 'photon-krunner.desktop' 'org.photon.krunner.service'
         'photon-scanline.desktop' 'photon-luma.desktop' 'photon-servicemenu'
         'photon-app-updates' 'photon-app-updates.hook' 'photon-app-updates.path' 'photon-app-updates.service'
         'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE'
-        'spectacle-off.kglobalshortcutsrc')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'spectacle-off.kglobalshortcutsrc'
+        'photon-nightgrid-autostart.desktop')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   local lib="$pkgdir/usr/lib/photon" units="$pkgdir/usr/lib/systemd/user"
@@ -36,6 +37,9 @@ package() {
   # Global shortcuts (kglobalaccel reads this directory)
   install -Dm644 -t "$pkgdir/usr/share/kglobalaccel" \
     photon-nightgrid.desktop photon-lightcone.desktop photon-savefile.desktop
+
+  # Nightgrid in the tray from login (its own switch turns it off per user)
+  install -Dm644 photon-nightgrid-autostart.desktop "$pkgdir/etc/xdg/autostart/dev.nightgrid.Nightgrid.desktop"
 
   # Dolphin service menus
   install -Dm644 photon-scanline.desktop "$pkgdir/usr/share/kio/servicemenus/photon-scanline.desktop"

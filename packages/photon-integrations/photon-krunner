@@ -6,6 +6,7 @@ query; it exits after IDLE_SECS without one. Results come from each app's own
 command line, cached and refreshed in a background thread so a query never
 waits on an app:
 
+  nightgrid hosts --json  Nightgrid's saved hosts -> that host's terminal, or its files
   luma games --json   Luma Modman's detected games -> play (Steam), or that game's mods (luma open)
   scanline library    Scanline's library            -> play through Scanline
   fixed actions       open each app, Savefile clip controls
@@ -64,6 +65,7 @@ FIXED = [
 ]
 
 ACTIONS = [
+    ("ng-files", "Files in Nightgrid", "folder-remote"),
     ("luma", "Open in Luma Modman", "luma-modman"),
     ("sf-trim", "Trim in Savefile", "edit-cut"),
     ("sf-folder", "Show in folder", "folder-open"),
@@ -137,6 +139,16 @@ def parse_luma(text):
 SCANLINE_LINE = re.compile(r"^(\S+)\s+(.*?)(?:\s+\+\d+ (?:update|DLC))*\s+\[[^\]]*\]\s*$")
 
 
+def parse_nightgrid(text):
+    """`nightgrid hosts --json` (1.28+): [(id, name, address)]."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    return [(str(h["id"]), h.get("name") or h.get("address") or str(h["id"]), h.get("address") or "")
+            for h in data if isinstance(h, dict) and h.get("id") is not None]
+
+
 def parse_scanline(text):
     """`scanline library`: '<game-id> <title>[ +N update][ +N DLC]  [source]'."""
     games = []
@@ -152,6 +164,7 @@ class Cache:
         self.lock = threading.Lock()
         self.luma = []
         self.scanline = []
+        self.nightgrid = []
         self.stamp = 0.0
         self.busy = False
         self.savefile = {}
@@ -178,8 +191,12 @@ class Cache:
         threading.Thread(target=self._refresh, daemon=True).start()
 
     def _refresh(self):
-        luma, scanline = [], []
+        luma, scanline, nightgrid = [], [], []
         try:
+            if have("nightgrid"):
+                r = run("nightgrid", "hosts", "--json", wait=True)
+                if r.returncode == 0:
+                    nightgrid = parse_nightgrid(r.stdout)
             if have("luma"):
                 r = run("luma", "games", "--json", wait=True)
                 if r.returncode != 0:
@@ -193,7 +210,7 @@ class Cache:
         except (OSError, subprocess.SubprocessError):
             pass
         with self.lock:
-            self.luma, self.scanline = luma, scanline
+            self.luma, self.scanline, self.nightgrid = luma, scanline, nightgrid
             self.stamp = time.monotonic()
             self.busy = False
 
@@ -254,6 +271,15 @@ class Runner(dbus.service.Object):
                 out.append((mid, text, icon, hit[0], hit[1], props))
         with self.cache.lock:
             luma, scanline = list(self.cache.luma), list(self.cache.scanline)
+            hosts = list(self.cache.nightgrid)
+        # "ng proxmox" or "ssh proxmox" narrows to Nightgrid hosts
+        hq = q.split(None, 1)[1] if q.split(None, 1)[0] in ("ng", "ssh") and " " in q else q
+        for hid, name, addr in hosts:
+            hit = score(hq, name) or (addr and score(hq, addr.lower()))
+            if hit:
+                out.append((f"ng:{hid}", name, "nightgrid", hit[0], hit[1] * 0.95,
+                            {"subtext": f"Terminal on {addr or name} in Nightgrid",
+                             "actions": dbus.Array(["ng-files"], signature="s")}))
         for key, title, appid in luma:
             hit = score(q, title)
             if hit:
@@ -294,6 +320,9 @@ class Runner(dbus.service.Object):
                 run("steam", f"steam://rungameid/{appid}")
         elif kind == "scanline":
             run("scanline", "launch", rest)
+        elif kind == "ng":
+            view = "files" if action_id == "ng-files" else "terminal"
+            run("nightgrid", f"nightgrid://host/{rest}/{view}")
 
     @dbus.service.method(IFACE)
     def Teardown(self):

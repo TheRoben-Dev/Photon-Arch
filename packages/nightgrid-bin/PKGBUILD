@@ -3,7 +3,7 @@
 # Nightgrid, repackaged from the .deb on its GitHub release. To update: set
 # pkgver, then `updpkgsums` (or put the new sha256 of both files here).
 pkgname=nightgrid-bin
-pkgver=1.27.1
+pkgver=1.28.0
 pkgrel=1
 pkgdesc='Homelab command center: terminals, files, Docker, monitoring and services over SSH'
 arch=('x86_64')
@@ -18,12 +18,15 @@ source=("Nightgrid_${pkgver}_amd64.deb::$url/releases/download/v$pkgver/Nightgri
         "LICENSE-nightgrid-$pkgver::https://raw.githubusercontent.com/TheRoben-Dev/Nightgrid/v$pkgver/LICENSE"
         'dev.nightgrid.Nightgrid.metainfo.xml')
 noextract=("Nightgrid_${pkgver}_amd64.deb")
-sha256sums=('9cd12391c2a631643aeed453ec9bbe27abfa490e70a8eadf800ea27145f78344'
+sha256sums=('40e27ad9437447dde763a305cf437a60e9269a9a58f56b345db7aab9e744d866'
             'f70fa7fa42a64588a660ccef17f288ff6b242e05d9dc37b66348c6fa5bac82c0'
             'SKIP')
 
 package() {
   bsdtar -xOf "Nightgrid_${pkgver}_amd64.deb" data.tar.gz | bsdtar -xf - -C "$pkgdir"
+  # The bundler's Nightgrid.desktop is a hidden stub; the real entry is
+  # dev.nightgrid.Nightgrid.desktop (Nightgrid's README: a package can leave it out).
+  rm -f "$pkgdir/usr/share/applications/Nightgrid.desktop"
   install -Dm644 "LICENSE-nightgrid-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 dev.nightgrid.Nightgrid.metainfo.xml "$pkgdir/usr/share/metainfo/dev.nightgrid.Nightgrid.metainfo.xml"
   # Marks a pacman-owned install, so the app can hide its own updater

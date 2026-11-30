@@ -1,6 +1,6 @@
 # Nightgrid: built into the OS
 
-Status: written 2026-11-30, batch 2 of the app integration. To hand to Roben for the Nightgrid repo. Nightgrid stays a homelab tool for other machines; it is not the control centre for the PC it runs on (Roben, 2026-11-30).
+Status: shipped in Nightgrid 1.28.0 "Rusted Alley" (2026-11-30); Photon uses it from `nightgrid-bin` 1.28.0 (autostart, link handlers, KRunner hosts). The Plasma widget is still to do. Nightgrid stays a homelab tool for other machines; it is not the control centre for the PC it runs on (Roben, 2026-11-30).
 
 ## What the distro does once this ships
 

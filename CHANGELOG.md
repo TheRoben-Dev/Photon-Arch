@@ -20,6 +20,12 @@ All notable changes to this project. Newest first.
 - OpenSSH is installed but off (D-23). `photon-ssh on|off|status`, `photon-ssh add-key <key|file|github:USER>`, `photon-ssh passwords on|off`; no root logins; SSH is removed from the public firewall zone and open on the home network only.
 - Secure Boot is planned and in scope for v0.1 (D-19); until it is built, install with Secure Boot off.
 
+### Nightgrid 1.28.0 (2026-11-30)
+
+- `nightgrid-bin` 1.28.0. Nightgrid starts in the tray at login (`/etc/xdg/autostart`; its own "Start at login" switch turns it off per user).
+- `ssh://`, `sftp://` and `nightgrid://` links open in Nightgrid, which shows the matching saved host and asks before connecting.
+- KRunner lists Nightgrid's saved hosts: type a host's name (or "ng proxmox") to open its terminal, with "Files in Nightgrid" as the second action.
+
 ### Apple Music (2026-11-30)
 
 - D-30 (Roben's decision): Photon Welcome recommends Cider for Apple Music (paid, installed from Flathub) and offers Sidra as the free choice. The Welcome step comes with Welcome; it uses the same `photon-apple music` commands as the Apple Music page in Control Center.

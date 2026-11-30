@@ -53,6 +53,17 @@ for _ in $(seq 20); do grep -qxF -- "$line" "$state/app-updates.seen" && break; 
 grep -qxF -- "$line" "$state/app-updates.seen" || fail "the update did not reach the user's notifier"
 info "notifier: $(as_user systemctl --user show -p ActiveState,Result photon-app-updates.service | tr '\n' ' ')"
 
+# 3a. Nightgrid 1.28: tray at login, links, hosts for KRunner
+[[ -e /etc/xdg/autostart/dev.nightgrid.Nightgrid.desktop ]] || fail "nightgrid: no autostart entry"
+for t in x-scheme-handler/ssh x-scheme-handler/sftp x-scheme-handler/nightgrid; do
+  d=$(as_user xdg-mime query default "$t" 2>/dev/null)
+  [[ $d == dev.nightgrid.Nightgrid.desktop ]] || fail "$t opens with '${d:-nothing}', not Nightgrid"
+done
+ng=$(as_user timeout 20 nightgrid hosts --json 2>&1)
+info "nightgrid hosts --json: $(cut -c1-160 <<<"$ng"); status: $(as_user timeout 20 nightgrid status --json 2>&1 | cut -c1-200)"
+python3 -c 'import json,sys; assert isinstance(json.loads(sys.argv[1]), list)' "$ng" 2>/dev/null || fail "nightgrid hosts --json is not a JSON list"
+info "nightgrid in the tray: $(pgrep -u "$user" -x nightgrid >/dev/null && echo running || echo 'not running')"
+
 # 3b. Screening, the screenshot app (enforced: installed, packaged, answers on D-Bus)
 for f in /usr/bin/screening /usr/share/applications/io.github.theroben.Screening.desktop \
          /usr/share/kglobalaccel/io.github.theroben.Screening.desktop \

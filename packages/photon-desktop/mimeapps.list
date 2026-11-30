@@ -4,6 +4,9 @@
 # Zen is the web browser (Roben, 2026-11-30). Its desktop file also offers to
 # open PDFs, pictures, audio, video and JSON/XML, so those are pinned to the
 # applications meant for them.
+#
+# ssh://, sftp:// and nightgrid:// links open in Nightgrid (1.28+), which shows
+# the matching saved host and never connects without asking.
 [Default Applications]
 x-scheme-handler/http=zen.desktop
 x-scheme-handler/https=zen.desktop
@@ -24,3 +27,6 @@ video/webm=org.kde.haruna.desktop
 application/json=org.kde.kate.desktop
 application/xml=org.kde.kate.desktop
 text/xml=org.kde.kate.desktop
+x-scheme-handler/ssh=dev.nightgrid.Nightgrid.desktop
+x-scheme-handler/sftp=dev.nightgrid.Nightgrid.desktop
+x-scheme-handler/nightgrid=dev.nightgrid.Nightgrid.desktop
