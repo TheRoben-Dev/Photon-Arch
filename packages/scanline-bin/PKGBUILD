@@ -3,7 +3,7 @@
 # Scanline from its GitHub release. To update: set pkgver and the sha256 from
 # the release's SHA256SUMS.
 pkgname=scanline-bin
-pkgver=0.13.3
+pkgver=0.14.0
 pkgrel=1
 pkgdesc='Controller-first frontend for emulators'
 arch=('x86_64')
@@ -11,17 +11,17 @@ url='https://github.com/TheRoben-Dev/Scanline'
 # The tree bundles lsfg-vk (GPL-3.0-only) under vulkan/lsfg-vk, with its
 # license and a pointer to the source published with the release.
 license=('MIT' 'GPL-3.0-only')
-depends=('gcc-libs' 'libglvnd' 'vulkan-icd-loader' 'icu' 'openssl' 'zlib' 'fontconfig' 'hicolor-icon-theme')
+depends=('shared-mime-info' 'gcc-libs' 'libglvnd' 'vulkan-icd-loader' 'icu' 'openssl' 'zlib' 'fontconfig' 'hicolor-icon-theme')
 optdepends=('steam: Game Mode shortcut; controller input works best when started from Steam')
 provides=("scanline=$pkgver")
 conflicts=('scanline')
 options=('!strip' '!debug')
 source=("Scanline-$pkgver-linux-x86_64.tar.gz::$url/releases/download/v$pkgver/Scanline-$pkgver-linux-x86_64.tar.gz"
         "LICENSE-scanline-$pkgver::https://raw.githubusercontent.com/TheRoben-Dev/Scanline/v$pkgver/LICENSE"
-        'scanline' 'scanline-app' 'scanline.desktop' 'io.github.theroben_dev.Scanline.metainfo.xml')
-sha256sums=('ab65baf03a68e07618e42bd37942d8fe2b18bb6745882467322311a120daecca'
+        'scanline' 'io.github.theroben_dev.Scanline.metainfo.xml')
+sha256sums=('0ef729f19a8457ad085f270d6c1d0f2c73b01c4c09b74379b22f5456c5864800'
             'f70fa7fa42a64588a660ccef17f288ff6b242e05d9dc37b66348c6fa5bac82c0'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+            'SKIP' 'SKIP')
 
 package() {
   install -d "$pkgdir/opt"
@@ -30,8 +30,15 @@ package() {
   # The Vulkan layers stay inside /opt/scanline: the app enables them per
   # launch. In /usr/share/vulkan they would load into every Vulkan program.
   install -Dm755 scanline "$pkgdir/usr/bin/scanline"
-  install -Dm755 scanline-app "$pkgdir/usr/bin/scanline-app"
-  install -Dm644 scanline.desktop "$pkgdir/usr/share/applications/scanline.desktop"
+  # Since 0.14 the release's own launcher takes a game file (`scanline-app
+  # <file>`, handed to an open window if there is one), and its desktop entry
+  # lists the game file types, so double-clicking a game in Dolphin plays it.
+  # The launcher finds its real location, so a link is enough.
+  ln -s /opt/scanline/scanline-app "$pkgdir/usr/bin/scanline-app"
+  install -Dm644 Scanline/scanline.desktop "$pkgdir/usr/share/applications/scanline.desktop"
+  # File types shared-mime-info lacks (Switch .nsp/.xci/.nro, .chd, .cso...).
+  # Pacman's shared-mime-info hook rebuilds the database.
+  install -Dm644 Scanline/scanline-mime.xml "$pkgdir/usr/share/mime/packages/scanline.xml"
   install -Dm644 Scanline/scanline.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/scanline.svg"
   install -Dm644 Scanline/scanline.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/scanline.png"
   install -Dm644 io.github.theroben_dev.Scanline.metainfo.xml \

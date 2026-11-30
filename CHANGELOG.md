@@ -25,6 +25,11 @@ All notable changes to this project. Newest first.
 - D-23 (Roben's decision): OpenSSH ships installed, off until switched on in Photon Welcome, and reachable only from the home network. The package side is built (`photon-ssh`); the Welcome step comes with Welcome.
 - `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
 
+### App integration, batch 2 (2026-11-30)
+
+- Savefile 0.55.0: its own Plasma notifications (Open, Trim, Show in folder) and "Open with" for videos. The KRunner runner now reads `savefile status --json`: clipping on or off with the buffer length, the session and its bookmarks, and "Play last clip" with Trim and Show in folder.
+- Scanline 0.14.0: double-clicking a game file in Dolphin plays it in Scanline (Game Boy, GBA, DS, Switch, `.chd`, `.cso`, `.cue` and more). The package now uses the release's launcher, desktop entry and file types. `.iso` stays under "Open with", since ISOs are also install discs. CI checks the file types and defaults.
+
 ### App integration, batch 1 (2026-11-30)
 
 - `photon-integrations`, in `photon-desktop`: Roben's apps built into Plasma rather than shipped next to it. No daemon; each piece is a file Plasma, pacman or systemd already reads, and skips an app that is not installed.

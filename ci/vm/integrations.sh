@@ -60,6 +60,15 @@ info "steam shortcuts service: $(as_user systemctl --user show -p ActiveState,Re
 if command -v scanline >/dev/null; then
   as_user mkdir -p "$home/ROMs"
   as_user /usr/lib/photon/photon-servicemenu scanline-add "$home/ROMs"; info "servicemenu scanline-add: exit $?; folders: $(as_user scanline folders list 2>&1 | tr '\n' ' ')"
+  # Scanline 0.14: game files open in Scanline from Dolphin (enforced)
+  printf 'PFS0' > /tmp/game.nsp
+  t=$(as_user xdg-mime query filetype /tmp/game.nsp 2>/dev/null)
+  [[ $t == application/x-nx-nsp ]] || fail "a .nsp file is detected as '$t', not application/x-nx-nsp"
+  for t in application/x-nx-nsp application/x-gba-rom application/x-nintendo-ds-rom application/x-mame-chd; do
+    d=$(as_user xdg-mime query default "$t" 2>/dev/null)
+    [[ $d == scanline.desktop ]] || fail "$t opens with '${d:-nothing}', not Scanline"
+  done
+  info "iso opens with: $(as_user xdg-mime query default application/x-cd-image 2>/dev/null)"
 fi
 # 5. System apps (D-21): the AirPlay page in System Settings
 so=/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_photon_airplay.so

@@ -12,6 +12,7 @@ waits on an app:
 
 An app that is not installed is skipped. Nothing here writes anywhere.
 """
+import json
 import os
 import re
 import shutil
@@ -64,7 +65,52 @@ FIXED = [
 
 ACTIONS = [
     ("luma", "Open in Luma Modman", "luma-modman"),
+    ("sf-trim", "Trim in Savefile", "edit-cut"),
+    ("sf-folder", "Show in folder", "folder-open"),
 ]
+
+SAVEFILE_STATUS_SECS = 5
+
+
+def savefile_status():
+    """Savefile 0.55+: `savefile status --json` asks the running copy, never starts it."""
+    try:
+        r = run("savefile", "status", "--json", wait=True)
+        if r.returncode == 0:
+            st = json.loads(r.stdout or "{}")
+            return st if isinstance(st, dict) else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return {}
+
+
+def savefile_entries(st, base):
+    """The Savefile entries, worded from its live status when it is running."""
+    if not st.get("running"):
+        return base
+    out = []
+    session = st.get("session") or {}
+    for mid, words, text, sub, icon, cmd in base:
+        if mid == "sf:clipping":
+            secs = st.get("bufferSeconds")
+            sub = (f"Clipping is on, keeping the last {secs} s" if st.get("clipping") and secs
+                   else "Clipping is on" if st.get("clipping") else "Clipping is off")
+            text = "Turn clipping off" if st.get("clipping") else "Turn clipping on"
+        elif mid == "sf:session":
+            if session.get("active"):
+                n = session.get("bookmarks") or 0
+                text = "Stop the session"
+                sub = f"Savefile: recording, {n} bookmark{'s' if n != 1 else ''}"
+            else:
+                text = "Start a session"
+        out.append((mid, words, text, sub, icon, cmd))
+    last = st.get("lastClip") or {}
+    if last.get("path"):
+        secs = last.get("seconds")
+        sub = f"Savefile: {os.path.basename(last['path'])}" + (f", {round(secs)} s" if secs else "")
+        out.append(("sf:last", "savefile last clip play replay", "Play last clip", sub, "savefile",
+                    ["savefile", last["path"]]))
+    return out
 
 
 def parse_luma(text):
@@ -99,6 +145,21 @@ class Cache:
         self.scanline = []
         self.stamp = 0.0
         self.busy = False
+        self.savefile = {}
+        self.sf_stamp = 0.0
+        self.sf_busy = False
+
+    def refresh_savefile(self):
+        with self.lock:
+            if self.sf_busy or time.monotonic() - self.sf_stamp < SAVEFILE_STATUS_SECS or not have("savefile"):
+                return
+            self.sf_busy = True
+
+        def work():
+            st = savefile_status()
+            with self.lock:
+                self.savefile, self.sf_stamp, self.sf_busy = st, time.monotonic(), False
+        threading.Thread(target=work, daemon=True).start()
 
     def refresh_if_old(self):
         with self.lock:
@@ -152,6 +213,10 @@ class Runner(dbus.service.Object):
             return False
         return True
 
+    def entries(self, sf):
+        app = [e for e in FIXED if not e[0].startswith("sf:")]
+        return app + savefile_entries(sf, [e for e in FIXED if e[0].startswith("sf:")])
+
     @dbus.service.method(IFACE, out_signature="a(sss)")
     def Actions(self):
         return ACTIONS
@@ -163,13 +228,19 @@ class Runner(dbus.service.Object):
         if len(q) < MIN_LETTERS:
             return []
         self.cache.refresh_if_old()
+        self.cache.refresh_savefile()
+        with self.cache.lock:
+            sf = dict(self.cache.savefile)
         out = []
-        for mid, words, text, sub, icon, cmd in FIXED:
+        for mid, words, text, sub, icon, cmd in self.entries(sf):
             if not have(cmd[0]):
                 continue
             hit = score(q, text) or (q in words and (POSSIBLE, 0.6)) or None
             if hit:
-                out.append((mid, text, icon, hit[0], hit[1], {"subtext": sub}))
+                props = {"subtext": sub}
+                if mid == "sf:last":
+                    props["actions"] = dbus.Array(["sf-trim", "sf-folder"], signature="s")
+                out.append((mid, text, icon, hit[0], hit[1], props))
         with self.cache.lock:
             luma, scanline = list(self.cache.luma), list(self.cache.scanline)
         for key, title in luma:
@@ -190,8 +261,18 @@ class Runner(dbus.service.Object):
         self.last = time.monotonic()
         kind, _, rest = match_id.partition(":")
         if kind in ("app", "sf"):
-            for mid, _w, _t, _s, _i, cmd in FIXED:
-                if mid == match_id:
+            with self.cache.lock:
+                sf = dict(self.cache.savefile)
+            for mid, _w, _t, _s, _i, cmd in self.entries(sf):
+                if mid != match_id:
+                    continue
+                if mid == "sf:last" and action_id == "sf-trim":
+                    run("savefile", "--edit", cmd[1])
+                elif mid == "sf:last" and action_id == "sf-folder":
+                    run("dbus-send", "--session", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+                        "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
+                        f"array:string:file://{cmd[1]}", "string:")
+                else:
                     run(*cmd)
         elif kind == "luma":
             if action_id == "luma" or not rest.startswith("steam:"):

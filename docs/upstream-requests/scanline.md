@@ -2,6 +2,8 @@
 
 Status: written 2026-11-30, batch 2 of the app integration. `scanline launch <game-id|path>`, `library`, `folders add` and `steam add --app` exist, and the distro already uses them (KRunner, Dolphin "Add to Scanline library", Steam entry). `launch <path>` only works for files already in the library. To hand to Roben for the Scanline repo.
 
+**Shipped in Scanline 0.14.0** (2026-11-30). Packaged as `scanline-bin` 0.14.0 with the release's own launcher, desktop entry and file types (`/usr/share/mime/packages/scanline.xml`). Game files open in Scanline on double-click, except `.iso` (also used for Linux and Windows discs), which stays under "Open with".
+
 ## What the distro does once this ships
 
 - Double-clicking a ROM or disc image in Dolphin plays it in Scanline (Scanline becomes the default handler for those types).

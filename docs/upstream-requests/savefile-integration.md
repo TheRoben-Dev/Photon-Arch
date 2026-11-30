@@ -2,6 +2,8 @@
 
 Status: written 2026-11-30, batch 2 of the app integration. Savefile 0.54.0 already has the clip commands (`--save-clip`, `--bookmark`, `--toggle-session`, `--toggle-clipping`), its own GlobalShortcuts portal shortcut, the packaged marker and `--background`. To hand to Roben for the Savefile (`Cnema`) repo.
 
+**Shipped in Savefile 0.55.0** (2026-11-30). Packaged as `savefile-bin` 0.55.0; the KRunner runner reads `savefile status --json`. Notifications and "Open with" come from the app and its desktop file, so the distro adds nothing for them. A Plasma widget is not built yet (planned with the Control Center, D-24).
+
 ## What the distro does once this ships
 
 - Plasma notifications for saved clips with Open, Trim and Show in folder.
