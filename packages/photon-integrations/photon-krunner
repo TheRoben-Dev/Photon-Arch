@@ -6,7 +6,7 @@ query; it exits after IDLE_SECS without one. Results come from each app's own
 command line, cached and refreshed in a background thread so a query never
 waits on an app:
 
-  luma games          Luma Modman's detected games  -> play (Steam), open Luma
+  luma games --json   Luma Modman's detected games -> play (Steam), or that game's mods (luma open)
   scanline library    Scanline's library            -> play through Scanline
   fixed actions       open each app, Savefile clip controls
 
@@ -114,14 +114,23 @@ def savefile_entries(st, base):
 
 
 def parse_luma(text):
-    """`luma games`: '<key> <title>' lines, detail lines indented below."""
+    """`luma games --json` (0.26+): [(key, title, steam app id or None)]. Older
+    Luma printed '<key> <title>' lines with details indented below."""
+    try:
+        data = json.loads(text)
+        return [(g["key"], g.get("title") or g["key"],
+                 str(g["appId"]) if g.get("store") == "steam" and g.get("appId") else None)
+                for g in data if isinstance(g, dict) and g.get("key")]
+    except ValueError:
+        pass
     games = []
     for line in text.splitlines():
         if not line or line[0].isspace():
             continue
         parts = line.split(None, 1)
         if len(parts) == 2:
-            games.append((parts[0], parts[1].strip()))
+            key = parts[0]
+            games.append((key, parts[1].strip(), key.split(":", 1)[1] if key.startswith("steam:") else None))
     return games
 
 
@@ -172,7 +181,9 @@ class Cache:
         luma, scanline = [], []
         try:
             if have("luma"):
-                r = run("luma", "games", wait=True)
+                r = run("luma", "games", "--json", wait=True)
+                if r.returncode != 0:
+                    r = run("luma", "games", wait=True)
                 if r.returncode == 0:
                     luma = parse_luma(r.stdout)
             if have("scanline"):
@@ -243,10 +254,10 @@ class Runner(dbus.service.Object):
                 out.append((mid, text, icon, hit[0], hit[1], props))
         with self.cache.lock:
             luma, scanline = list(self.cache.luma), list(self.cache.scanline)
-        for key, title in luma:
+        for key, title, appid in luma:
             hit = score(q, title)
             if hit:
-                props = {"subtext": "Play" if key.startswith("steam:") else "Luma Modman",
+                props = {"subtext": "Play" if appid else "Mods in Luma Modman",
                          "actions": dbus.Array(["luma"], signature="s")}
                 out.append((f"luma:{key}", title, "luma-modman", hit[0], hit[1] * 0.95, props))
         for gid, title in scanline:
@@ -275,10 +286,12 @@ class Runner(dbus.service.Object):
                 else:
                     run(*cmd)
         elif kind == "luma":
-            if action_id == "luma" or not rest.startswith("steam:"):
-                run("luma-modman")
+            with self.cache.lock:
+                appid = next((a for k, _t, a in self.cache.luma if k == rest), None)
+            if action_id == "luma" or not appid:
+                run("luma", "open", rest)  # that game's mod page (0.26+)
             else:
-                run("steam", f"steam://rungameid/{rest.split(':', 1)[1]}")
+                run("steam", f"steam://rungameid/{appid}")
         elif kind == "scanline":
             run("scanline", "launch", rest)
 

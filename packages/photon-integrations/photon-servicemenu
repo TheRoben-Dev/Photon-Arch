@@ -17,5 +17,13 @@ case $action in
       note dialog-error "Scanline could not add the folder" "$(tail -n1 <<<"$out")"; exit 1
     fi
     ;;
+  luma-install)
+    file=${1:?archive}
+    if ! command -v luma >/dev/null; then
+      note dialog-error "Luma Modman is not installed" "$file"; exit 1
+    fi
+    # Hands the archive to Luma's window, which asks for the game and a confirmation.
+    out=$(luma install "$file" 2>&1) || { note dialog-error "Luma could not open the archive" "$(tail -n1 <<<"$out")"; exit 1; }
+    ;;
   *) echo "unknown action: $action" >&2; exit 2 ;;
 esac

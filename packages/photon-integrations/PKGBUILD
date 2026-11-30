@@ -15,10 +15,10 @@ depends=('bash' 'python' 'python-dbus' 'python-gobject' 'glib2' 'libnotify' 'xdg
 optdepends=('nightgrid-bin: Nightgrid shortcut and search' 'lightcone-bin: Lightcone shortcut, search and Steam entry' 'savefile-bin: clip shortcuts and search' 'luma-modman-bin: game search and Steam entry' 'scanline-bin: ROM search, folder menu and Steam entry')
 source=('photon-krunner' 'photon-krunner.desktop' 'org.photon.krunner.service'
         'photon-nightgrid.desktop' 'photon-lightcone.desktop' 'photon-savefile.desktop'
-        'photon-scanline.desktop' 'photon-servicemenu'
+        'photon-scanline.desktop' 'photon-luma.desktop' 'photon-servicemenu'
         'photon-app-updates' 'photon-app-updates.hook' 'photon-app-updates.path' 'photon-app-updates.service'
         'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   local lib="$pkgdir/usr/lib/photon" units="$pkgdir/usr/lib/systemd/user"
@@ -35,6 +35,7 @@ package() {
 
   # Dolphin service menus
   install -Dm644 photon-scanline.desktop "$pkgdir/usr/share/kio/servicemenus/photon-scanline.desktop"
+  install -Dm644 photon-luma.desktop "$pkgdir/usr/share/kio/servicemenus/photon-luma.desktop"
   install -Dm755 photon-servicemenu "$lib/photon-servicemenu"
 
   # "App updated" notifications

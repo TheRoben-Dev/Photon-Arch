@@ -33,6 +33,7 @@ All notable changes to this project. Newest first.
 ### App integration, batch 2 (2026-11-30)
 
 - Savefile 0.55.0: its own Plasma notifications (Open, Trim, Show in folder) and "Open with" for videos. The KRunner runner now reads `savefile status --json`: clipping on or off with the buffer length, the session and its bookmarks, and "Play last clip" with Trim and Show in folder.
+- Luma Modman 0.26.0: Dolphin's "Install mod with Luma" on zip, 7z, rar and tar archives hands the archive to Luma, which asks for the game and a confirmation. Alt+Space reads `luma games --json`, and "Open in Luma Modman" (or any non-Steam game) goes straight to that game's mods.
 - Scanline 0.14.0: double-clicking a game file in Dolphin plays it in Scanline (Game Boy, GBA, DS, Switch, `.chd`, `.cso`, `.cue` and more). The package now uses the release's launcher, desktop entry and file types. `.iso` stays under "Open with", since ISOs are also install discs. CI checks the file types and defaults.
 
 ### App integration, batch 1 (2026-11-30)

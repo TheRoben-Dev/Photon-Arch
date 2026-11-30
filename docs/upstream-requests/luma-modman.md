@@ -2,6 +2,8 @@
 
 Status: written 2026-11-30, batch 2 of the app integration. `luma games`, `steam-add`, `steam-setup` and the `nxm` handler exist. To hand to Roben for the Luma-Modman repo.
 
+**Shipped in Luma Modman 0.26.0** (2026-11-30). Packaged as `luma-modman-bin` 0.26.0. The KRunner runner reads `luma games --json` and opens a game's mods with `luma open`; Dolphin has "Install mod with Luma" on archives (`luma install`).
+
 ## What the distro does once this ships
 
 - Dolphin: "Install mod with Luma" on archives.

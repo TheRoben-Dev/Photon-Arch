@@ -26,7 +26,7 @@ as_user() {
 # 1. Files
 for f in /usr/lib/photon/photon-krunner /usr/share/krunner/dbusplugins/photon-apps.desktop \
          /usr/share/dbus-1/services/org.photon.krunner.service /usr/share/kglobalaccel/photon-savefile.desktop \
-         /usr/share/kio/servicemenus/photon-scanline.desktop /usr/share/libalpm/hooks/photon-app-updates.hook \
+         /usr/share/kio/servicemenus/photon-scanline.desktop /usr/share/kio/servicemenus/photon-luma.desktop /usr/share/libalpm/hooks/photon-app-updates.hook \
          /usr/lib/systemd/user/default.target.wants/photon-app-updates.path; do
   [[ -e $f ]] || fail "missing $f"
 done
