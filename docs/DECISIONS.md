@@ -156,7 +156,9 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Verified at M6 (2026-11-29, from the sources at the packaged versions).** shairport-sync 5.0.4 (`TROUBLESHOOTING.md`) lists for AirPlay 2: TCP 3689, 5000 and 7000, UDP 319 and 320 (NQPTP), UDP 6000 to 6009, mDNS, and TCP and UDP 32768 to 60999. UxPlay 1.73.7 with `-p n` uses TCP and UDP n, n+1, n+2; Photon uses 7200. `-m <mac>` gives UxPlay its own device ID, which Photon derives from the machine ID. UxPlay is not in the Arch repositories and is vendored from the AUR. PipeWire's RAOP sink binds its UDP control and timing ports from 6001 upwards.
 
-**Firewall.** One firewalld service (`photon-airplay`) with those ports, added once as rich rules that accept only private source addresses, because the 32768 to 60999 range is wide. This replaces "trusted zones only" from the plan: it works on a fresh install without the user assigning a zone. **For Roben to confirm**, the alternative is to enable it only in firewalld's `home` zone and pick that zone per network.
+**Firewall, decided by Roben on 2026-11-30:** "only devices connected to the same home network". Built as: the service is open in firewalld's `home` zone only; the network the computer is on at first boot is marked as home, later networks are not until `photon-airplay home on`. Zones bind to the connection, so public IPv6 addresses on the home network work. This replaces the paragraph that follows.
+
+**Firewall (first version, replaced).** One firewalld service (`photon-airplay`) with those ports, added once as rich rules that accept only private source addresses, because the 32768 to 60999 range is wide. This replaces "trusted zones only" from the plan: it works on a fresh install without the user assigning a zone. **For Roben to confirm**, the alternative is to enable it only in firewalld's `home` zone and pick that zone per network.
 
 **Not verified.** Behaviour with an iPhone and a Mac, and both receivers at once (hardware checklist in `docs/testing.md`).
 

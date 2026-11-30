@@ -40,9 +40,19 @@ The files are read as `KEY=VALUE` lines and never run as shell. Values are check
 
 ## Firewall
 
-`/usr/lib/firewalld/services/photon-airplay.xml` names the ports. `photon-airplay-firewall.service` adds it once, as rich rules that accept only senders with private addresses (10/8, 172.16/12, 192.168/16, link-local, IPv6 link-local and unique-local). It records that in `/var/lib/photon/airplay-firewall-applied`, so rules removed by hand stay removed. `photon-airplay firewall --force` (as root) adds them again.
+`/usr/lib/firewalld/services/photon-airplay.xml` names the ports. AirPlay is open in firewalld's `home` zone and nowhere else (Roben, 2026-11-30: "only devices connected to the same home network"; D-08).
 
-The service includes TCP and UDP 32768 to 60999: shairport-sync's documentation lists that range as needed for AirPlay 2 sessions. That is wide, which is why the rules are limited to private source addresses.
+`photon-airplay-firewall.service` does two things once, at the first boot with a network: it adds the service to the `home` zone, and it marks the network the computer is on at that moment as the home network (NetworkManager's `connection.zone`). A zone belongs to the network connection, not to address ranges, so an iPhone that uses a public IPv6 address on the home network is covered. A network joined later is in the default `public` zone, where AirPlay is closed.
+
+| Command | What |
+|---|---|
+| `photon-airplay home` | Says whether the current network is the home network |
+| `photon-airplay home on` / `off` | Marks or unmarks the current network |
+| `sudo photon-airplay firewall --force` | Repeats the one-time step |
+
+The step is recorded in `/var/lib/photon/airplay-firewall-v2`, so changes made by hand stay. It also removes the rules of the first version, which accepted any private source address.
+
+The service includes TCP and UDP 32768 to 60999: shairport-sync's documentation lists that range as needed for AirPlay 2 sessions. That is wide, which is why it is open on the home network only.
 
 ## Verified, and not
 

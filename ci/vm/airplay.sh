@@ -37,10 +37,13 @@ for unit in avahi-daemon.service nqptp.service firewalld.service; do
   wait_for 30 systemctl -q is-active "$unit" || fail "$unit is not running"
 done
 
-# Firewall: added once, for private source addresses.
-wait_for 30 test -e /var/lib/photon/airplay-firewall-applied || fail "the firewall rules were not applied"
-rules=$(firewall-cmd --list-rich-rules 2>/dev/null | grep -c 'service name="photon-airplay"')
-[[ $rules -eq 6 ]] || fail "expected 6 firewall rules for AirPlay, found $rules"
+# Firewall: added once, to the home zone, and the network of that moment is
+# marked as the home network.
+wait_for 60 test -e /var/lib/photon/airplay-firewall-v2 || { journalctl -b --no-pager -u photon-airplay-firewall -n 8 | dump; fail "the firewall step did not finish"; }
+firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1 || fail "AirPlay is not in the home zone"
+firewall-cmd --zone=public --query-service=photon-airplay >/dev/null 2>&1 && fail "AirPlay is open in the public zone"
+rules=$(firewall-cmd --get-active-zones 2>/dev/null | tr '\n' ' ')
+[[ $rules == *home* ]] || fail "no network is in the home zone: $rules"
 firewall-cmd --info-service=photon-airplay 2>/dev/null | grep -q '7000/tcp' || fail "firewalld does not know the photon-airplay service"
 
 # Audio receiver.
@@ -50,7 +53,7 @@ host=$(hostnamectl hostname)
 found=$(timeout 20 avahi-browse -t -p _airplay._tcp 2>/dev/null | cut -d';' -f4 | sort -u | tr '\n' ',')
 say "INFO airplay: advertised as: ${found:-nothing}"
 grep -qF "$host" <<<"$found" || fail "the audio receiver is not advertised (looked for $host)"
-say "INFO airplay: audio receiver $(pacman -Q shairport-sync | cut -d' ' -f2) listening on 7000, firewall rules $rules"
+say "INFO airplay: audio receiver $(pacman -Q shairport-sync | cut -d' ' -f2) listening on 7000, active zones: $rules"
 
 # Screen receiver: report.
 if wait_for 20 listening 7200; then
