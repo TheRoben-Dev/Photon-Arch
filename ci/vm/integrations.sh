@@ -92,13 +92,15 @@ python3 -c 'import json,sys; assert isinstance(json.loads(sys.argv[1]), list)' "
 outs=$(as_user photon-airplay speakers outputs 2>&1)
 info "speakers: $spk outputs: $(cut -c1-200 <<<"$outs")"
 [[ -L /usr/lib/systemd/user/default.target.wants/photon-airplay-send-watch.service ]] || fail "send-watch service not linked"
-info "systemsettings categories: $(ls /usr/share/systemsettings/categories/ 2>/dev/null | sed 's/\.desktop$//' | tr '\n' ' ' | cut -c1-400)"
+info "systemsettings category ids: $(grep -h '^X-KDE-System-Settings-Category=' /usr/share/systemsettings/categories/*.desktop 2>/dev/null | cut -d= -f2 | tr '\n' ' ')"
+info "sound page's parent category: $(strings /usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_pulseaudio.so 2>/dev/null | grep -o '"X-KDE-System-Settings-Parent-Category": *"[^"]*"' | head -1)"
 info "kcm list: $(as_user timeout 20 kcmshell6 --list 2>/dev/null | grep -i -m3 'airplay\|pulseaudio' | tr '\n' '|')"
 # Open the page and leave it on screen for the phase screenshot.
-as_user systemsettings kcm_photon_airplay > /run/photon-test-kcm.log 2>&1 &
+# The way "AirPlay" in the menu opens it (photon-airplay settings: kcmshell6).
+as_user photon-airplay settings > /run/photon-test-kcm.log 2>&1 &
 sleep 15
-if pgrep -u "$user" -x systemsettings >/dev/null; then info "systemsettings with the AirPlay page: running"; else
-  info "systemsettings exited"; fi
+if pgrep -u "$user" -x kcmshell6 >/dev/null; then info "the AirPlay page: running"; else
+  info "kcmshell6 exited"; fi
 grep -a -i -m5 'qml\|error\|warning' /run/photon-test-kcm.log | cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true
 grep -aqi 'photon/ui.*error\|is not a type\|module "org.photon.ui" is not installed\|kcm_photon_airplay.*fail' /run/photon-test-kcm.log && fail "the AirPlay page did not load (see PHOTON_TEST_LOG lines)"
 say "PASS $phase"
