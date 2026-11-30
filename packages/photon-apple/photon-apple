@@ -605,7 +605,8 @@ def cmd_airpods(argv):
 # ---------- iPad as a second screen (D-25 part 4) ----------
 IPAD_UNIT = "photon-ipad-display.service"
 IPAD_PORT = 5901
-# Native resolutions in pixels; Plasma scales the virtual screen 2x like iPadOS.
+# Native resolutions in pixels; the virtual screen runs at scale 2 like iPadOS,
+# so krfb-virtualmonitor gets half of each (its --resolution is logical).
 IPAD_MODELS = [
     {"id": "pro13", "name": "iPad Pro 13-inch (M4 and later)", "w": 2752, "h": 2064},
     {"id": "pro129", "name": "iPad Pro 12.9-inch / iPad Air 13-inch", "w": 2732, "h": 2048},
@@ -677,7 +678,9 @@ def cmd_ipad(argv):
         # A transient user unit: stops with the session, restarted by "start".
         r = subprocess.run(["systemd-run", "--user", "--unit", IPAD_UNIT.removesuffix(".service"),
                             "--description", "iPad as a second screen", "--property=Restart=on-failure",
-                            "krfb-virtualmonitor", "--name", "iPad", "--resolution", f"{model['w']}x{model['h']}",
+                            "krfb-virtualmonitor", "--name", "iPad",
+                            # --resolution is logical: the iPad's pixels divided by the scale
+                            "--resolution", f"{model['w'] // 2}x{model['h'] // 2}",
                             "--scale", "2", "--password", st["password"], "--port", str(IPAD_PORT)],
                            capture_output=True, text=True)
         if r.returncode:
