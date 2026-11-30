@@ -365,3 +365,17 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 **Installing.** pacman packages through `pkexec pacman -S` in a terminal window so progress and questions are visible; Flathub apps with `flatpak install --user`. Nothing is installed without the user choosing it.
 
 **Not verified.** Which of those packages are in Arch's repositories and which are AUR-only (this environment cannot reach either; CI lists the ones that do not install, and those get vendored into `[photon]` like `uxplay`). OpenLogi on Linux is young (upstream calls it "in active development"). The name patterns for shared vendors (Corsair, SteelSeries, ASUS) are a first guess and need real devices.
+
+### D-27 · Steam sign-in in Welcome
+
+**Status:** Asked for by Roben 2026-11-30: "the welcome setup should also have an embedded Steam Sign In step for the user, themed after the OS ofc". The approach below is Claude's proposal, waiting on Roben.
+
+**Rule.** Photon never asks for or sees the Steam password or a Steam Guard code. Sign-in happens in Steam's own window, so Valve's login (password, Steam Guard, QR code for the Steam app) is what the user types into.
+
+**The step.** A Photon-styled Welcome page: "Sign in to Steam", what it is for (Game Mode, the Steam library, adding Roben's apps to Steam), and one button. The button starts Steam if needed and brings its sign-in window up beside the page; the page waits, and when Steam reports an account signed in (`~/.local/share/Steam/config/loginusers.vdf` gains an account marked most recent) it shows the account name with a tick and moves on. Skip is always there, and Control Center (Gaming) offers the same later.
+
+**Why not truly embedded.** Steam's sign-in is part of the Steam client: it cannot be drawn inside another app's window on Wayland, and Photon re-creating it (for example a QR code from Steam's web sign-in API, then handing the result to the client) would mean Photon holding Steam login tokens and depending on an undocumented hand-over. Not worth the risk to anyone's account.
+
+**Why it matters for Game Mode.** Game Mode's "Switch to Desktop" is in Steam's menu, which needs a signed-in Steam. Signing in during Welcome, on the desktop, means the first Game Mode boot is never stuck at Steam's sign-in screen.
+
+**Not verified.** That `loginusers.vdf` is written as soon as sign-in completes (to check with a real account), and how Steam's sign-in window can be brought to the front from Welcome on Plasma 6 Wayland.
