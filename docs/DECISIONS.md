@@ -156,7 +156,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Verified at M6 (2026-11-29, from the sources at the packaged versions).** shairport-sync 5.0.4 (`TROUBLESHOOTING.md`) lists for AirPlay 2: TCP 3689, 5000 and 7000, UDP 319 and 320 (NQPTP), UDP 6000 to 6009, mDNS, and TCP and UDP 32768 to 60999. UxPlay 1.73.7 with `-p n` uses TCP and UDP n, n+1, n+2; Photon uses 7200. `-m <mac>` gives UxPlay its own device ID, which Photon derives from the machine ID. UxPlay is not in the Arch repositories and is vendored from the AUR. PipeWire's RAOP sink binds its UDP control and timing ports from 6001 upwards.
 
-**Firewall.** One firewalld service (`photon-airplay`) with those ports, added once as rich rules that accept only private source addresses, because the 32768 to 60999 range is wide. This replaces "trusted zones only" from the plan: it works on a fresh install without the user assigning a zone. **For Roben to confirm**, the alternative is to enable it only in firewalld's `home` zone and pick that zone per network.
+**Firewall.** One firewalld service (`photon-airplay`) with those ports, added once as rich rules that accept only private source addresses, because the 32768 to 60999 range is wide. This replaces "trusted zones only" from the plan: it works on a fresh install without the user assigning a zone. D-22 (2026-11-30) relies on these rules as the limit for audio, which cannot ask for a PIN. **Still for Roben to confirm**: the alternative is to enable it only in firewalld's `home` zone and pick that zone per network.
 
 **Not verified.** Behaviour with an iPhone and a Mac, and both receivers at once (hardware checklist in `docs/testing.md`).
 
@@ -305,3 +305,13 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - A shared QML module, `org.photon.ui`, carries Nightgrid's look as components (chamfered cards and buttons, section headers, glow, type), with colours and sizes generated from `tokens.json` by `photon-theme`'s generator.
 - C++ (Qt 6, CMake) for the plugins and back ends; privileged work through KAuth/polkit helpers. This makes these the first compiled `photon-*` packages: CI's package build has to install `makedepends` (today it builds with `--nodeps`).
 
+
+### D-22 · Who may AirPlay to Photon
+
+**Status:** Decided 2026-11-30 by Roben: "it should accept all devices that have previously connected, new devices need to link with a PIN".
+
+**Screen mirroring.** Always on: UxPlay runs with `-pin` and `-reg`. A device that mirrored before connects straight away; a new device enters a four-digit PIN once. The PIN is the user's own (`AIRPLAY_SCREEN_PIN`) or, by default, one made once per user and kept, so it can be shown on the AirPlay page instead of only in UxPlay's log. "Forget" on the page (`photon-airplay forget-screen-devices`) makes every device pair again. There is no longer a "no PIN" setting.
+
+**Audio.** shairport-sync has no pairing or allow list for AirPlay 2 senders, so a PIN is not possible there. Audio receiving stays limited to the home network by the firewall rules in D-08 (private source addresses only), which this decision does not change. If shairport-sync gains pairing, audio follows the same rule.
+
+**Not verified.** The pairing flow with a real iPhone (`docs/testing.md`).

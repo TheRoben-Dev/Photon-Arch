@@ -135,10 +135,28 @@ screen_args() {
   esac
   args+=(-fps "$fps")
   on AIRPLAY_SCREEN_TAKEOVER && args+=(-nohold)
+  # D-22: devices that connected before are let in; a new device has to
+  # enter the PIN once. UxPlay keeps the register of devices that did.
+  : >> "$state/uxplay.register"
+  args+=(-pin "$(screen_pin)" -reg "$state/uxplay.register")
+}
+
+# The PIN new devices enter: the user's own, or one made once for this user
+# and kept, so it can be shown in the settings and does not change.
+screen_pin() {
   if [[ -n ${cfg[AIRPLAY_SCREEN_PIN]} ]]; then
-    : >> "$state/uxplay.register"
-    args+=(-pin "${cfg[AIRPLAY_SCREEN_PIN]}" -reg "$state/uxplay.register")
+    printf '%s\n' "${cfg[AIRPLAY_SCREEN_PIN]}"
+    return
   fi
+  local f=$state/screen-pin pin
+  pin=$(cat "$f" 2>/dev/null || true)
+  if ! [[ $pin =~ ^[0-9]{4}$ ]]; then
+    mkdir -p "$state"
+    pin=$(od -An -N2 -tu2 /dev/urandom | tr -d ' ')
+    pin=$(printf '%04d' $((pin % 10000)))
+    (umask 077; printf '%s\n' "$pin" > "$f")
+  fi
+  printf '%s\n' "$pin"
 }
 
 # PipeWire reads the system drop-in that loads RAOP discovery. An empty file
@@ -165,9 +183,8 @@ cmd_status() {
   load
   printf 'name:    %s\n' "$name"
   printf 'audio:   %-3s  service %s\n' "${cfg[AIRPLAY_AUDIO]}" "$(unit_state photon-airplay-audio.service)"
-  printf 'screen:  %-3s  service %s  ("%s Screen", ports %s-%s, PIN %s)\n' "${cfg[AIRPLAY_SCREEN]}" \
-    "$(unit_state photon-airplay-screen.service)" "$name" "$screen_port" "$((screen_port + 2))" \
-    "$([[ -n ${cfg[AIRPLAY_SCREEN_PIN]} ]] && echo set || echo none)"
+  printf 'screen:  %-3s  service %s  ("%s Screen", ports %s-%s, new devices enter PIN %s)\n' "${cfg[AIRPLAY_SCREEN]}" \
+    "$(unit_state photon-airplay-screen.service)" "$name" "$screen_port" "$((screen_port + 2))" "$(screen_pin)"
   printf 'send:    %s\n' "${cfg[AIRPLAY_SEND]}"
   printf 'nqptp:   %s\n' "$(systemctl is-active nqptp.service 2>/dev/null || true)"
   printf 'avahi:   %s\n' "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
@@ -194,7 +211,7 @@ cmd_status_json() {
   printf '"sendGroup":"%s","sendFavourite":"%s",' "${cfg[AIRPLAY_SEND_GROUP]}" "${cfg[AIRPLAY_SEND_FAVOURITE]}"
   local paired=0
   [[ -s $state/uxplay.register ]] && paired=$(grep -c . "$state/uxplay.register")
-  printf '"screenPairedDevices":%s,' "$paired"
+  printf '"screenPairedDevices":%s,"effectivePin":"%s",' "$paired" "$(screen_pin)"
   printf '"services":{"audio":"%s","screen":"%s","nqptp":"%s","avahi":"%s"}}\n' \
     "$(unit_state photon-airplay-audio.service)" "$(unit_state photon-airplay-screen.service)" \
     "$(systemctl is-active nqptp.service 2>/dev/null || true)" "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
@@ -244,7 +261,7 @@ cmd_settings() {
     AIRPLAY_SCREEN_FULLSCREEN 'Show mirrored screens full screen' "$(on AIRPLAY_SCREEN_FULLSCREEN && echo on || echo off)" \
     AIRPLAY_SEND 'Show AirPlay speakers as sound outputs' "$(on AIRPLAY_SEND && echo on || echo off)") || exit 0
   new_name=$(kdialog --title 'AirPlay' --inputbox 'Name shown on Apple devices (empty: the host name)' "${cfg[AIRPLAY_NAME]}") || exit 0
-  pin=$(kdialog --title 'AirPlay' --inputbox 'PIN for screen mirroring: four digits, or empty for none' "${cfg[AIRPLAY_SCREEN_PIN]}") || exit 0
+  pin=$(kdialog --title 'AirPlay' --inputbox 'PIN a new device enters once before it may mirror: four digits, or empty for one made for this computer ('"$(screen_pin)"')' "${cfg[AIRPLAY_SCREEN_PIN]}") || exit 0
   valid AIRPLAY_NAME "$new_name" || { kdialog --error 'That name cannot be used.'; exit 1; }
   valid AIRPLAY_SCREEN_PIN "$pin" || { kdialog --error 'The PIN must be four digits.'; exit 1; }
   for k in AIRPLAY_AUDIO AIRPLAY_SCREEN AIRPLAY_SCREEN_FULLSCREEN AIRPLAY_SEND; do

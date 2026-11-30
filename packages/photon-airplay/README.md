@@ -14,7 +14,7 @@ AirPlay on Photon Orchestrator (M6, decisions D-07 and D-08).
 
 Later files win:
 
-1. `/usr/share/photon/defaults/airplay.conf`: the packaged defaults (everything on, no PIN).
+1. `/usr/share/photon/defaults/airplay.conf`: the packaged defaults (everything on; new devices pair with a PIN).
 2. `/etc/photon/airplay.conf`: optional, for the whole machine. Not shipped, so updates never touch it.
 3. `~/.config/photon/airplay.conf`: one user's choices.
 
@@ -46,6 +46,7 @@ The files are read as `KEY=VALUE` lines and never run as shell. Values are check
 - `photon-airplay run audio` writes shairport-sync's configuration to `$XDG_RUNTIME_DIR/photon-airplay/` at each start (name, PipeWire back end, D-Bus and MPRIS on the session bus) and starts it.
 - `photon-airplay run screen` starts UxPlay with its own name, ports and a MAC address derived from the machine ID, so Apple devices see two different receivers (D-08). Its key is kept in `~/.local/state/photon-airplay/`.
 - Sending: `/usr/share/pipewire/pipewire.conf.d/50-photon-raop-discover.conf` loads RAOP discovery. `AIRPLAY_SEND=no` puts an empty file of the same name in the user's PipeWire configuration, which switches it off.
+- Who may mirror (D-22): a device that mirrored before is let in; a new device enters a four-digit PIN once. UxPlay keeps those devices in `~/.local/state/photon-airplay/uxplay.register`. The PIN is the user's own (`AIRPLAY_SCREEN_PIN`) or one made once and kept in `screen-pin` next to it. Audio has no pairing step in shairport-sync, so audio receiving is limited to the home network by the firewall instead.
 - Speaker group and favourite speaker: `photon-airplay-send-watch.service` (user, runs only when one is set) keeps a PipeWire combine sink named "AirPlay group" made of the group's speakers that are on, and switches the output to the favourite speaker when it appears. Speakers are matched by the name PipeWire shows for them, because their node names change between sessions.
 - `avahi-daemon`, `nqptp` and `photon-airplay-firewall` are enabled once by the Photon preset (`photon-settings`).
 

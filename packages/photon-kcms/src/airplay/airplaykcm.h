@@ -33,6 +33,7 @@ class AirplayKcm : public KQuickConfigModule
     Q_PROPERTY(QString screenPorts READ screenPorts NOTIFY stateChanged)
     Q_PROPERTY(bool firewall READ firewall NOTIFY stateChanged)
     Q_PROPERTY(int screenPairedDevices READ screenPairedDevices NOTIFY stateChanged)
+    Q_PROPERTY(QString effectivePin READ effectivePin NOTIFY stateChanged)
     Q_PROPERTY(QString audioState READ audioState NOTIFY stateChanged)
     Q_PROPERTY(QString screenState READ screenState NOTIFY stateChanged)
     Q_PROPERTY(QString nqptpState READ nqptpState NOTIFY stateChanged)
@@ -69,6 +70,7 @@ public:
     QString screenPorts() const { return m_screenPorts; }
     bool firewall() const { return m_firewall; }
     int screenPairedDevices() const { return m_screenPairedDevices; }
+    QString effectivePin() const { return m_effectivePin; }
     QString audioState() const { return m_audioState; }
     QString screenState() const { return m_screenState; }
     QString nqptpState() const { return m_nqptpState; }
@@ -128,7 +130,7 @@ private:
     int m_offsetMs = 0, m_screenFps = 60;
     QStringList m_sendGroup;
 
-    QString m_hostname, m_screenPorts;
+    QString m_hostname, m_screenPorts, m_effectivePin;
     bool m_firewall = false;
     int m_screenPairedDevices = 0;
     QString m_audioState, m_screenState, m_nqptpState, m_avahiState, m_error;

@@ -76,6 +76,7 @@ void AirplayKcm::readStatus(bool settingsToo)
     m_screenPorts = str(o, "screenPorts");
     m_firewall = flag(o, "firewall");
     m_screenPairedDevices = num(o, "screenPairedDevices");
+    m_effectivePin = str(o, "effectivePin");
     if (settingsToo) {
         m_saved = o;
         m_name = str(o, "configuredName");

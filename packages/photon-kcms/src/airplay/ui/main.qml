@@ -186,12 +186,15 @@ KCM.SimpleKCM {
             }
             P.SettingRow {
                 enabled: kcm.screen
-                label: i18n("Require a PIN")
-                hint: kcm.pinValid ? i18n("A device enters these four digits the first time it mirrors. Empty means no PIN.")
+                label: i18n("PIN for new devices")
+                hint: kcm.pinValid ? i18n("Devices that mirrored before connect straight away. A new device enters this PIN once. Type your own, or clear it to go back to the one made for this computer.")
                                    : i18n("The PIN must be four digits.")
                 QQC2.TextField {
-                    text: kcm.pin
-                    placeholderText: "0000"
+                    // Shows the PIN in use; typing sets your own, clearing it goes back to the made one.
+                    text: kcm.pin.length > 0 ? kcm.pin : kcm.effectivePin
+                    placeholderText: kcm.effectivePin
+                    color: P.Tokens.primary
+                    font.pixelSize: P.Tokens.fsLg
                     maximumLength: 4
                     inputMethodHints: Qt.ImhDigitsOnly
                     validator: RegularExpressionValidator { regularExpression: /[0-9]{0,4}/ }
@@ -202,7 +205,7 @@ KCM.SimpleKCM {
             }
             P.SettingRow {
                 visible: kcm.screenPairedDevices > 0
-                label: i18np("%1 device remembers the PIN", "%1 devices remember the PIN", kcm.screenPairedDevices)
+                label: i18np("%1 device can mirror without the PIN", "%1 devices can mirror without the PIN", kcm.screenPairedDevices)
                 hint: i18n("Forget them to make every device enter the PIN again.")
                 P.PhotonButton { text: i18n("Forget"); onClicked: kcm.forgetScreenDevices() }
             }
