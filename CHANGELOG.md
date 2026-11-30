@@ -7,6 +7,8 @@ All notable changes to this project. Newest first.
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. Not yet confirmed on that hardware.
+- AirPlay is open on the home network only (firewalld `home` zone; the network at first boot is marked as home, `photon-airplay home on|off` for others). Mirrored screens open in a window by default. Audio receive and screen mirroring confirmed on Roben's desktop.
+- OpenSSH is installed but off (D-23). `photon-ssh on|off|status`, `photon-ssh add-key <key|file|github:USER>`, `photon-ssh passwords on|off`; no root logins; SSH is removed from the public firewall zone and open on the home network only.
 - Secure Boot is planned and in scope for v0.1 (D-19); until it is built, install with Secure Boot off.
 
 ### Photon system apps, part 1: AirPlay (2026-11-30)

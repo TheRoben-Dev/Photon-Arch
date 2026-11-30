@@ -29,7 +29,7 @@ depends=(
   # Audio
   'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'pipewire-jack' 'wireplumber' 'sof-firmware'
   # Network, Bluetooth, firewall
-  'networkmanager' 'bluez' 'bluez-utils' 'firewalld'
+  'networkmanager' 'bluez' 'bluez-utils' 'firewalld' 'openssh'
   # Graphics for AMD and Intel; NVIDIA is photon-nvidia
   'mesa' 'vulkan-icd-loader' 'vulkan-radeon' 'vulkan-intel'
   # Fonts

@@ -44,6 +44,14 @@ firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2
 firewall-cmd --zone=public --query-service=photon-airplay >/dev/null 2>&1 && fail "AirPlay is open in the public zone"
 rules=$(firewall-cmd --get-active-zones 2>/dev/null | tr '\n' ' ')
 [[ $rules == *home* ]] || fail "no network is in the home zone: $rules"
+# Remote login (D-23): installed, off, no root logins, and SSH is not open
+# outside the home network.
+command -v sshd >/dev/null || fail "openssh is not installed"
+systemctl is-enabled sshd.service >/dev/null 2>&1 && fail "sshd is enabled by default"
+grep -qx 'PermitRootLogin no' /etc/ssh/sshd_config.d/10-photon.conf || fail "the sshd drop-in is missing"
+wait_for 30 test -e /var/lib/photon/ssh-firewall-v1 || fail "the SSH firewall step did not run"
+firewall-cmd --permanent --zone=public --query-service=ssh >/dev/null 2>&1 && fail "SSH is open in the public zone"
+firewall-cmd --permanent --zone=home --query-service=ssh >/dev/null 2>&1 || fail "SSH is not in the home zone"
 firewall-cmd --info-service=photon-airplay 2>/dev/null | grep -q '7000/tcp' || fail "firewalld does not know the photon-airplay service"
 
 # Audio receiver.
