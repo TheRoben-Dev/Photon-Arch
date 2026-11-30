@@ -1,9 +1,5 @@
 # Maintainer: TheRoben-Dev <https://github.com/TheRoben-Dev>
 #
-# Photon: copied from the Screening repo's linux/packaging/arch/PKGBUILD (see VENDOR).
-# Modified: the LICENSE path uses $_dir; upstream's "Screening-$pkgver" does not
-# exist in the linux-v1.1.2 archive (docs/upstream-requests/screening.md).
-#
 # Builds the Linux version of Screening from a tagged release. 1.1.2 is tagged linux-v1.1.2,
 # because the macOS v1.1.2 tag predates the port. From 1.1.3 on, one v$pkgver tag covers both,
 # so set _tag="v$pkgver" and _dir="Screening-$pkgver".

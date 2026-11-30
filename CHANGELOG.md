@@ -37,7 +37,7 @@ All notable changes to this project. Newest first.
 
 ### Screening (2026-11-30)
 
-- Screening 1.1.2 is the system screenshot app: Print takes a selection, Shift+Print the screen, Meta+Print a window, Ctrl+Print copies only, Meta+Shift+T reads text (OCR). It captures through KWin, sits in the tray from login, and is updated by pacman (its own updater is off). Built into `[photon]` from Screening's own PKGBUILD, with one fix to its licence path.
+- Screening 1.1.2 is the system screenshot app: Print takes a selection, Shift+Print the screen, Meta+Print a window, Ctrl+Print copies only, Meta+Shift+T reads text (OCR). It captures through KWin, sits in the tray from login, and is updated by pacman (its own updater is off). Built into `[photon]` from Screening's own PKGBUILD.
 - `tesseract` is installed for Capture Text.
 - Spectacle still comes with `plasma-meta` for now; its shortcuts are unbound (`/etc/xdg/kglobalshortcutsrc`) so Print goes to Screening.
 - `xdg-desktop-portal` and its KDE back end are now explicit dependencies of `photon-desktop`.

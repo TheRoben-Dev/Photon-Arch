@@ -1,6 +1,6 @@
-source: https://github.com/TheRoben-Dev/Screening/blob/linux-v1.1.2/linux/packaging/arch/PKGBUILD
-commit: 219eb2d0912819afdfeab0437a77a317b56b5ea0 (tag linux-v1.1.2)
+source: https://github.com/TheRoben-Dev/Screening/blob/main/linux/packaging/arch/PKGBUILD
+commit: b68d77e9c33a84f2c652aa734464520266318d87 (main, after PR 3; builds tag linux-v1.1.2)
 vendored: 2026-11-30
-modified: yes (LICENSE path, see the comment in PKGBUILD)
+modified: no
 note: Roben's own app. Not in the Arch repositories or the AUR, so [photon] builds it.
       The source archive's sha256 was checked against git archive of the tag.
