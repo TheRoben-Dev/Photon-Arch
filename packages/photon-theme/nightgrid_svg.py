@@ -338,7 +338,7 @@ FOLDERS = {
 APPS = {
     "terminal": ["utilities-terminal", "org.kde.konsole", "konsole", "terminal"],
     "folder": ["system-file-manager", "org.kde.dolphin", "dolphin", "file-manager"],
-    "sliders": ["preferences-system", "systemsettings", "org.kde.systemsettings", "preferences-desktop"],
+    "sliders": ["systemsettings", "org.kde.systemsettings"],
     "bag": ["plasmadiscover", "org.kde.discover", "system-software-install", "system-software-update"],
     "text": ["kate", "org.kde.kate", "kwrite", "org.kde.kwrite", "accessories-text-editor", "text-editor"],
     "capture": ["spectacle", "org.kde.spectacle", "applets-screenshooter"],
@@ -355,7 +355,7 @@ APPS = {
     "window": ["photon-winapps", "wine", "application-x-ms-dos-executable"],
     "install": ["photon-installer", "system-installer"],
     "photon": ["start-here-kde", "start-here-kde-plasma", "start-here", "start-here-symbolic",
-               "start-here-kde-symbolic", "photon-orchestrator", "distributor-logo", "kde"],
+               "start-here-kde-symbolic", "photon-orchestrator", "distributor-logo"],
     "search": ["system-search", "kfind", "org.kde.kfind", "krunner", "plasma-search"],
     "browser": ["internet-web-browser", "web-browser", "applications-internet"],
     "mail": ["internet-mail", "mail-client", "kmail"],
