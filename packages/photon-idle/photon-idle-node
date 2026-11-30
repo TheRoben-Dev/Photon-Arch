@@ -1,0 +1,99 @@
+#!/usr/bin/bash
+# The root side of Idle Node, run by photon-idle.service.
+#
+#   enter   switch to an empty console, blank it, freeze every graphical
+#           session, set the power-saver profile, then wait for input
+#   leave   undo all of it, fastest things first (ExecStopPost: runs after a
+#           key press, "photon-idle off" and a crash alike)
+#
+# The session is frozen, not stopped: windows, games and Steam stay exactly
+# where they are and continue within about a second. Only graphical sessions
+# on this computer's own screen are frozen; SSH logins and system services
+# (sshd, the network, the firewall) keep running.
+set -u
+run=/run/photon-idle
+vt_idle=12
+log() { echo "photon-idle: $*" >&2; }
+
+graphical_sessions() { # "<session id> <uid>" per line
+  local s
+  for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    [[ $(loginctl show-session "$s" -p Seat --value 2>/dev/null) == seat0 ]] || continue
+    case $(loginctl show-session "$s" -p Type --value 2>/dev/null) in wayland|x11) ;; *) continue ;; esac
+    [[ $(loginctl show-session "$s" -p Class --value 2>/dev/null) == user ]] || continue
+    echo "$s $(loginctl show-session "$s" -p User --value)"
+  done
+}
+
+enter() {
+  mkdir -p "$run"; rm -f "$run"/units "$run"/profile "$run"/vt "$run"/epp
+  local s uid u prof cur
+  # What gets frozen: each graphical session's own scope and its user's
+  # service manager (where Plasma and Steam run).
+  while read -r s uid; do
+    [[ -n $s ]] || continue
+    printf '%s\n' "session-$s.scope" "user@$uid.service"
+  done < <(graphical_sessions) | sort -u > "$run/units"
+
+  # The screen first. An empty console takes the display away from the
+  # compositor through logind, the way Ctrl+Alt+F-key does; blanking that
+  # console switches the monitor off. The compositor must still be running
+  # to let go, so this comes before the freeze.
+  cur=$(cat /sys/class/tty/tty0/active 2>/dev/null); cur=${cur#tty}
+  if [[ $cur =~ ^[0-9]+$ && $cur != "$vt_idle" ]]; then
+    echo "$cur" > "$run/vt"
+    chvt "$vt_idle" 2>/dev/null || log "could not switch to console $vt_idle"
+    sleep 1
+    TERM=linux setterm --cursor off --blank force > "/dev/tty$vt_idle" 2>/dev/null \
+      || log "could not blank the console; the screen may stay on, showing black"
+  fi
+
+  while read -r u; do
+    [[ -n $u ]] || continue
+    systemctl freeze "$u" 2>/dev/null || log "could not freeze $u"
+  done < "$run/units"
+
+  # The most frugal CPU setting. power-profiles-daemon sets the governor and
+  # the energy preference; without it they are written directly.
+  if prof=$(powerprofilesctl get 2>/dev/null) && [[ -n $prof ]]; then
+    echo "$prof" > "$run/profile"
+    powerprofilesctl set power-saver 2>/dev/null || log "could not set the power-saver profile"
+  else
+    for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+      [[ -w $f ]] || continue
+      printf '%s %s\n' "$f" "$(cat "$f")" >> "$run/epp"
+      echo power > "$f" 2>/dev/null || true
+    done
+  fi
+  date -u +%FT%TZ > "$run/since"
+  systemd-notify --ready --status="Idle Node since $(date +%H:%M). Press a key to return." 2>/dev/null || true
+  # Blocks until someone uses the keyboard, mouse or a controller.
+  exec /usr/lib/photon/photon-idle-watch
+}
+
+leave() {
+  local u vt f v
+  # Fastest first: the picture.
+  if [[ -r $run/units ]]; then
+    while read -r u; do [[ -n $u ]] && systemctl thaw "$u" 2>/dev/null; done < "$run/units"
+  fi
+  if [[ -r $run/vt ]]; then
+    vt=$(<"$run/vt")
+    TERM=linux setterm --blank poke > "/dev/tty$vt_idle" 2>/dev/null || true
+    [[ $vt =~ ^[0-9]+$ ]] && { chvt "$vt" 2>/dev/null || log "could not switch back to console $vt (Ctrl+Alt+F$vt)"; }
+  fi
+  if [[ -r $run/profile ]]; then
+    powerprofilesctl set "$(<"$run/profile")" 2>/dev/null || true
+  fi
+  if [[ -r $run/epp ]]; then
+    while read -r f v; do [[ -w $f ]] && echo "$v" > "$f" 2>/dev/null; done < "$run/epp"
+  fi
+  rm -rf "$run"
+  return 0
+}
+
+case ${1:-} in
+  enter) enter ;;
+  leave) leave ;;
+  *) echo "usage: photon-idle-node enter|leave" >&2; exit 2 ;;
+esac

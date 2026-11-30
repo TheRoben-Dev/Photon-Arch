@@ -115,6 +115,26 @@ as_user photon-gamemode decky --stop
 as_user photon-gamemode decky off >/dev/null; [[ $(as_user photon-gamemode decky --get) == off ]] || fail "decky off did not stick"
 as_user photon-gamemode decky on >/dev/null; [[ $(as_user photon-gamemode decky --get) == on ]] || fail "decky on did not stick"
 
+# Idle Node (D-34): the desktop is frozen on an empty console, and comes back
+# as it was: same plasmashell, same console.
+pp=$(plasma_pid); vt0=$(cat /sys/class/tty/tty0/active)
+photon-idle on >/dev/null || fail "photon-idle on failed"
+for _ in $(seq 30); do systemctl -q is-active photon-idle.service && break; sleep 1; done
+systemctl -q is-active photon-idle.service || { journalctl -b --no-pager -n 20 -u photon-idle.service | dump; fail "Idle Node did not start"; }
+[[ $(systemctl show "user@$uid.service" -p FreezerState --value) == frozen ]] || fail "the desktop session is not frozen in Idle Node"
+[[ $(cat /sys/class/tty/tty0/active) == tty12 ]] || fail "Idle Node did not switch to its empty console"
+photon-idle status --json | grep -q '"active":true' || fail "photon-idle status does not report Idle Node"
+systemctl -q is-active NetworkManager.service || fail "the network stopped in Idle Node"
+say "INFO gamemode: idle node: $(photon-idle status --json | cut -c1-200) profile=$(powerprofilesctl get 2>/dev/null)"
+sleep 4
+photon-idle off >/dev/null || fail "photon-idle off failed"
+[[ $(systemctl show "user@$uid.service" -p FreezerState --value) == running ]] || fail "the desktop session is still frozen after Idle Node"
+[[ $(cat /sys/class/tty/tty0/active) == "$vt0" ]] || fail "Idle Node did not return to the desktop's console ($vt0)"
+sleep 3
+[[ $(plasma_pid) == "$pp" ]] || fail "plasmashell did not survive Idle Node"
+[[ ! -e /run/photon-idle ]] || fail "Idle Node left its state behind"
+[[ $(photon-idle wol --get) == on ]] || fail "Wake-on-LAN is not on by default"
+
 # Back on the desktop with normal login settings.
 sleep 5
 pgrep -u "$user" -x kwin_wayland >/dev/null || fail "kwin is not running after the round trip"

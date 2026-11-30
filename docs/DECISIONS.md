@@ -358,3 +358,19 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Open.** Not yet seen on hardware: that Steam picks the marker file up on its very first start (Steam's folder does not exist before; the session keeps trying for ten minutes), and the Decky menu itself. Decky runs as root and loads plugins from the user's folder, so the user's programs can become root without a password; that is Decky's design and Roben's choice. A Control Center switch belongs to the apps work.
 
+### D-34 · Idle Node and Wake-on-LAN
+
+**Decision (Roben, 2026-11-30): a low-power mode that keeps the computer on and reachable ("Idle Node"), and sleep with Wake-on-LAN as the deeper option. Idle Node must come back as fast as possible when the computer is used.**
+
+**How (Claude).** Because of the fast return, Idle Node freezes the graphical session (cgroup freezer through `systemctl freeze`) instead of ending it, and switches the display to a blanked empty console. Leaving is a thaw and a console switch. Alternatives considered: ending the session and the display manager (saves no more once the screen is off and nothing runs, and coming back means a full login); DPMS through the compositor (Plasma only, nothing equivalent in gamescope). System services are not stopped: they cost little and stopping them delays the return.
+
+| What was checked | Result | How |
+|---|---|---|
+| Freeze, console switch, return with the same plasmashell | In the install test | `ci/vm/gamemode.sh` |
+| NVIDIA suspend prerequisites | `photon-nvidia` enables the suspend/resume services and preserved video memory | `packages/photon-nvidia` |
+| Wake-on-LAN default | NetworkManager `ethernet.wake-on-lan=64` (magic) for `type:ethernet` | `50-photon-wol.conf` |
+
+**Not verified:** everything that needs the real machine; see `packages/photon-idle/README.md`. The GPU has no extra low-power switch on a desktop card: its idle power is what it draws with the screen off and no program rendering.
+
+**Open for Roben.** Idle Node does not lock the session (fast return was the requirement). No automatic entry after a time without input yet.
+

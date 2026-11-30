@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Photon Orchestrator</vendor>
+  <vendor_url>https://github.com/TheRoben-Dev/Photon-Arch</vendor_url>
+
+  <!-- Whoever sits at the computer may already suspend it or switch it off,
+       so Idle Node needs no password there. From anywhere else (SSH) it
+       needs an administrator, like sudo. -->
+  <action id="org.photon.idle.manage">
+    <description>Enter or leave Idle Node, change Wake-on-LAN</description>
+    <message>Authentication is needed to change Idle Node</message>
+    <icon_name>system-suspend</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/photon-idle</annotate>
+  </action>
+</policyconfig>
