@@ -1,0 +1,84 @@
+#!/usr/bin/bash
+# The boot splash (Plymouth, theme "photon"): the name and six segments
+# instead of kernel messages while the computer starts and shuts down.
+#
+#   photon-boot-splash status
+#   photon-boot-splash on      new installs have it on
+#   photon-boot-splash off
+#
+# "on" selects the theme, adds the plymouth hook to the initramfs
+# (/etc/mkinitcpio.conf.d/20-photon-splash.conf), adds "splash" to the kernel
+# command line (/etc/kernel/cmdline) and rebuilds the initramfs and the boot
+# entries. "off" takes the three back. Esc during boot shows the messages.
+# Boot entries of older snapshots keep the command line they were made with.
+set -euo pipefail
+dropin=/etc/mkinitcpio.conf.d/20-photon-splash.conf
+cmdline=/etc/kernel/cmdline
+theme=photon
+
+die() { echo "photon-boot-splash: $*" >&2; exit 1; }
+has_word() { [[ -r $cmdline ]] && tr -s ' \n' '\n\n' < "$cmdline" | grep -qx splash; }
+state() { if [[ -e $dropin ]] && has_word; then echo on; else echo off; fi; }
+
+rebuild() {
+  # limine-mkinitcpio builds the initramfs and writes the boot entries;
+  # without it (containers, tests) there is nothing to rebuild.
+  if command -v limine-mkinitcpio >/dev/null; then
+    limine-mkinitcpio || die "rebuilding the initramfs failed; the previous boot files may still be in place, check with: limine-mkinitcpio"
+  elif command -v mkinitcpio >/dev/null && [[ -z ${PHOTON_SPLASH_NO_REBUILD:-} ]]; then
+    mkinitcpio -P || die "mkinitcpio failed"
+  fi
+}
+
+case ${1:-status} in
+  status)
+    echo "boot splash: $(state)"
+    ;;
+  on)
+    [[ $EUID -eq 0 ]] || exec sudo -- "$0" "$@"
+    command -v plymouth-set-default-theme >/dev/null || die "plymouth is not installed"
+    [[ -r /usr/share/plymouth/themes/$theme/$theme.plymouth ]] || die "the theme is missing (package photon-theme)"
+    [[ -r $cmdline ]] || die "$cmdline does not exist; this system does not build its boot entries from it"
+    plymouth-set-default-theme "$theme"
+    install -d "$(dirname "$dropin")"
+    cat > "$dropin" <<'D'
+# Written by "photon-boot-splash on"; removed by "photon-boot-splash off".
+# Adds the plymouth hook after kms (or at the end of the early hooks) to
+# whatever HOOKS the files before this one set.
+if [[ " ${HOOKS[*]} " != *" plymouth "* ]]; then
+  _photon_hooks=() _photon_done=
+  for _photon_hook in "${HOOKS[@]}"; do
+    _photon_hooks+=("$_photon_hook")
+    [[ $_photon_hook == kms ]] && { _photon_hooks+=(plymouth); _photon_done=1; }
+  done
+  if [[ -z $_photon_done ]]; then
+    _photon_hooks=()
+    for _photon_hook in "${HOOKS[@]}"; do
+      _photon_hooks+=("$_photon_hook")
+      [[ $_photon_hook == systemd || $_photon_hook == udev ]] && { _photon_hooks+=(plymouth); _photon_done=1; }
+    done
+  fi
+  [[ -n $_photon_done ]] && HOOKS=("${_photon_hooks[@]}")
+  unset _photon_hooks _photon_hook _photon_done
+fi
+D
+    has_word || sed -i '1s/[[:space:]]*$/ splash/' "$cmdline"
+    rebuild
+    echo "boot splash: on (from the next start)"
+    ;;
+  off)
+    [[ $EUID -eq 0 ]] || exec sudo -- "$0" "$@"
+    rm -f "$dropin"
+    if has_word; then
+      sed -i -E 's/(^|[[:space:]])splash([[:space:]]|$)/\1\2/g; s/[[:space:]]+/ /g; s/^ //; s/ $//' "$cmdline"
+    fi
+    rebuild
+    echo "boot splash: off (from the next start)"
+    ;;
+  -h|--help)
+    sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "$0"
+    ;;
+  *)
+    die "unknown command '$1' (status, on, off)"
+    ;;
+esac

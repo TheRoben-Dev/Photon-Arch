@@ -7,6 +7,8 @@ The Nightgrid look for Plasma, generated from Nightgrid's design tokens (D-09). 
 | `tokens.json` | Colours of Nightgrid's built-in themes, fonts and chamfer sizes. Written by `extract-tokens.py`, never edited by hand |
 | `extract-tokens.py` | Reads a Nightgrid checkout (read-only) and writes `tokens.json` |
 | `generate.py` | Builds every theme file from `tokens.json`. Runs in the package build; nothing it writes is committed |
+| `wordmark.bin`, `make-wordmark.py` | The name in Rajdhani as a coverage mask for the boot splash; the package build has no font renderer, so `make-wordmark.py` (needs Pillow) draws it once |
+| `photon-boot-splash` | Turns the boot splash on or off |
 | `Rajdhani-*.ttf`, `Rajdhani-OFL.txt` | The display font, from [google/fonts](https://github.com/google/fonts/tree/main/ofl/rajdhani), OFL 1.1 |
 
 ## The look
@@ -27,11 +29,25 @@ Nightgrid's own accent is yellow. On the desktop **cyan leads and magenta and re
 | System defaults | `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`, `kscreenlockerrc`, `konsolerc`, `ksplashrc` |
 | Login screen wallpaper | `/usr/lib/plasmalogin/plasmalogin.conf.d/50-photon-theme.conf` |
 | Boot menu options and wallpaper, applied to `limine.conf` by `photon-limine-theme` | `/usr/share/photon/theme/limine.conf`, `boot-wallpaper.png` |
+| Boot splash (Plymouth, script theme): the name, a hairline, six segments that fill, as in the session splash | `/usr/share/plymouth/themes/photon/` |
+| Mouse pointer: the arrow redrawn (dark, cyan edge), every other shape inherited from Breeze | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
 | The tokens, for tests and other packages | `/usr/share/photon/theme/` |
 
 `nightgrid_svg.py` holds the shapes (frames, title bar buttons, icon glyphs). To add an icon, add a glyph path to `GLYPHS` and a line to `APPS` or `FOLDERS`.
 
-Controls inside applications (buttons, inputs, tabs, scroll bars) are still Breeze with Nightgrid colours. Cutting their corners needs a Kvantum theme: second pass (D-09).
+Controls inside applications (buttons, inputs, tabs, scroll bars) come from the Kvantum theme `Photon`.
+
+GTK applications use Breeze's GTK theme with the colours of the active colour scheme (`breeze-gtk` and `kde-gtk-config`, both in `photon-desktop`): right colours, Breeze shapes.
+
+## Boot splash
+
+```sh
+photon-boot-splash status
+sudo photon-boot-splash on     # new installs have it on (installer: SPLASH=yes)
+sudo photon-boot-splash off
+```
+
+`on` selects the theme, adds the `plymouth` hook to the initramfs through `/etc/mkinitcpio.conf.d/20-photon-splash.conf`, adds `splash` to `/etc/kernel/cmdline` and rebuilds the initramfs and boot entries. Systems installed before this existed stay as they are until `on` is run. Esc during boot shows the messages.
 
 ## Updating from Nightgrid
 
@@ -44,4 +60,4 @@ Commit `tokens.json`. The next package build carries the new palette to every sy
 
 ## Not done yet
 
-Kvantum widget style, GTK applications beyond colours, cursor theme, Plymouth, sounds, and the Plasma style's smaller parts (task buttons, sliders, scroll bars in Plasma's own popups).
+A GTK theme with the cut corners, the other pointer shapes, sounds, and the Plasma style's smaller parts (task buttons, sliders, scroll bars in Plasma's own popups).

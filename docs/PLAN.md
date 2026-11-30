@@ -10,7 +10,7 @@ M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three ch
 
 **M3: done 2026-11-29 in CI** (run 46303915006): unattended install from the ISO, first boot, and the rollback of a broken update through a snapshot boot all pass. Open: Roben's install in UTM with the fixed ISO, and a look at the boot menu (LTS entry, safe graphics).
 
-**M4: started 2026-11-29.** `photon-theme` generates colour schemes, Konsole profile, wallpapers and the look-and-feel package from Nightgrid's tokens. Open: window decoration, boot menu, Plymouth, login background, screenshots.
+**M4: started 2026-11-29.** `photon-theme` generates colour schemes, Konsole profile, wallpapers and the look-and-feel package from Nightgrid's tokens. Since built: window decoration, Plasma style, icons, Kvantum, boot menu, login background, boot splash, mouse pointer. Open: Roben's review on hardware.
 
 **M7: started 2026-11-29.** `photon-gaming`, `photon-gamemode` (vendored CachyOS session, switching, boot setting, fallback) and `photon-winapps` are written. Verified in the VM (CI run 46321260758): install with the gaming stack, password-less switch into the Game Mode session, and the fallback to the desktop when gamescope cannot start (the VM has no GPU, so Game Mode itself has not been seen running). Added 2026-11-30 on Roben's request: a system-level Proton (D-20, `proton-ge-custom-bin` in `photon-gaming`). Open: Proton-GE as Steam's default without a click, the Steam Linux Runtime download (D-20), Steam shortcuts for Roben's apps, everything that needs a GPU (M8), and a real test of the Windows program handler.
 
