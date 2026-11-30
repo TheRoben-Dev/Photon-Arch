@@ -40,6 +40,7 @@ if [[ $phase == theme ]]; then
   say "INFO theme: icons=$icons plasma=$style decoration=$deco scheme=$scheme"
   # For the Screening integration: who pulls Spectacle in (it also claims Print).
   say "INFO theme: spectacle required by: $(LC_ALL=C pacman -Qi spectacle 2>/dev/null | sed -n 's/^Required By *: *//p' | tr -s " " || echo "not installed")"
+  say "INFO theme: plasma-meta depends on: $(LC_ALL=C pacman -Qi plasma-meta 2>/dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | sed '$d' | sed 's/^Depends On *: *//' | tr -s ' \n' ' ')"
   # Web browser (D-29).
   pacman -Q zen-browser-bin >/dev/null 2>&1 || fail "Zen is not installed"
   pacman -Q firefox >/dev/null 2>&1 && fail "Firefox is still installed"
