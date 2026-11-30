@@ -6,8 +6,8 @@ All notable changes to this project. Newest first.
 
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
-- Game Mode HDR is a setting: `photon-gamemode hdr on|off|auto`. Auto means off with the NVIDIA driver, where Steam came up corrupted with HDR offered (confirmed by Roben, RTX 4070 Super).
-- `photon-gamemode`: HDR hand-over. Switching to Game Mode turns the desktop's HDR off first and the desktop turns it back on when it returns; with HDR left on, Game Mode came up corrupted on NVIDIA (Roben, RTX 4070 Super). Untested on hardware.
+- Game Mode HDR is a setting: `photon-gamemode hdr on|off|auto`. Default on, as upstream; turning it off did not cure the corrupted Steam interface on NVIDIA (RTX 4070 Super), which is still open.
+- `photon-gamemode`: HDR hand-over. Switching to Game Mode turns the desktop's HDR off first and the desktop turns it back on when it returns; Unproven: the corruption on NVIDIA it was written for also happens with desktop HDR off.
 - `photon-gamemode`: a way out of Game Mode that does not depend on Steam. Ctrl+Alt+Backspace (xbindkeys, `/etc/xbindkeysrc`) and `photon-gamemode switch desktop`, which now also works from a text console or SSH. Hotkey untested on hardware.
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. The same driver installed by hand fixed it there (RTX 4070 Super); the package and the detection themselves are not yet confirmed on hardware.
 - AirPlay is open on the home network only (firewalld `home` zone; the network at first boot is marked as home, `photon-airplay home on|off` for others). Mirrored screens open in a window by default. Audio receive and screen mirroring confirmed on Roben's desktop.

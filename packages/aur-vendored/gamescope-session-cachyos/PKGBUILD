@@ -38,7 +38,7 @@ conflicts=('gamescope-session-git' 'gamescope-session-steam-git')
 source=("${pkgname}::git+${url}.git#tag=${pkgver}"
         'photon.patch')
 sha256sums=('6ade88ca4c6e66713010ccfcbc57be82037721f2ac13486b20a14f67267a7da1'
-            '2eb39e6c1bf3afb15ce8ab934c280649b7aff4bacf9ff0dad5cf4232c6c2d776')
+            'eafa7bfc38635f794350e9e42218fc7ffd4347ca10ec0541919048474e5549c0')
 
 prepare() {
     cd "${pkgname}"
