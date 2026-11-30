@@ -100,6 +100,7 @@ else
   (( tried > 0 )) || fail "Plasma restarted but the Game Mode session never ran"
 fi
 
+as_user photon-gamemode status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["decky"]=="on" and d["boot"]=="desktop" and d["steam"] is True, d' || fail "photon-gamemode status --json is wrong: $(as_user photon-gamemode status --json)"
 # Decky Loader (D-33): on by default, and the packaged loader really starts
 # for this user through the same helper Game Mode uses.
 [[ $(as_user photon-gamemode decky --get) == on ]] || fail "Decky Loader is not on by default"
