@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Home network",
+        "Description": "Which network is home, and what home allows: AirPlay and remote login",
+        "Icon": "network-workgroup",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "home,network,firewall,zone,trusted,airplay,ssh,lan,wifi",
+    "X-Photon-Section": "network",
+    "X-Photon-Order": 5
+}

@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Graphics and drivers",
+        "Description": "Graphics cards, the driver in use, and Secure Boot",
+        "Icon": "video-display",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "gpu,graphics,driver,nvidia,amd,intel,nouveau,secure boot,vulkan",
+    "X-Photon-Section": "system",
+    "X-Photon-Order": 5
+}

@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Photon apps",
+        "Description": "Nightgrid, Lightcone, Savefile, Scanline, Luma Modman and Screening: versions and how they are built into Photon",
+        "Icon": "applications-all",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "nightgrid,lightcone,savefile,scanline,luma,screening,apps,integration,krunner,shortcuts",
+    "X-Photon-Section": "apps",
+    "X-Photon-Order": 5
+}

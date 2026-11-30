@@ -2,7 +2,8 @@
 #
 # Photon's pages in Control Center and System Settings (D-21, D-24): Qt 6 QML
 # with a small C++ plugin each, drawn with org.photon.ui. AirPlay, Updates,
-# Remote access, Game Mode, Idle Node, Peripherals and About. Each page is a
+# Remote access, Game Mode, Idle Node, Peripherals, Home network, Graphics
+# and drivers, Photon apps and About. Each page is a
 # front end for a Photon command-line tool and says so when the tool is missing.
 pkgname=photon-kcms
 pkgver=${PHOTON_PKGVER:-0.1.0}

@@ -8,7 +8,7 @@ All notable changes to this project. Newest first.
 
 - New app `photon-welcome`, opened at the first login until it is finished: Steam sign-in in Steam's own window, pointing to its QR code, with Start in Game Mode (D-27); Apple Music with Cider recommended and Sidra free (D-30); apps for the peripherals plugged in (D-26); remote access over SSH (D-23); the computer's name and the update channel. It stays in the menu as Welcome.
 - New app `photon-control-center` (D-24): one settings window with every KDE settings page and Photon's own, in Photon's sections (Updates, Network, Devices, AirPlay, Remote access, Gaming, Power, Apps, Appearance, System, About), with search and an overview of updates, network, AirPlay, SSH, Game Mode and Idle Node. KDE System Settings stays installed but is hidden from the menu.
-- New Photon pages: Updates and channel (`photon-update`: what is waiting, install, switch channel, recent changes), Remote access (SSH), Game Mode, Idle Node and Wake-on-LAN, Peripherals and About (with "Copy report").
+- New Photon pages: Updates and channel (`photon-update`: what is waiting, install, switch channel, recent changes), Remote access (SSH), Game Mode, Idle Node and Wake-on-LAN, Peripherals, Home network, Graphics and drivers, Photon apps and About (with "Copy report").
 - "AirPlay" in the menu opens the AirPlay page in Control Center.
 - Fix: the panel's Nightgrid pin, its AppStream entry and the VM test pointed at `Nightgrid.desktop`, which 1.28.0's package no longer ships.
 
