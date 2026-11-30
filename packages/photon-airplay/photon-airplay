@@ -25,7 +25,7 @@ screen_port=7200
 
 keys=(AIRPLAY_NAME AIRPLAY_AUDIO AIRPLAY_SCREEN AIRPLAY_SCREEN_FULLSCREEN AIRPLAY_SCREEN_PIN AIRPLAY_SEND)
 declare -A cfg=([AIRPLAY_NAME]='' [AIRPLAY_AUDIO]=yes [AIRPLAY_SCREEN]=yes
-                [AIRPLAY_SCREEN_FULLSCREEN]=yes [AIRPLAY_SCREEN_PIN]='' [AIRPLAY_SEND]=yes)
+                [AIRPLAY_SCREEN_FULLSCREEN]=no [AIRPLAY_SCREEN_PIN]='' [AIRPLAY_SEND]=yes)
 
 die() { printf 'photon-airplay: %s\n' "$*" >&2; exit 1; }
 
@@ -60,7 +60,7 @@ load() {
   for k in "${keys[@]}"; do
     if ! valid "$k" "${cfg[$k]}"; then
       printf 'photon-airplay: ignoring invalid %s\n' "$k" >&2
-      case $k in AIRPLAY_NAME|AIRPLAY_SCREEN_PIN) cfg[$k]='' ;; *) cfg[$k]=yes ;; esac
+      case $k in AIRPLAY_NAME|AIRPLAY_SCREEN_PIN) cfg[$k]='' ;; AIRPLAY_SCREEN_FULLSCREEN) cfg[$k]=no ;; *) cfg[$k]=yes ;; esac
     fi
   done
   name=${cfg[AIRPLAY_NAME]}
