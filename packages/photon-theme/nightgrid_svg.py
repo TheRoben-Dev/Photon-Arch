@@ -292,20 +292,46 @@ def _glyph_at(name, cx, cy, size, col, w=3.0):
             + _stroke(GLYPHS[name], col, w / k) + "</g>")
 
 
-def icon_folder(c, glyph=None):
-    """A folder in neutrals, no colour: a slate back plate with a tab and a
-    lighter front plate with the two cut corners."""
-    edge = _blend(c["line"], c["text-1"], 0.60)
-    back = _blend(c["bg-2"], c["text-1"], 0.16)
-    front = _blend(c["bg-2"], c["text-1"], 0.30)
-    body = [
-        f'<path d="M8,12 H25 L31,19 H56 V46 H8 Z" fill="{back}"/>',
-        _stroke("M8,12 H25 L31,19 H56 V46", edge, 2),
-        f'<path d="M13,24 H56 V46 L48,54 H6 V31 Z" fill="{front}"/>',
-        _stroke("M13,24 H56 V46 L48,54 H6 V31 Z", edge, 2),
-    ]
+# One folder shape, four finishes. "graphite" is the default icon theme; the
+# others are small icon themes of their own that inherit it, so the choice is
+# made where icon themes are chosen (System Settings, Colours & Themes, Icons).
+_FOLDER_BACK = "M6,19 L11,14 H25 L31,20 H58 V50 H6 Z"
+_FOLDER_FRONT = "M6,27 H58 V46 L50,54 H6 Z"
+_FOLDER_TAB = "M11,14 H25 L27.5,16.5 H8.5 Z"
+FOLDER_STYLES = {                     # style -> (icon theme, name shown, comment)
+    "graphite": ("Photon", "Photon", "Nightgrid shapes for folders and the main applications"),
+    "red-tab": ("Photon-RedTab", "Photon (red tab folders)", "Graphite folders with a red stripe on the tab"),
+    "outline": ("Photon-Outline", "Photon (outline folders)", "Black folders drawn with a white line"),
+    "light": ("Photon-Light", "Photon (light folders)", "Light grey folders with a dark glyph"),
+}
+
+
+def icon_folder(c, glyph=None, style="graphite"):
+    """A folder: a back plate with a tab, a front plate with one cut corner."""
+    if style == "outline":
+        fill = _blend(c["bg-2"], c["text-1"], 0.08)
+        body = [f'<path d="{_FOLDER_BACK}" fill="{fill}"/>',
+                _stroke(_FOLDER_BACK, _blend(c["line"], c["text-1"], 0.8), 2),
+                f'<path d="{_FOLDER_FRONT}" fill="{fill}"/>', _stroke(_FOLDER_FRONT, c["text-0"], 2.4)]
+        mark = (c["text-0"], 40.5, 2.2)
+    elif style == "light":
+        body = [f'<path d="{_FOLDER_BACK}" fill="{_blend(c["bg-2"], c["text-1"], 0.75)}"/>',
+                f'<path d="M10,23 H54 V30 H10 Z" fill="{c["text-0"]}" opacity="0.55"/>',
+                f'<path d="{_FOLDER_FRONT}" fill="{_blend(c["text-1"], c["text-0"], 0.75)}"/>',
+                '<path d="M6,27 H58 V29 H6 Z" fill="#FFFFFF" opacity="0.5"/>']
+        mark = (c["bg-0"], 41, 2.4)
+    else:
+        body = ['<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1">'
+                f'<stop offset="0" stop-color="{_blend(c["bg-2"], c["text-1"], 0.62)}"/>'
+                f'<stop offset="1" stop-color="{_blend(c["bg-2"], c["text-1"], 0.36)}"/></linearGradient></defs>',
+                f'<path d="{_FOLDER_BACK}" fill="{_blend(c["bg-2"], c["text-1"], 0.30)}"/>']
+        if style == "red-tab":
+            body.append(f'<path d="{_FOLDER_TAB}" fill="{c["magenta"]}"/>')
+        body += [f'<path d="{_FOLDER_FRONT}" fill="url(#f)"/>',
+                 f'<path d="M6,27 H58 V28.5 H6 Z" fill="{c["text-0"]}" opacity="0.45"/>']
+        mark = (c["text-0"], 41, 2.3)
     if glyph:
-        body.append(_glyph_at(glyph, 30, 39, 20, c["text-0"], 2.2))
+        body.append(_glyph_at(glyph, 30, mark[1], 19, mark[0], mark[2]))
     return _svg(64, 64, body)
 
 
@@ -375,6 +401,13 @@ APPS = {
 MARKED_APPS = {"photon", "power"}
 
 
+_SIZES = ["DesktopDefault=48", "DesktopSizes=16,22,32,48,64,128,256",
+          "ToolbarDefault=22", "ToolbarSizes=16,22,32,48", "MainToolbarDefault=22", "MainToolbarSizes=16,22,32,48",
+          "SmallDefault=16", "SmallSizes=16,22,32,48", "PanelDefault=48", "PanelSizes=16,22,32,48,64,128,256",
+          "DialogDefault=32", "DialogSizes=16,22,32,48,64,128,256"]
+_PLACES = ["[places/scalable]", "Size=64", "Context=Places", "Type=Scalable", "MinSize=16", "MaxSize=512", ""]
+
+
 def icon_theme(c):
     """Every icon as {relative path: svg}, plus index.theme."""
     files = {}
@@ -386,15 +419,27 @@ def icon_theme(c):
         svg = icon_app(c, glyph, "magenta" if glyph in MARKED_APPS else None)
         for name in names:
             files[f"apps/scalable/{name}.svg"] = svg
+    _, shown, comment = FOLDER_STYLES["graphite"]
     files["index.theme"] = "\n".join([
-        "[Icon Theme]", "Name=Photon", "Comment=Nightgrid shapes for folders and the main applications",
-        "Inherits=breeze-dark,breeze,hicolor", "Example=folder", "FollowsColorScheme=true",
-        "DesktopDefault=48", "DesktopSizes=16,22,32,48,64,128,256",
-        "ToolbarDefault=22", "ToolbarSizes=16,22,32,48", "MainToolbarDefault=22", "MainToolbarSizes=16,22,32,48",
-        "SmallDefault=16", "SmallSizes=16,22,32,48", "PanelDefault=48", "PanelSizes=16,22,32,48,64,128,256",
-        "DialogDefault=32", "DialogSizes=16,22,32,48,64,128,256",
-        "Directories=places/scalable,apps/scalable", "",
-        "[places/scalable]", "Size=64", "Context=Places", "Type=Scalable", "MinSize=16", "MaxSize=512", "",
+        "[Icon Theme]", f"Name={shown}", f"Comment={comment}",
+        "Inherits=breeze-dark,breeze,hicolor", "Example=folder", "FollowsColorScheme=true", *_SIZES,
+        "Directories=places/scalable,apps/scalable", "", *_PLACES,
         "[apps/scalable]", "Size=64", "Context=Applications", "Type=Scalable", "MinSize=16", "MaxSize=512", "",
     ])
     return files
+
+
+def folder_themes(c):
+    """The other folder finishes as {icon theme: {relative path: svg}}: each
+    holds only the folders and inherits everything else from Photon."""
+    themes = {}
+    for style, (theme, shown, comment) in FOLDER_STYLES.items():
+        if style == "graphite":
+            continue
+        files = {f"places/scalable/{name}.svg": icon_folder(c, glyph, style) for name, glyph in FOLDERS.items()}
+        files["index.theme"] = "\n".join([
+            "[Icon Theme]", f"Name={shown}", f"Comment={comment}",
+            "Inherits=Photon,breeze-dark,breeze,hicolor", "Example=folder", "FollowsColorScheme=true", *_SIZES,
+            "Directories=places/scalable", "", *_PLACES])
+        themes[theme] = files
+    return themes

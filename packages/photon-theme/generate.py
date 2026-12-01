@@ -841,6 +841,10 @@ def main():
     # Breeze, which follows the colour scheme.
     for rel, data in nightgrid_svg.icon_theme(c).items():
         write(root, f"usr/share/icons/{PLASMA_THEME}/{rel}", data)
+    # The other folder finishes, each an icon theme that inherits the one above.
+    for theme, files in nightgrid_svg.folder_themes(c).items():
+        for rel, data in files.items():
+            write(root, f"usr/share/icons/{theme}/{rel}", data)
 
     write(root, "usr/share/photon/theme/limine.conf", limine(c))
     write(root, "usr/share/photon/theme/boot-wallpaper.png", wallpaper(c, 1920, 1080))

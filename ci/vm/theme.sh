@@ -5,6 +5,7 @@
 #             then leaves a file manager, System Settings and a terminal open
 #   launcher  opens the application launcher over the desktop
 #   gtk       opens a GTK window with the usual controls
+#   icons     opens the icon theme picker, where the folder finish is chosen
 # install-test.sh takes the screenshot when the phase reports done, so
 # whatever this script leaves on the screen is what a reviewer sees.
 set -u
@@ -101,6 +102,17 @@ elif [[ $phase == files ]]; then
   open dolphin --new-window /usr/share
   sleep 12
   pgrep -u "$user" -x dolphin >/dev/null || say "INFO files: dolphin is not running"
+  say "SHOT"; sleep 8
+elif [[ $phase == icons ]]; then
+  # The folder finish is a choice between icon themes: all four must be there
+  # and inherit Photon, and the picker is what the reviewer sees.
+  for t in Photon-RedTab Photon-Outline Photon-Light; do
+    [[ -s /usr/share/icons/$t/places/scalable/folder.svg ]] || fail "icon theme $t has no folder"
+    grep -q '^Inherits=Photon,' "/usr/share/icons/$t/index.theme" || fail "icon theme $t does not inherit Photon"
+  done
+  open systemsettings kcm_icons
+  sleep 14
+  pgrep -u "$user" -x systemsettings >/dev/null || say "INFO icons: System Settings is not running"
   say "SHOT"; sleep 8
 elif [[ $phase == gtk ]]; then
   # A GTK 3 window with the usual controls, to show what GTK applications

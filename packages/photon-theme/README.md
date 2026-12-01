@@ -25,6 +25,7 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | Window decoration (Aurorae): cut corner, red bracket on the active window, line glyph buttons | `/usr/share/aurorae/themes/Photon/` |
 | Plasma style: panel, popups, tooltips as Nightgrid panels | `/usr/share/plasma/desktoptheme/Photon/` |
 | Icon theme: folders and the main applications redrawn, the rest from Breeze | `/usr/share/icons/Photon/` |
+| Three more folder finishes (red tab, outline, light) as icon themes that inherit `Photon`; chosen in System Settings, Colours & Themes, Icons | `/usr/share/icons/Photon-{RedTab,Outline,Light}/` |
 | Konsole colour schemes and the default profile | `/usr/share/konsole/Photon*.colorscheme`, `Photon.profile` |
 | Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets | `/usr/share/wallpapers/Photon*/` |
 | Look-and-feel package with the splash screen | `/usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/` |
