@@ -134,7 +134,7 @@ WallpaperItem {{
                 }}
             }}
         }}
-        Component.onCompleted: {{ sheenGap.interval = 4000; if (root.live) sheenGap.restart() }}
+        Component.onCompleted: sheenGap.next()
     }}
 
     Repeater {{
