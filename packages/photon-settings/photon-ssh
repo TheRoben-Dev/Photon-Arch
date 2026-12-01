@@ -43,10 +43,14 @@ cmd_status() {
   local n=0 f=${HOME:-/nonexistent}/.ssh/authorized_keys
   [[ -r $f ]] && n=$(grep -c -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$f")
   printf 'keys:       %s for %s\n' "$n" "$(id -un)"
-  if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+  # Asking firewalld needs polkit's "info" right, which prompts for a password
+  # on Arch's policy; Control Center runs this every 30 s, so only root asks it.
+  if [[ $EUID -eq 0 ]] && command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
     printf 'firewall:   home network %s, other networks %s\n' \
       "$(firewall-cmd --zone=home --query-service=ssh 2>/dev/null || echo no)" \
       "$(firewall-cmd --zone=public --query-service=ssh 2>/dev/null || echo no)"
+  elif [[ -e /var/lib/photon/ssh-firewall-v1 ]]; then
+    printf 'firewall:   home network only (set up %s)\n' "$(cat /var/lib/photon/ssh-firewall-v1 2>/dev/null)"
   fi
 }
 
