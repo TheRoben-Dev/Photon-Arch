@@ -43,7 +43,14 @@ wait_for 60 test -e /var/lib/photon/airplay-firewall-v2 || { journalctl -b --no-
 # firewalld answers "active" a moment before it answers queries, and another
 # first-boot step may be reloading it: ask for a while before calling it wrong.
 in_home() { firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1; }
-wait_for 30 in_home || fail "AirPlay is not in the home zone: $(firewall-cmd --permanent --zone=home --query-service=photon-airplay 2>&1 | tr '\n' ' ' | cut -c1-160); state: $(firewall-cmd --state 2>&1 | tr '\n' ' ')"
+wait_for 30 in_home || {
+  # Seen with firewalld in its "failed" state: show why it could not start cleanly.
+  journalctl -b --no-pager -u firewalld -n 25 2>&1 | dump
+  ls -la /etc/firewalld/zones 2>&1 | dump
+  cat /etc/firewalld/zones/home.xml 2>&1 | dump
+  cat /var/lib/photon/airplay-firewall-v2 2>&1 | dump
+}
+in_home || fail "AirPlay is not in the home zone: $(firewall-cmd --permanent --zone=home --query-service=photon-airplay 2>&1 | tr '\n' ' ' | cut -c1-160); state: $(firewall-cmd --state 2>&1 | tr '\n' ' ')"
 firewall-cmd --zone=public --query-service=photon-airplay >/dev/null 2>&1 && fail "AirPlay is open in the public zone"
 # On a later boot the mark is already there, and NetworkManager may not have
 # brought the connection (and with it the zone) up yet: give it time.
