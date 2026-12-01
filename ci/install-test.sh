@@ -169,7 +169,7 @@ stop_vm
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
 n=3
-for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+for spec in theme:theme.sh files:theme.sh launcher:theme.sh gtk:theme.sh apps:apps.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
   phase=${spec%%:*}
   printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
   echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"
@@ -195,11 +195,24 @@ for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh airplay
       [[ -s $f ]] || continue
       echo "    $(basename "$f" .ppm): $(python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | cut -c1-200)"
     done
-    # Keep one as a picture: the first frame with magenta in it, if any.
+    # Keep one as a picture: the first frame that is nearly all bg-0 with
+    # magenta in it (the boot menu has magenta too, on a wallpaper).
     for f in "$out"/splash-*.ppm; do
       [[ -s $f ]] || continue
-      if python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | grep -q 'magenta=0\.0*[1-9]'; then
-        command -v magick >/dev/null && magick "$f" "$out/splash.png" 2>/dev/null
+      if python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | grep -q ' bg-0=9[5-9]\..*magenta=0\.0*[1-9]'; then
+        if command -v magick >/dev/null; then magick "$f" "$out/splash.png" 2>/dev/null || true
+        elif command -v convert >/dev/null; then convert "$f" "$out/splash.png" 2>/dev/null || true
+        else python3 - "$f" "$out/splash.png" <<'PY' || true
+import struct, sys, zlib
+d = open(sys.argv[1], "rb").read()
+parts = d.split(None, 4)[:4]
+w, h = int(parts[1]), int(parts[2])
+px = d[len(d) - w * h * 3:]
+def chunk(t, b): return struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+raw = b"".join(b"\x00" + px[y * w * 3:(y + 1) * w * 3] for y in range(h))
+open(sys.argv[2], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+PY
+        fi
         break
       fi
     done

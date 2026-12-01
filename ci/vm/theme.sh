@@ -4,6 +4,7 @@
 #   theme     checks that the Nightgrid parts are installed and selected,
 #             then leaves a file manager, System Settings and a terminal open
 #   launcher  opens the application launcher over the desktop
+#   gtk       opens a GTK window with the usual controls
 # install-test.sh takes the screenshot when the phase reports done, so
 # whatever this script leaves on the screen is what a reviewer sees.
 set -u
@@ -100,6 +101,60 @@ elif [[ $phase == files ]]; then
   open dolphin --new-window /usr/share
   sleep 12
   pgrep -u "$user" -x dolphin >/dev/null || say "INFO files: dolphin is not running"
+  say "SHOT"; sleep 8
+elif [[ $phase == gtk ]]; then
+  # A GTK 3 window with the usual controls, to show what GTK applications
+  # look like (Breeze's GTK theme with the colour scheme's colours). Reported:
+  # the picture is the result, and a system without PyGObject only says so.
+  cat > /run/photon-gtk-demo.py <<'PY'
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+w = Gtk.Window(title="GTK application")
+w.set_default_size(760, 520)
+hb = Gtk.HeaderBar(title="GTK application", subtitle="Breeze GTK, Photon colours", show_close_button=True)
+hb.pack_start(Gtk.Button(label="Open"))
+w.set_titlebar(hb)
+box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=22)
+row = Gtk.Box(spacing=10)
+ok = Gtk.Button(label="Suggested"); ok.get_style_context().add_class("suggested-action")
+bad = Gtk.Button(label="Destructive"); bad.get_style_context().add_class("destructive-action")
+for b in (Gtk.Button(label="Button"), ok, bad, Gtk.ToggleButton(label="Toggled", active=True)):
+    row.pack_start(b, False, False, 0)
+box.pack_start(row, False, False, 0)
+entry = Gtk.Entry(text="Text field"); box.pack_start(entry, False, False, 0)
+row = Gtk.Box(spacing=18)
+row.pack_start(Gtk.CheckButton(label="Check box", active=True), False, False, 0)
+row.pack_start(Gtk.RadioButton(label="Radio button"), False, False, 0)
+row.pack_start(Gtk.Switch(active=True), False, False, 0)
+combo = Gtk.ComboBoxText(); combo.append_text("Drop-down list"); combo.set_active(0)
+row.pack_start(combo, False, False, 0)
+box.pack_start(row, False, False, 0)
+box.pack_start(Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1), False, False, 0)
+bar = Gtk.ProgressBar(fraction=0.6); box.pack_start(bar, False, False, 0)
+nb = Gtk.Notebook()
+store = Gtk.ListStore(str, str)
+for a, b in (("photon-theme", "Nightgrid look"), ("photon-idle", "Idle Node"), ("photon-gamemode", "Game Mode"), ("photon-boot", "Limine and snapshots")):
+    store.append([a, b])
+tree = Gtk.TreeView(model=store)
+for i, t in enumerate(("Package", "What")):
+    tree.append_column(Gtk.TreeViewColumn(t, Gtk.CellRendererText(), text=i))
+tree.get_selection().select_path(1)
+sw = Gtk.ScrolledWindow(); sw.add(tree)
+nb.append_page(sw, Gtk.Label(label="List"))
+nb.append_page(Gtk.Label(label="Second tab"), Gtk.Label(label="Tab"))
+box.pack_start(nb, True, True, 0)
+w.add(box); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()
+PY
+  chmod 644 /run/photon-gtk-demo.py
+  if as_user python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
+    open python3 /run/photon-gtk-demo.py
+    sleep 12
+    pgrep -u "$user" -f photon-gtk-demo.py >/dev/null || say "INFO gtk: the demo window is not running"
+    say "INFO gtk: theme=$(as_user gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null) pointer=$(as_user gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null)"
+  else
+    say "INFO gtk: no PyGObject with GTK 3 on this system, no picture"
+  fi
   say "SHOT"; sleep 8
 else
   as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
