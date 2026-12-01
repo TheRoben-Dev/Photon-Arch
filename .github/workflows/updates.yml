@@ -79,7 +79,7 @@ jobs:
             fi
             echo "::endgroup::"
           done < updated.txt
-          { cat updates.md; echo; [[ -s failed.md ]] && cat failed.md; } >> "$GITHUB_STEP_SUMMARY"
+          { cat updates.md; echo; cat failed.md; } >> "$GITHUB_STEP_SUMMARY"
       - name: Commit and publish to dev
         if: env.DRY == '0'
         run: |

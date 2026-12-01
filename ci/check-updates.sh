@@ -49,7 +49,8 @@ TRACKED=(
   "aur-vendored/opendrop-rs|report|gh-commit:minios-linux/opendrop-rs|-|"
 )
 
-var() { sed -n "s/^$2=//p" "$root/packages/$1/PKGBUILD" | head -n1 | sed 's/[[:space:]]*#.*//' | tr -d "\"'"; }
+# var <dir> <name>: a variable as the PKGBUILD sets it (sourced, so pkgver="${_pkgver}${_extver}" resolves)
+var() { ( cd "$root/packages/$1" && CARCH=x86_64 bash -c 'source ./PKGBUILD >/dev/null 2>&1; printf %s "${!1}"' _ "$2" ); }
 api() { curl -fsSL --retry 2 ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} -H 'Accept: application/vnd.github+json' "https://api.github.com/$1"; }
 newest() { # stdin: versions -> the highest (vercmp when there is one, else sort -V)
   if command -v vercmp >/dev/null; then
@@ -70,8 +71,9 @@ upstream() {
     gh-commit) api "repos/$src/commits?per_page=1" | jq -r '.[0].sha | "\(.) \(.)"'; return ;;
     fluxer)
       local t; t=$(mktemp -d)
-      if curl -fsSL --retry 2 -o "$t/db" https://pkgs.fluxer.com/arch/fluxer/os/x86_64/fluxer.db && bsdtar -xf "$t/db" -C "$t" 2>/dev/null; then
+      if curl -fsSL --retry 2 -o "$t/db" https://pkgs.fluxer.com/arch/fluxer/os/x86_64/fluxer.db && bsdtar -xf "$t/db" -C "$t"; then
         for d in "$t"/fluxer-[0-9]*/desc; do [[ -f $d ]] && awk '/^%VERSION%/{getline; v=$0} END{print v, v}' "$d"; done | tail -n1
+      else echo "fluxer: could not fetch or unpack its repository database" >&2; ls -la "$t" >&2
       fi
       rm -rf "$t"; return ;;
   esac
