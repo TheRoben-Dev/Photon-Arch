@@ -148,6 +148,15 @@ upd=$(as_user timeout 60 photon-update status --json 2>&1)
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert "pending" in d and "channel" in d' "$upd" 2>/dev/null || fail "photon-update status --json: $(cut -c1-160 <<<"$upd")"
 info "photon-update: $(cut -c1-200 <<<"$upd")"
 
+# Reading the firewall needs no password for wheel; changing it still does
+# (50-photon-firewalld-read.rules). No polkit agent runs for this shell, so a
+# request that needs a password fails instead of prompting.
+q=$(as_user timeout 20 firewall-cmd --zone=home --query-service=ssh 2>&1)
+[[ $q == yes || $q == no ]] || fail "reading firewalld as the user was refused: $(cut -c1-160 <<<"$q")"
+c=$(as_user timeout 20 firewall-cmd --permanent --zone=home --add-service=http 2>&1) && fail "the user changed the firewall without a password"
+info "firewall: read as user: $q; change as user refused: $(cut -c1-120 <<<"$c" | tr '\n' ' ')"
+grep -q '^firewall:   home network yes' <<<"$(as_user photon-ssh status 2>&1)" || fail "photon-ssh status does not show the firewall: $(as_user photon-ssh status 2>&1 | tr '\n' ' ' | cut -c1-200)"
+
 # 5. Welcome: installed, starts at login (not in this test: photon.smoke).
 for f in /usr/bin/photon-welcome /etc/xdg/autostart/org.photon.Welcome.desktop /usr/share/applications/org.photon.Welcome.desktop; do
   [[ -e $f ]] || fail "missing $f"
