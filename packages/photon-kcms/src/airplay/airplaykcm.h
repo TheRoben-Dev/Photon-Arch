@@ -15,6 +15,7 @@ class AirplayKcm : public KQuickConfigModule
     Q_PROPERTY(bool audio READ audio WRITE setAudio NOTIFY changed)
     Q_PROPERTY(QString audioOutput READ audioOutput WRITE setAudioOutput NOTIFY changed)
     Q_PROPERTY(bool fixedVolume READ fixedVolume WRITE setFixedVolume NOTIFY changed)
+    Q_PROPERTY(bool classicAudio READ classicAudio WRITE setClassicAudio NOTIFY changed)
     Q_PROPERTY(int offsetMs READ offsetMs WRITE setOffsetMs NOTIFY changed)
     Q_PROPERTY(bool screen READ screen WRITE setScreen NOTIFY changed)
     Q_PROPERTY(bool fullscreen READ fullscreen WRITE setFullscreen NOTIFY changed)
@@ -54,6 +55,7 @@ public:
     bool audio() const { return m_audio; }
     QString audioOutput() const { return m_audioOutput; }
     bool fixedVolume() const { return m_fixedVolume; }
+    bool classicAudio() const { return m_classicAudio; }
     int offsetMs() const { return m_offsetMs; }
     bool screen() const { return m_screen; }
     bool fullscreen() const { return m_fullscreen; }
@@ -89,6 +91,7 @@ public:
     void setAudio(bool v);
     void setAudioOutput(const QString &v);
     void setFixedVolume(bool v);
+    void setClassicAudio(bool v);
     void setOffsetMs(int v);
     void setScreen(bool v);
     void setFullscreen(bool v);
@@ -130,7 +133,7 @@ private:
     QJsonObject m_saved;
     QString m_name, m_pin, m_audioOutput, m_screenResolution = QStringLiteral("auto"), m_sendFavourite;
     bool m_audio = true, m_screen = true, m_fullscreen = false, m_send = true;
-    bool m_fixedVolume = false, m_screenTakeover = false;
+    bool m_fixedVolume = false, m_screenTakeover = false, m_classicAudio = false;
     int m_offsetMs = 0, m_screenFps = 60;
     QStringList m_sendGroup;
 

@@ -1,0 +1,3 @@
+Written for Photon (not from the AUR). Upstream: https://github.com/mikebrady/shairport-sync
+tag 5.0.4, the version Arch's shairport-sync is at. Build flags follow Arch's
+package without --with-airplay-2. Photon patch: photon-mpris-position.patch.

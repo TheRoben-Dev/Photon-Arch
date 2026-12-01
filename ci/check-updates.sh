@@ -41,6 +41,7 @@ TRACKED=(
   "aur-vendored/proton-ge-custom-bin|auto|gh:GloriousEggroll/proton-ge-custom|^GE-Proton[0-9]+-[0-9]+$|s/-/_/g"
   "aur-vendored/uxplay|auto|gh:FDH2/UxPlay|^v[0-9.]+$|s/^v//"
   "aur-vendored/librepods|auto|gh:librepods-org/librepods|^v[0-9.]+$|s/^v//"
+  "aur-vendored/shairport-sync-classic|auto|gh-tag:mikebrady/shairport-sync|^[0-9]+\.[0-9]+\.[0-9]+$|"
   "aur-vendored/fluxer|auto|fluxer|-|"
   # Patched or pinned to a commit: reported for a person to raise
   "aur-vendored/gamescope-session-cachyos|report|gh-tag:CachyOS/gamescope-session|^[0-9.]+$|"

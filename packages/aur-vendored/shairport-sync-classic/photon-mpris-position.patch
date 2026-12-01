@@ -1,0 +1,23 @@
+--- a/mpris-service.c	2026-12-01 19:49:28.930112890 +0000
++++ b/mpris-service.c	2026-12-01 19:49:28.942503702 +0000
+@@ -103,6 +103,20 @@
+ 
+   media_player2_player_set_playback_status(mprisPlayerPlayerSkeleton, response);
+ 
++  // Photon: report where the track is. Classic AirPlay sends the progress as
++  // "start/now/end" RTP frame numbers (44100 a second) when a track starts,
++  // resumes or is moved; between those, MPRIS clients count on from Rate.
++  if (argc->progress_string_changed && argc->progress_string) {
++    unsigned long long s = 0, n = 0, e = 0;
++    if (sscanf(argc->progress_string, "%llu/%llu/%llu", &s, &n, &e) == 3) {
++      int32_t frames = (int32_t)((uint32_t)n - (uint32_t)s); // RTP wraps at 32 bits
++      gint64 us = frames > 0 ? (gint64)frames * 1000000 / 44100 : 0;
++      media_player2_player_set_rate(mprisPlayerPlayerSkeleton, 1.0);
++      media_player2_player_set_position(mprisPlayerPlayerSkeleton, us);
++      media_player2_player_emit_seeked(mprisPlayerPlayerSkeleton, us);
++    }
++  }
++
+   /*
+     switch (argc->shuffle_state) {
+     case SS_NOT_AVAILABLE:

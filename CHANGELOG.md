@@ -10,6 +10,7 @@ All notable changes to this project. Newest first.
 
 ### Control Center and Welcome (2026-11-30)
 
+- AirPlay: "Classic AirPlay" setting (D-38, Roben: the media player showed no progress and pause and skip did nothing for music from the iPhone). AirPlay 2 receiving cannot do either in shairport-sync; classic mode runs a classic-only build (`shairport-sync-classic`, new package) whose pause, skip and progress bar work. Off by default, because it gives up AirPlay 2 grouping with HomePods and the Home app.
 - Power page: "By itself" section for Idle Node starting on its own (D-37): the switch, the minutes, the five things that may hold it back, an optional time window, and one line saying what holds it back right now. Off by default.
 - Welcome, Control Center, AirPlay, Game Mode and Windows apps use their own icons from the Photon icon theme (`org.photon.*`, D-35) in their menu entries and windows, with the old stock icon as a fallback. Welcome had none before (Roben).
 - Welcome offers to install a missing Photon package (for example `photon-apple` for the Apple Music step) instead of only saying it is missing. `photon-apple` now comes with the desktop (through `photon-kcms`).
