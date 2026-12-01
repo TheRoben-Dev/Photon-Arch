@@ -215,7 +215,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 ## D-14 · Update UI
 
-**Status:** Proposed.
+**Status:** Proposed. Extended by D-21 (proposed 2026-11-30): the "System Update" view becomes the Photon Update app, which also takes over app, Flatpak and firmware updates from Discover.
 
 **Recommendation.** **Discover plus a custom "System Update" view.** Discover handles Flatpaks and app browsing. System package updates go through our own small updater, which runs pacman, shows channel, version, pending migrations, changelog and the latest snapshot, and notifies. Reason: Arch has long advised against updating the system through PackageKit, which is what Discover uses for pacman packages (not verified today; confirm at M1). Order: a CLI (`photon-update`) and notifier in M1, the graphical view at M9, sharing a look with the AirPlay settings module.
 
@@ -292,6 +292,108 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 - Not verified: a game actually starting with it (needs a GPU, M8).
 - The package adds about 600 MB to the repository and to a gaming install.
 
+### D-21 · Photon system apps and their toolkit
+
+**Status:** Toolkit decided 2026-11-30 by Roben: **Qt 6 QML with Kirigami** (the alternative below, not the Tauri recommendation). The app set is proposed and waiting on his go-ahead to build. Asked for by Roben: "the OS will need its own version of the typical system apps (or reskins, but new apps where applicable), i want dedicated AirPlay settings, an updater app that includes OS updates etc".
+
+**The set.** New: Photon Update, AirPlay, Photon Welcome for v0.1; Game Mode settings and a proper Windows-programs window after v0.1. Everything else is reskinned through the theme rework (D-09 pass 2). Table and reasons in PLAN.md, "Photon system apps". The app store stays parked (After v0.1).
+
+**Toolkit as recommended before Roben's choice (not taken): Tauri 2 + Svelte 5 on Nightgrid's own design system**, as one app (`photon-apps`) with one window and menu entry per tool.
+- It looks exactly like Nightgrid, because it uses the same components and `tokens.json`, which is what Roben asked of the theme ("as much as possible should have Nightgrid's unique style").
+- It is the stack Roben already maintains in Nightgrid and the one the app store sketch uses, so the store can later reuse it.
+- One codebase for several tools keeps the cost of a new tool low.
+- Privileged work (pacman, snapper, firewalld) happens in a small Rust system service that D-Bus starts on demand, with polkit asking for the password. The UI never runs as root. `photon-update` and `photon-airplay` stay as the command line for the same functions.
+
+**What it costs.** WebKitGTK per open window (roughly 100 MB of memory while a tool is open; the tools are short-lived), and the NVIDIA DMA-BUF workaround Nightgrid already carries. The tools are not native System Settings pages: System Settings gets entries that open them. CI gains a Rust and Node build (Nightgrid's CI shows it is done in minutes).
+
+**Chosen: Qt 6 QML with Kirigami.** Native to Plasma, light, can become real System Settings pages, and gets Kvantum's styling for free. Nightgrid's look would have to be rebuilt as QML components (chamfers, glow, type), and it shares nothing with Nightgrid's code or the store. Better choice if native System Settings pages matter more than an exact Nightgrid look.
+
+**Not verified.** That Plasma 6 System Settings can list an entry that opens an external app (to check before relying on it; otherwise the entries live in the application menu and the panel only). Memory figures for WebKitGTK windows are an estimate, to be measured.
+
+**Visual style** follows the theme rework in D-09: cyan leads, magenta and red second, yellow kept out of the chrome.
+
+**Consequences of the QML choice (Claude's plan, open to change).**
+- Settings-type tools become real System Settings pages (KCMs: QML plus a small C++ plugin): AirPlay, and later Game Mode settings. Photon Update and Photon Welcome are standalone Kirigami apps with their own windows.
+- A shared QML module, `org.photon.ui`, carries Nightgrid's look as components (chamfered cards and buttons, section headers, glow, type), with colours and sizes generated from `tokens.json` by `photon-theme`'s generator.
+- C++ (Qt 6, CMake) for the plugins and back ends; privileged work through KAuth/polkit helpers. This makes these the first compiled `photon-*` packages: CI's package build has to install `makedepends` (today it builds with `--nodeps`).
+
+
+### D-22 · Who may AirPlay to Photon
+
+**Status:** Decided 2026-11-30 by Roben: "it should accept all devices that have previously connected, new devices need to link with a PIN".
+
+**Screen mirroring.** Always on: UxPlay runs with `-pin` and `-reg`. A device that mirrored before connects straight away; a new device enters a four-digit PIN once. The PIN is the user's own (`AIRPLAY_SCREEN_PIN`) or, by default, one made once per user and kept, so it can be shown on the AirPlay page instead of only in UxPlay's log. "Forget" on the page (`photon-airplay forget-screen-devices`) makes every device pair again. There is no longer a "no PIN" setting.
+
+**Audio.** shairport-sync has no pairing or allow list for AirPlay 2 senders, so a PIN is not possible there. Audio receiving stays limited to the home network by the firewall: D-08 opens AirPlay only in firewalld's `home` zone, on networks marked as home. If shairport-sync gains pairing, audio follows the same rule.
+
+**Not verified.** The pairing flow with a real iPhone (`docs/testing.md`).
+
+### D-23 · OpenSSH in the box, switched on in Welcome
+
+**Status:** Decided 2026-11-30 by Roben: "it should ship with OpenSSH and include it in the Welcome setup". The defaults below are Claude's proposal, open to change.
+
+**Shipped.** `openssh` is installed on every Photon system, so `ssh` works as a client and the server is ready to switch on.
+
+**Off until chosen.** `sshd.service` is not enabled by the preset. Photon Welcome has a "Remote access" step: leave it off, or turn it on. Turning it on enables `sshd` and offers to paste a public key (or import one from GitHub by user name). It can be changed later with `photon-ssh` (`status`, `on`, `off`, `passwords on|off`, `add-key <key | file | github:USER>`), built in `photon-settings`.
+
+**Home network only.** Like AirPlay (D-08), the `ssh` service is opened only in firewalld's `home` zone, so a café or hotel network cannot reach it.
+
+**Hardening.** A drop-in in `/etc/ssh/sshd_config.d/` turns off root login. Passwords stay allowed when no key was added in Welcome, so the step never locks Roben out; once a key is added, Welcome offers to turn password login off.
+
+**Not verified.** That firewalld's home-zone default already allows `ssh` (it does on upstream firewalld; Photon's zone setup must keep it). The Welcome step is built with Welcome at M9.
+
+### D-24 · Photon Control Center
+
+**Status:** Decided 2026-11-30 by Roben: "these update channels should also be in our control center app (id like a custom system settings app similar to Windows Control Center)" and "it should essentially replace the base settings app, every setting + our own settings in one place". How it is built (below) is Claude's plan, open to change. Replaces D-21's "settings pages live in KDE System Settings".
+
+**What it is.** Photon Control Center replaces KDE System Settings as the one settings app: every desktop setting and Photon's own, in one Nightgrid-style window (Kirigami, sidebar, `org.photon.ui`). It opens on an overview: update state and channel, the network and whether it is home, AirPlay and SSH, Secure Boot and the GPU driver.
+
+**How: one shell, KDE's modules inside.** Every KDE settings page is a KCM plugin, and KCMUtils can host any KCM in any window. Control Center is a shell that lists Photon's own pages and KDE's pages (display, sound, network, Bluetooth, keyboard, mouse, users, power, printers and the rest) in one sidebar, under Photon's own grouping and search. Nothing has to be rebuilt to have every setting on day one, and KDE's pages keep getting KDE's fixes.
+
+**The cost.** KDE's pages are drawn with Kirigami and the desktop style, so inside Control Center they get Photon's colours and fonts (D-09) but keep Breeze shapes: no chamfers. Photon's own pages are fully Nightgrid. Pages people use most can be rebuilt in Photon's style over time (candidates: sound, display, network); that is optional polish, not needed for v0.1.
+
+**Sections (Photon pages, Nightgrid style).**
+- Updates and channel: what is waiting, the channel (stable, testing) and switching it, snapshots and "go back to before this update", schedule. Replaces the separate Photon Update app; the tray notifier opens this section.
+- Network and home network: which network is home (D-08) and what home allows (AirPlay, SSH), next to KDE's network page.
+- AirPlay (built). Remote access (SSH, D-23). Gaming (Game Mode at boot, Proton, MangoHud, gamescope). Graphics and drivers (NVIDIA, Secure Boot; D-19). Photon apps (Roben's apps and their OS integrations, each on or off). Appearance (Nightgrid theme, accent, wallpaper, splash, next to KDE's appearance pages). About (version, channel, hardware, "copy system report").
+
+**System Settings itself.** Stays installed, because it ships with Plasma and other parts of Plasma open it, but its menu entry is hidden and "Settings" in the menu, the panel and KRunner opens Control Center. Plasma's own shortcuts into a specific page (for example "Configure display settings" in the display applet) still open System Settings at first; sending those to Control Center is a later step, to check how Plasma 6 launches them before relying on it.
+
+**Built (2026-11-30, first version).** Package `photon-control-center`: a Qt Widgets window (KCMUtils needs one to host KDE's widget pages) with the sidebar and overview in QML through `org.photon.ui`. It finds every KCM System Settings would show (`plasma/kcms/systemsettings`, `systemsettings_qwidgets`, `kinfocenter`), places KDE's pages by walking their category up to a Photon section (`kde-categories.json`; anything unmatched lands in System), and Photon's pages by `X-Photon-Section` in their metadata. Section files (`/usr/share/photon/control-center/sections/*.json`) let other packages add a section. One window per session; `photon-control-center PAGE|SECTION` opens a page, `--list` prints the catalogue and `--check` loads every page off screen (both used by the VM test). Photon pages so far (`photon-kcms`): AirPlay, Updates and channel (backend `photon-update`, in this package), Remote access, Game Mode, Idle Node (D-34), Peripherals (D-26), Home network (D-08), Graphics and drivers (read-only; Secure Boot setup stays a command, D-19), Photon apps and About. System Settings is hidden by a copy of its desktop file with `NoDisplay=true` in `/usr/share/photon/xdg`, which `environment.d` puts first in `XDG_DATA_DIRS`; a pacman hook refreshes the copy.
+
+**Not verified.** That every KDE KCM loads cleanly outside System Settings (a few rely on System Settings' sidebar or are sub-pages); CI will open each one in the shell and list those that fail. That hiding the menu entry survives Plasma updates (done with a desktop file in a Photon data directory earlier in XDG_DATA_DIRS, not by editing Plasma's file).
+
+### D-26 · Apps for detected peripherals
+
+**Status:** Decided 2026-11-30 by Roben: "in the welcome installer, also offer to download OpenLogi app for Logitech peripherals", "offer other open source apps for different common detected peripherals like gaming stuff (Razer Headsets etc etc)", and "incl if they are detected AFTER install, if i were to for instance buy a razer headset later and plug it in, the OS should detect on boot". The list and the mechanism are Claude's, open to change.
+
+**How.** `photon-peripherals` (package of the same name, in `photon-desktop`) reads `/usr/share/photon/peripherals.json`: USB or Bluetooth vendor ids, optional product ids or name patterns, and the app to offer. It reads devices from sysfs (USB devices and HID devices on any bus, so Bluetooth mice count). Three places use it:
+- Photon Welcome: a step listing what it found, each with Install.
+- Control Center: the same list on a Devices page (D-24).
+- Later: a user service runs at each login, and a udev rule starts it when a recognised device is plugged in (`SYSTEMD_USER_WANTS`). It sends one notification per device type: Install, Not now (asks again next login), Don't ask again.
+
+**The list (first version).** Logitech: OpenLogi (`openlogi-bin`, repackaged into `[photon]` from its signed Arch release; conflicts with Solaar, as upstream says). Razer: OpenRazer with OpenRGB as the app (Polychromatic, Razer's usual front end, is AUR-only and needs `python-colour`, itself an unmaintained AUR package from 2017; parked until it is worth vendoring both). Gaming headsets (SteelSeries, Corsair, HyperX, Logitech, Razer): HeadsetControl. Corsair keyboards and mice: ckb-next. RGB (ASUS Aura such as Roben's 0b05:19af, MSI, Gigabyte, Corsair): OpenRGB. Liquid coolers and fan hubs (NZXT, Corsair): CoolerControl. Elgato Stream Deck: StreamController from Flathub. Controllers need nothing: Steam and the kernel handle them.
+
+**Installing.** pacman packages through `pkexec pacman -S` in a terminal window so progress and questions are visible; Flathub apps with `flatpak install --user`. Nothing is installed without the user choosing it.
+
+**Checked in CI (2026-11-30):** every pacman package in the list installs from Arch's repositories or `[photon]`; Polychromatic was the only one missing, hence the change above.
+
+**Not verified.** OpenLogi on Linux is young (upstream calls it "in active development"). The name patterns for shared vendors (Corsair, SteelSeries, ASUS) are a first guess and need real devices.
+
+### D-27 · Steam sign-in in Welcome
+
+**Status:** Asked for by Roben 2026-11-30: "the welcome setup should also have an embedded Steam Sign In step for the user, themed after the OS ofc", then "yes, QR code only, or a button to \"log in later in steam\"". Built as below: the step points to the QR code and has "Log in later in Steam". Steam's own window also shows the password fields next to its QR code and Photon cannot hide them; Roben accepted that on 2026-11-30 ("Steam's window, point to QR") over Photon drawing its own QR.
+
+**Rule.** Photon never asks for or sees the Steam password or a Steam Guard code. Sign-in happens in Steam's own window, so Valve's login (password, Steam Guard, QR code for the Steam app) is what the user types into.
+
+**The step.** A Photon-styled Welcome page: "Sign in to Steam", what it is for (Game Mode, the Steam library, adding Roben's apps to Steam), and one button. The button starts Steam if needed and brings its sign-in window up beside the page; the page waits, and when Steam reports an account signed in (`~/.local/share/Steam/config/loginusers.vdf` gains an account marked most recent) it shows the account name with a tick and moves on. Instead of Skip, the page has "Log in later in Steam", and Control Center (Gaming) offers the same step later. The page's text and picture point to the QR code: open the Steam app on the phone and scan it.
+
+**Why not truly embedded.** Steam's sign-in is part of the Steam client: it cannot be drawn inside another app's window on Wayland, and Photon re-creating it (for example a QR code from Steam's web sign-in API, then handing the result to the client) would mean Photon holding Steam login tokens and depending on an undocumented hand-over. Not worth the risk to anyone's account.
+
+**Why it matters for Game Mode.** Game Mode's "Switch to Desktop" is in Steam's menu, which needs a signed-in Steam. Signing in during Welcome, on the desktop, means the first Game Mode boot is never stuck at Steam's sign-in screen.
+
+**Not verified.** That `loginusers.vdf` is written as soon as sign-in completes (to check with a real account), and how Steam's sign-in window can be brought to the front from Welcome on Plasma 6 Wayland.
+
 ### D-28 · Game Mode at 4K with the NVIDIA driver
 
 **Decision (Roben, 2026-11-30): Game Mode runs at 1080p on 4K screens with the NVIDIA driver until upstream fixes it.** No forked driver, no forked gamescope. (D-21 to D-27 are on the app integration branch.)
@@ -321,6 +423,21 @@ Also found on the way: Steam turns HDR on through gamescope for every HDR-capabl
 | Zen Browser | Not in the Arch repositories; `zen-browser-bin` in the AUR packages the project's own release archive (MPL-2.0), 1.25b on 2026-11-29 | AUR mirror on GitHub, PKGBUILD read |
 
 **What Photon ships.** `zen-browser-bin` vendored (`packages/aur-vendored`), so updates reach users when CI rebuilds it at a new pin: slower than a browser from Arch's own repositories, which matters for security fixes. To do: a scheduled check that bumps the pin when Zen releases. `/etc/xdg/mimeapps.list` makes Zen the handler for web links and keeps PDFs, pictures, media and JSON/XML with Okular, Gwenview, Haruna and Kate, because Zen's desktop file offers to open those too. Existing installs keep Firefox until it is removed by hand (`sudo pacman -Rns firefox`); Photon does not remove packages on its own. Revisit Orion if a fork ships real releases.
+
+### D-30 · Apple Music in Welcome: Cider recommended, Sidra as the free choice
+
+**Status:** Decided 2026-11-30 by Roben: "Cider is indeed paid, recommend it on welcome but offer a free Apple Music alternative". The free app and how it is installed are Claude's choice, open to change. Numbered after D-28 and D-29 (Game Mode resolution and Zen Browser, from the Game Mode thread).
+
+**The step.** A Welcome page "Apple Music", shown to everyone (it is not tied to finding an Apple device). Two cards side by side:
+- **Cider** (recommended): the fuller app (its own player, lyrics, themes, plugins). Paid, so the card says so and links to its store page. Installed from Flathub (`sh.cider.Cider`); Cider's terms don't allow Photon to ship it.
+- **Sidra** (free, open source, Blue Oak licence): Apple's own music.apple.com in a desktop window, with media keys and the Plasma player (MPRIS), notifications and tray controls. Installed from `[photon]` as `sidra-bin`.
+- "Not now". Both stay available later on the Apple Music page in Control Center.
+
+Either app needs an Apple Music subscription. Photon never handles the Apple ID: sign-in happens inside the app.
+
+**One implementation.** Welcome and the Apple Music page in Control Center (`kcm_photon_apple_music`) both call `photon-apple music` from the Apple devices work (D-25): `status --json` reports Flatpak, Cider and Sidra; `install cider` (Flathub, per user) or `install sidra` (`sidra-bin` through pkexec); `open cider|sidra`.
+
+**Not verified.** Sidra's playback on Linux uses CastLabs' Widevine without Apple's production signing, so Apple may limit it to lower quality (no lossless); to try with a real subscription.
 
 ### D-31 · Fluxer
 

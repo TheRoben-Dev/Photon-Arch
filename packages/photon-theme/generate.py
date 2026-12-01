@@ -306,7 +306,7 @@ LAUNCHERS = [
     "preferred://filemanager",
     "preferred://browser",
     "applications:org.kde.konsole.desktop",
-    "applications:Nightgrid.desktop",
+    "applications:dev.nightgrid.Nightgrid.desktop",
     "applications:lightcone.desktop",
 ]
 

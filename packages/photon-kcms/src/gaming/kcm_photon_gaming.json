@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Game Mode",
+        "Description": "Start in Game Mode, HDR, resolution and Decky Loader",
+        "Icon": "input-gaming",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "game mode,steam,gamescope,hdr,decky,plugins,resolution,boot",
+    "X-Photon-Section": "gaming",
+    "X-Photon-Order": 10
+}

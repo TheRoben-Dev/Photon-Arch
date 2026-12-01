@@ -159,7 +159,7 @@ Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPl
 - [ ] Music played to `<host>` comes out of the default output, in sync with a second AirPlay speaker in the same group.
 - [ ] Volume from the phone works, and the stream shows as "AirPlay" in Plasma's volume applet.
 - [ ] Screen Mirroring to `<host> Screen` opens in a window (full screen with `AIRPLAY_SCREEN_FULLSCREEN=yes`), with sound, and closes when mirroring stops.
-- [ ] With `AIRPLAY_SCREEN_PIN` set, the phone asks for the PIN once and not again after a reboot.
+- [ ] A new phone is asked for the PIN shown in the AirPlay settings, once, and not again after a reboot. After "Forget", it is asked again.
 - [ ] Both at once: mirroring from one device while another plays music.
 - [ ] After "AirPlay" in the application menu turns a receiver off, it disappears from the phone within a minute.
 - [ ] AirPlay speakers on the network appear as outputs in Plasma's volume applet, and playing to one works.

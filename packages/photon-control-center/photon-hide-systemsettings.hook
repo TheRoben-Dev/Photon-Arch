@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/applications/systemsettings.desktop
+Target = usr/share/applications/org.kde.systemsettings.desktop
+Target = usr/bin/photon-control-center
+
+[Action]
+Description = Hiding System Settings behind Photon Control Center...
+When = PostTransaction
+Exec = /usr/lib/photon/photon-hide-systemsettings

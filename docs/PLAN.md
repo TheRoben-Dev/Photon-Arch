@@ -97,11 +97,38 @@ Decisions are in DECISIONS.md. Other open items:
 - Secure Boot (D-19): both parts built 2026-11-30, `photon-secureboot` on the installed system and a shim on the ISO; neither confirmed on hardware.
 - Whether stable pins Arch to a dated snapshot (D-13).
 
+## Photon system apps (proposed 2026-11-30, waiting on Roben)
+
+Roben (2026-11-30): the OS needs its own versions of the usual system apps, new where it makes sense and reskinned otherwise, starting with dedicated AirPlay settings and an updater that covers OS updates. Decision record: D-21.
+
+**New apps**, in Nightgrid's style, built with Qt 6 QML and Kirigami (Roben, 2026-11-30) on a shared `org.photon.ui` component module. Settings-type tools are System Settings pages, the others standalone apps:
+
+| App | Replaces | What it does | When |
+|---|---|---|---|
+| Photon Update | Discover's update page, D-14's planned view | One list for everything that updates: Arch and `[photon]` packages through pacman, Roben's apps with their release notes, Flatpaks, firmware (fwupd). Shows the channel and lets the user switch it, the snapshot taken before each update, pending migrations, and a one-click "go back to before this update". Tray notifier and an optional schedule. `photon-update` CLI underneath | v0.1 (M9) |
+| AirPlay | `photon-airplay settings` (kdialog prompts) | Receive audio and screen on or off, the name, PIN, who may connect (the parked firewall-scope question becomes a setting), what is connected now, speakers to send to | v0.1 (M9) |
+| Photon Welcome | M9's welcome flow | First login: keyboard and language check, Steam sign-in (Steam's own sign-in window started from a Photon-styled step, which confirms the account, and mentions Ctrl+Alt+Backspace to leave Game Mode; D-27), Apple Music (Cider recommended, paid, from Flathub; Sidra as the free choice; D-30), Game Mode at boot, NVIDIA driver result, app setup (Nightgrid in the tray, Savefile clip folder, Lightcone libraries), AirPlay name, update channel, remote access (SSH: off, or on for the home network, with a key or the password; D-23), and apps for the peripherals it finds (OpenLogi for Logitech, OpenRazer and OpenRGB for Razer, OpenRGB, HeadsetControl, ckb-next, CoolerControl, StreamController; D-26). Controller-friendly so it also works in Game Mode. **Built 2026-11-30** (`photon-welcome`): Steam, Apple Music, peripherals, remote access, computer name and channel; still to add: keyboard and language check, NVIDIA result, app setup | v0.1 (M9) |
+| Game Mode settings | `photon-gamemode boot` and hand-edited files | Boot to Game Mode, default Proton, MangoHud preset, gamescope resolution, refresh and HDR, the Game Mode fallback log | After v0.1 |
+| Windows programs | `photon-winapps`'s kdialog dialog | The same three choices (Bottles, Proton prefix, run once) in a proper window, plus a list of installed Windows programs and prefixes | After v0.1 |
+| App store | Discover | Unchanged: parked until the base system is finished (After v0.1). Photon Update covers updates so the store does not have to | After v0.1 |
+
+**Control Center (D-24, decided by Roben 2026-11-30).** Photon's own settings app replaces KDE System Settings: every setting plus Photon's own, in one Nightgrid-style window. It hosts KDE's settings pages inside its own shell (Photon colours, Breeze shapes) next to Photon's pages (full Nightgrid): Updates and channel (replacing a separate Photon Update app), Network and home network, AirPlay, Remote access, Gaming, Graphics and drivers, Photon apps, Appearance, About. System Settings stays installed but hidden. The AirPlay page built so far moves in as it is. Details in D-24.
+
+**Screenshots: Screening (Roben's app, 2026-11-30).** Screening replaces Spectacle as the system screenshot app, with its own shortcuts (Print region, Shift+Print full screen, Meta+Print window, Ctrl+Print to the clipboard) and capture through KWin. Built into `[photon]` from Screening's own PKGBUILD (`packages/aur-vendored/screening/`) and installed by `photon-desktop`. Spectacle should not be installed; until `plasma-meta` stops pulling it in, its shortcuts are unbound so Print goes to Screening (`packages/photon-integrations/screening/README.md`).
+
+**Reskinned, not replaced** (the theme rework's Kvantum pass, colour scheme and icons, plus per-app defaults):
+- Full reskin (Qt Widgets apps, Kvantum restyles them completely): Dolphin, Konsole (profile done), Kate, Ark, Gwenview, Okular, KCalc, Haruna's widget parts.
+- Colours and controls only, not a full reskin (QML/Kirigami apps get Kvantum only through qqc2-desktop-style; Kirigami's cards, headers and list delegates keep Breeze shapes with Photon colours): System Settings, Discover (kept for browsing Flatpaks until the store), System Monitor.
+- Plasma login and lock screen: themed by `photon-theme`. Firefox gets a Photon colour theme through its policies file. Steam is left as it is.
+- Icons: folders and a handful of apps are redrawn so far; the rest are Breeze.
+
+**Where they show up.** AirPlay and Game Mode settings are pages in System Settings; Photon Update and Welcome have their own menu entries. Photon Update and AirPlay are also reachable from the panel: the update notifier, and AirPlay in the audio and screen-sharing applets where Plasma allows it. In Game Mode, Photon Update and Game Mode settings are added to Steam like Roben's apps.
+
 ## After v0.1
 
 Not started, and not to be started before a finished working system exists (Roben, 2026-11-29).
 
-- **App store with a Nightgrid front end.** A custom store that installs from the usual sources: the pacman repos (Arch and `[photon]`) and Flatpak. No AUR. Sketch from the discussion, to be checked when the work starts: a Tauri + Svelte front end on Nightgrid's design system, a Rust back end over PackageKit (D-Bus), libflatpak and AppStream metadata. It could later take over the System Update view (D-14). To verify first: the state of PackageKit's pacman backend on Arch, and how its transactions interact with the snapshot and migration hooks.
+- **App store with a Nightgrid front end.** A custom store that installs from the usual sources: the pacman repos (Arch and `[photon]`) and Flatpak. No AUR. Sketch from the discussion, to be checked when the work starts: a Tauri + Svelte front end on Nightgrid's design system, a Rust back end over PackageKit (D-Bus), libflatpak and AppStream metadata. Updates are covered by Photon Update (D-21), so the store only has to install and browse. To verify first: the state of PackageKit's pacman backend on Arch, and how its transactions interact with the snapshot and migration hooks.
 
 ## Definition of done for v0.1
 

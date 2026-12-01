@@ -1,6 +1,6 @@
 # aur-vendored
 
-AUR packages the distro depends on: copied here at a pinned AUR commit, built in CI and signed into `[photon]`, so an installed system never needs the AUR or an AUR helper for them.
+AUR packages (and app PKGBUILDs from their own repositories) the distro depends on: copied here at a pinned AUR commit, built in CI and signed into `[photon]`, so an installed system never needs the AUR or an AUR helper for them.
 
 | Package | Why | Upstream |
 |---|---|---|
@@ -9,6 +9,7 @@ AUR packages the distro depends on: copied here at a pinned AUR commit, built in
 | `gamescope-session-cachyos` | The Game Mode session (D-06). From CachyOS's package repository, not the AUR, and **modified**: see its `PKGBUILD` header and `photon.patch` | <https://github.com/CachyOS/gamescope-session> |
 | `uxplay` | AirPlay screen mirroring receiver (D-08). Not in the Arch repositories (checked 2026-11-29). **Modified**: epoch removed | <https://github.com/FDH2/UxPlay> |
 | `proton-ge-custom-bin` | The system Proton (D-20): GE-Proton's release archive, installed where Steam and umu find it. **Modified**: see its `PKGBUILD` header | <https://github.com/GloriousEggroll/proton-ge-custom> |
+| `screening` | The system screenshot app, Roben's own (not in Arch or the AUR). Screening's own `linux/packaging/arch/PKGBUILD`, unmodified | <https://github.com/TheRoben-Dev/Screening> |
 | `zen-browser-bin` | The web browser (D-29): Zen's official release archive. Unmodified | <https://github.com/zen-browser/desktop> |
 | `fluxer` | Chat and voice (D-31). Not from the AUR: Fluxer's own signed Arch package, verified and repacked, so Fluxer's repository is never configured on a user's system (D-32) | <https://github.com/fluxerapp/fluxer> |
 | `decky-loader` | Plugins in Game Mode (D-33). Not from the AUR (outdated there): upstream's release binary with Photon's unit | <https://github.com/SteamDeckHomebrew/decky-loader> |

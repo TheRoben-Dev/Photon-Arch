@@ -11,16 +11,18 @@ arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('bash' 'coreutils' 'grep' 'systemd' 'shairport-sync' 'nqptp' 'uxplay' 'avahi'
-         'pipewire' 'pipewire-pulse' 'pipewire-zeroconf' 'firewalld' 'kdialog')
+         'pipewire' 'pipewire-pulse' 'pipewire-zeroconf' 'firewalld' 'kdialog' 'python' 'libpulse')
 source=('airplay.conf' 'photon-airplay' 'photon-airplay-audio.service' 'photon-airplay-screen.service'
         'photon-airplay-send.service' 'photon-airplay-firewall.service' 'photon-airplay.xml'
-        '50-photon-raop-discover.conf' 'photon-airplay.desktop' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        '50-photon-raop-discover.conf' 'photon-airplay.desktop' 'LICENSE'
+        'photon-airplay-speakers' 'photon-airplay-send-watch.service')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 airplay.conf "$pkgdir/usr/share/photon/defaults/airplay.conf"
   install -Dm755 photon-airplay "$pkgdir/usr/bin/photon-airplay"
+  install -Dm755 photon-airplay-speakers "$pkgdir/usr/lib/photon/photon-airplay-speakers"
   install -Dm644 photon-airplay.desktop "$pkgdir/usr/share/applications/photon-airplay.desktop"
   install -Dm644 photon-airplay.xml "$pkgdir/usr/lib/firewalld/services/photon-airplay.xml"
   install -Dm644 50-photon-raop-discover.conf "$pkgdir/usr/share/pipewire/pipewire.conf.d/50-photon-raop-discover.conf"
@@ -31,9 +33,11 @@ package() {
   # (ExecCondition) before it starts, so they are switched off there and not
   # with systemctl.
   local u=$pkgdir/usr/lib/systemd/user
-  install -Dm644 -t "$u" photon-airplay-audio.service photon-airplay-screen.service photon-airplay-send.service
+  install -Dm644 -t "$u" photon-airplay-audio.service photon-airplay-screen.service photon-airplay-send.service \
+    photon-airplay-send-watch.service
   install -d "$u/default.target.wants" "$u/graphical-session.target.wants" "$u/pipewire.service.wants"
   ln -s ../photon-airplay-audio.service "$u/default.target.wants/photon-airplay-audio.service"
   ln -s ../photon-airplay-screen.service "$u/graphical-session.target.wants/photon-airplay-screen.service"
   ln -s ../photon-airplay-send.service "$u/pipewire.service.wants/photon-airplay-send.service"
+  ln -s ../photon-airplay-send-watch.service "$u/default.target.wants/photon-airplay-send-watch.service"
 }

@@ -1,0 +1,10 @@
+# Installed as /etc/xdg/autostart/org.photon.Welcome.desktop: opens Photon
+# Welcome at login until it is finished (~/.config/photon/welcome-done).
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Exec=photon-welcome --first-run
+Icon=start-here
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Photon apps
+Comment=Games, ROMs and actions from Nightgrid, Lightcone, Savefile, Luma Modman and Scanline
+Icon=nightgrid
+Type=Service
+X-KDE-ServiceTypes=Plasma/Runner
+X-KDE-PluginInfo-Name=photon-apps
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-API-Minimum-Version=2.0
+X-Plasma-DBusRunner-Service=org.photon.krunner
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=3

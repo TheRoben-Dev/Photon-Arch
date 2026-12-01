@@ -36,6 +36,14 @@ depends=(
   # Roben's apps (packages/*-bin) and a stock player for opening media files,
   # until Lightcone can be handed a file (docs/upstream-requests/lightcone.md)
   'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'
+  # The apps built into Plasma: search, shortcuts, menus, update notes
+  'photon-integrations'
+  # Photon's own system apps and System Settings pages (D-21)
+  'photon-kcms' 'photon-control-center' 'photon-welcome'
+  # Screenshots: Screening (Roben's app, built into [photon]) instead of
+  # Spectacle; tesseract for its Capture Text
+  'screening' 'tesseract'
+  'photon-peripherals'
   # Idle Node and Wake-on-LAN (D-34)
   'photon-idle'
   # AirPlay: receive audio and screen mirroring, send to speakers
@@ -49,7 +57,7 @@ depends=(
   # Fonts
   'noto-fonts' 'noto-fonts-emoji' 'ttf-jetbrains-mono'
   # Base tools
-  'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
+  'xdg-desktop-portal' 'xdg-desktop-portal-kde' 'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
 )
 source=('providers.txt' 'mimeapps.list' 'LICENSE')
 sha256sums=('SKIP' 'SKIP' 'SKIP')

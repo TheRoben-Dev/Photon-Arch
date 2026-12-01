@@ -31,6 +31,18 @@ for pkg in "${PACKAGES[@]}"; do
   msg "$pkg"
   cp -r "$ROOT/packages/$pkg" "$work/$pkg"
   cp "$ROOT/LICENSE" "$work/$pkg/LICENSE"
+  # photon-ui generates its QML tokens from the theme's copy of Nightgrid's tokens.
+  if [[ $pkg == photon-ui ]]; then
+    cp "$ROOT/packages/photon-theme/tokens.json" "$work/$pkg/tokens.json"
+    tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/qml.tar" qml
+  fi
+  # Compiled packages (photon-kcms) need their build tools; the others have none.
+  mapfile -t mdeps < <(cd "$ROOT/packages/$pkg" && PHOTON_PKGVER="$pkgver" bash -c 'source PKGBUILD >/dev/null 2>&1; printf "%s\n" "${makedepends[@]}"' | sed '/^$/d')
+  if (( ${#mdeps[@]} )); then
+    echo "-- makedepends: ${mdeps[*]}"
+    pacman -S --needed --noconfirm "${mdeps[@]}" >/dev/null || die "could not install makedepends for $pkg"
+  fi
+  [[ $pkg == photon-kcms || $pkg == photon-control-center || $pkg == photon-welcome ]] && tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/src.tar" src
   if [[ $pkg == photon-migrate ]]; then
     if [[ ${PHOTON_CI_TEST_MIGRATION:-0} == 1 ]]; then
       cat > "$work/$pkg/migrations/system/9999-ci-test.sh" <<'M'
@@ -46,7 +58,7 @@ M
   chown -R "$user" "$work/$pkg"
   (
     cd "$work/$pkg"
-    # -d: the packages depend on each other and have no build dependencies.
+    # -d: the packages depend on each other; build tools were installed above.
     runuser -u "$user" -- env PHOTON_PKGVER="$pkgver" PHOTON_BUILD_ID="$build_id" \
       PKGDEST="$work/dest" PKGEXT=.pkg.tar.zst makepkg --force --nodeps --noconfirm --nosign
     echo "-- namcap PKGBUILD"

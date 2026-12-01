@@ -8,7 +8,7 @@
   <description>
     <p>Agentless desktop app for managing a homelab over SSH: terminals, files, Docker, monitoring, services and tunnels.</p>
   </description>
-  <launchable type="desktop-id">Nightgrid.desktop</launchable>
+  <launchable type="desktop-id">dev.nightgrid.Nightgrid.desktop</launchable>
   <url type="homepage">https://github.com/TheRoben-Dev/Nightgrid</url>
   <developer id="dev.nightgrid"><name>TheRoben</name></developer>
   <categories><category>Development</category><category>System</category></categories>

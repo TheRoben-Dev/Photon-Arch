@@ -1,0 +1,203 @@
+#!/usr/bin/python3
+"""Peripherals Photon recognises, and the open-source app it offers for each.
+
+  photon-peripherals detect [--json]   connected devices that have an app, and whether it is installed
+  photon-peripherals notify            offer the app for each new one (desktop notification)
+  photon-peripherals install ID        install the app for one entry (asks for the password)
+  photon-peripherals dismiss ID        never offer this one again
+  photon-peripherals undismiss ID
+
+The list is /usr/share/photon/peripherals.json. Devices are read from sysfs:
+USB devices, and HID devices on any bus (Bluetooth too). Nothing leaves the
+computer. Photon Welcome and Control Center use `detect --json`; a user
+service runs `notify` at each login and when a matching device is plugged in.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CATALOG = Path(os.environ.get("PHOTON_PERIPHERALS", "/usr/share/photon/peripherals.json"))
+SYSFS = Path(os.environ.get("PHOTON_SYSFS", "/sys"))
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "photon/peripherals.json"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "photon-peripherals-offered"
+
+
+def read(p):
+    try:
+        return p.read_text().strip()
+    except OSError:
+        return ""
+
+
+def devices():
+    """[(vendor, product, name, bus)] for USB devices and HID devices."""
+    out = set()
+    for d in (SYSFS / "bus/usb/devices").glob("*"):
+        v, p = read(d / "idVendor").lower(), read(d / "idProduct").lower()
+        if v and p:
+            name = " ".join(x for x in (read(d / "manufacturer"), read(d / "product")) if x)
+            out.add((v, p, name, "usb"))
+    # HID devices: "BBBB:VVVV:PPPP.NNNN"; bus 0005 is Bluetooth.
+    for d in (SYSFS / "bus/hid/devices").glob("*"):
+        m = re.match(r"([0-9A-F]{4}):([0-9A-F]{4}):([0-9A-F]{4})\.", d.name)
+        if not m:
+            continue
+        uevent = read(d / "uevent")
+        name = next((l.split("=", 1)[1] for l in uevent.splitlines() if l.startswith("HID_NAME=")), "")
+        bus = "bluetooth" if m.group(1) == "0005" else "usb" if m.group(1) == "0003" else "other"
+        out.add((m.group(2).lower(), m.group(3).lower(), name, bus))
+    return sorted(out)
+
+
+def matches(entry, dev):
+    v, p, name, _bus = dev
+    skip = entry.get("skipNames")
+    if skip and re.search(skip, name):
+        return False
+    for m in entry["match"]:
+        if m["vendor"] != v:
+            continue
+        if "products" in m and p not in m["products"]:
+            continue
+        if "names" in m and not re.search(m["names"], name):
+            continue
+        return True
+    return False
+
+
+def installed(entry):
+    inst = entry["install"]
+    if "pacman" in inst:
+        return shutil.which("pacman") is not None and subprocess.run(
+            ["pacman", "-Q", *inst["pacman"]], capture_output=True).returncode == 0
+    if "flatpak" in inst:
+        return shutil.which("flatpak") is not None and subprocess.run(
+            ["flatpak", "info", inst["flatpak"]], capture_output=True).returncode == 0
+    return False
+
+
+def load_state():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {"dismissed": []}
+
+
+def save_state(st):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, indent=2) + "\n")
+    tmp.replace(STATE)
+
+
+def detect():
+    catalog = json.loads(CATALOG.read_text())["entries"]
+    devs = devices()
+    dismissed = set(load_state().get("dismissed", []))
+    found = []
+    for e in catalog:
+        hits = [d for d in devs if matches(e, d)]
+        if hits:
+            found.append({
+                "id": e["id"], "brand": e["brand"], "app": e["app"], "summary": e["summary"],
+                "install": e["install"], "note": e.get("note", ""), "desktop": e.get("desktop", ""),
+                "devices": [{"vendor": v, "product": p, "name": n, "bus": b} for v, p, n, b in hits],
+                "installed": installed(e), "dismissed": e["id"] in dismissed,
+            })
+    return found
+
+
+def entry(eid):
+    for e in json.loads(CATALOG.read_text())["entries"]:
+        if e["id"] == eid:
+            return e
+    sys.exit(f"photon-peripherals: no entry '{eid}'")
+
+
+def install(eid):
+    e = entry(eid)
+    inst = e["install"]
+    if "pacman" in inst:
+        cmd = ["pkexec", "pacman", "-S", "--needed", "--noconfirm", *inst["pacman"]]
+    else:
+        cmd = ["flatpak", "install", "--user", "-y", "flathub", inst["flatpak"]]
+    # In a terminal window, so the download and any question are visible.
+    if shutil.which("konsole") and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        return subprocess.run(["konsole", "--hold", "-e", *cmd]).returncode
+    return subprocess.run(cmd).returncode
+
+
+def wait_for_notifications(seconds=120):
+    """Started at login or by a plugged-in device, possibly before Plasma's notification server."""
+    import time
+    for _ in range(seconds // 2):
+        r = subprocess.run(["busctl", "--user", "status", "org.freedesktop.Notifications"], capture_output=True)
+        if r.returncode == 0:
+            return True
+        time.sleep(2)
+    return False
+
+
+def notify():
+    if not shutil.which("notify-send") or not any(
+            not f["installed"] and not f["dismissed"] for f in detect()):
+        return 0
+    if not wait_for_notifications():
+        return 0
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    for f in detect():
+        offered = RUNTIME / f["id"]
+        if f["installed"] or f["dismissed"] or offered.exists():
+            continue
+        offered.touch()  # once per login session; "Not now" asks again next time
+        names = ", ".join(sorted({d["name"] for d in f["devices"] if d["name"]})) or f["brand"]
+        body = f"{names}\n\n{f['app']}: {f['summary']}" + (f"\n{f['note']}" if f["note"] else "")
+        r = subprocess.run(
+            ["notify-send", "--app-name=Photon", "--icon=input-gaming", "--wait",
+             "--action=install=Install " + f["app"], "--action=later=Not now", "--action=never=Don't ask again",
+             f"{f['brand']} device connected", body],
+            capture_output=True, text=True)
+        choice = r.stdout.strip()
+        if choice == "install":
+            install(f["id"])
+        elif choice == "never":
+            st = load_state()
+            st.setdefault("dismissed", []).append(f["id"])
+            save_state(st)
+    return 0
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "detect"
+    if cmd == "detect":
+        found = detect()
+        if "--json" in argv:
+            print(json.dumps(found))
+        else:
+            for f in found:
+                state = "installed" if f["installed"] else "dismissed" if f["dismissed"] else "not installed"
+                devs = "; ".join(f"{d['vendor']}:{d['product']} {d['name']} ({d['bus']})" for d in f["devices"])
+                print(f"{f['brand']}: {f['app']} ({state})\n  {devs}")
+        return 0
+    if cmd == "notify":
+        return notify()
+    if cmd in ("install", "dismiss", "undismiss") and len(argv) == 3:
+        if cmd == "install":
+            return install(argv[2])
+        entry(argv[2])
+        st = load_state()
+        ids = set(st.get("dismissed", []))
+        ids.add(argv[2]) if cmd == "dismiss" else ids.discard(argv[2])
+        st["dismissed"] = sorted(ids)
+        save_state(st)
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

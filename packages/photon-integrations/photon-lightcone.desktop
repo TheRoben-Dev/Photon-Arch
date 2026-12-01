@@ -1,0 +1,10 @@
+# Default global shortcut, registered by kglobalaccel from this directory.
+# Changeable in System Settings > Keyboard > Shortcuts.
+[Desktop Entry]
+Type=Application
+Name=Lightcone
+Comment=Media hub
+Icon=lightcone
+Exec=lightcone-app
+NoDisplay=true
+X-KDE-Shortcuts=Meta+Alt+L

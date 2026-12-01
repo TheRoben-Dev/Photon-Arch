@@ -1,0 +1,81 @@
+#!/usr/bin/bash
+# photon-app-updates: "Nightgrid 1.28.0 installed" notifications.
+#
+#   record   (root, pacman hook) append "<epoch> <pkg> <version>" for each
+#            target on stdin to the log; keeps the last 50 lines
+#   notify   (user, photon-app-updates.service) one notification per entry
+#            this user has not seen; on a user's first run, marks everything
+#            seen without notifying
+#
+# The apps' own updaters are hidden for packaged installs, so this is where
+# a user learns that an app changed, with a link to its release notes.
+set -uo pipefail
+LOG=${PHOTON_APP_UPDATES_LOG:-/var/lib/photon/app-updates}
+
+notes_url() {
+  case $1 in
+    nightgrid-bin) echo "https://github.com/TheRoben-Dev/Nightgrid/releases/tag/v$2" ;;
+    lightcone-bin) echo "https://github.com/TheRoben-Dev/Lightcone/releases" ;;
+    savefile-bin) echo "https://github.com/TheRoben-Dev/Cnema-releases/releases/tag/v$2" ;;
+    luma-modman-bin) echo "https://github.com/TheRoben-Dev/Luma-Modman/releases/tag/v$2" ;;
+    scanline-bin) echo "https://github.com/TheRoben-Dev/Scanline/releases/tag/v$2" ;;
+  esac
+}
+app_name() {
+  case $1 in
+    nightgrid-bin) echo Nightgrid ;; lightcone-bin) echo Lightcone ;; savefile-bin) echo Savefile ;;
+    luma-modman-bin) echo "Luma Modman" ;; scanline-bin) echo Scanline ;; *) echo "$1" ;;
+  esac
+}
+app_icon() {
+  case $1 in luma-modman-bin) echo luma-modman ;; *) echo "${1%-bin}" ;; esac
+}
+
+record() {
+  local pkg ver now
+  now=$(date +%s)
+  mkdir -p "$(dirname "$LOG")"
+  while IFS= read -r pkg; do
+    [[ -n $pkg ]] || continue
+    # pacman -Q gives "<name> <pkgver>-<pkgrel>"; keep the upstream version.
+    ver=$(pacman -Q "$pkg" 2>/dev/null | awk '{ print $2 }') || continue
+    [[ -n $ver ]] || continue
+    ver=${ver%-*}; ver=${ver#*:}
+    printf '%s %s %s\n' "$now" "$pkg" "$ver" >> "$LOG"
+  done
+  if [[ -f $LOG ]]; then
+    tail -n 50 "$LOG" > "$LOG.new" && mv -f "$LOG.new" "$LOG" && chmod 644 "$LOG"
+  fi
+}
+
+notify() {
+  local state seen line ts pkg ver url name
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/photon
+  seen=$state/app-updates.seen
+  mkdir -p "$state"
+  [[ -f $LOG ]] || exit 0
+  if [[ ! -f $seen ]]; then
+    cp "$LOG" "$seen"; exit 0
+  fi
+  # No notification server (Game Mode, or Plasma not up yet): leave the
+  # entries unseen for the next run.
+  busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 || exit 0
+  while IFS= read -r line; do
+    grep -qxF -- "$line" "$seen" && continue
+    read -r ts pkg ver <<<"$line"
+    printf '%s\n' "$line" >> "$seen"
+    name=$(app_name "$pkg"); url=$(notes_url "$pkg" "$ver")
+    (
+      choice=$(timeout 1800 notify-send -a Photon -i "$(app_icon "$pkg")" \
+        --action=notes="What's new" "$name updated" "Version $ver is installed." 2>/dev/null)
+      [[ $choice == notes && -n $url ]] && xdg-open "$url" >/dev/null 2>&1
+    ) &
+  done < "$LOG"
+  wait
+}
+
+case ${1:-} in
+  record) record ;;
+  notify) notify ;;
+  *) echo "usage: photon-app-updates record|notify" >&2; exit 2 ;;
+esac

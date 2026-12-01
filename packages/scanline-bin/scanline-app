@@ -1,3 +1,0 @@
-#!/bin/sh
-# Scanline, the graphical app. "scanline-app -- --windowed" runs it in a window.
-exec /opt/scanline/Scanline.x86_64 "$@"

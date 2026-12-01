@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Name": "AirPlay",
+        "Description": "Use this computer as an AirPlay speaker and screen, and play to AirPlay speakers",
+        "Icon": "preferences-desktop-sound",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "AirPlay,Apple,iPhone,iPad,Mac,speaker,screen mirroring,shairport,UxPlay,stream",
+    "X-KDE-System-Settings-Parent-Category": "audio-and-video",
+    "X-KDE-Weight": 60,
+    "X-Photon-Section": "airplay",
+    "X-Photon-Order": 10
+}

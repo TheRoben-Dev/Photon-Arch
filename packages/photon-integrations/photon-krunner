@@ -1,0 +1,343 @@
+#!/usr/bin/python3
+"""Photon KRunner runner: games, ROMs and actions from Roben's apps.
+
+A KRunner D-Bus runner (org.kde.krunner1). D-Bus starts it on the first
+query; it exits after IDLE_SECS without one. Results come from each app's own
+command line, cached and refreshed in a background thread so a query never
+waits on an app:
+
+  nightgrid hosts --json  Nightgrid's saved hosts -> that host's terminal, or its files
+  luma games --json   Luma Modman's detected games -> play (Steam), or that game's mods (luma open)
+  scanline library    Scanline's library            -> play through Scanline
+  fixed actions       open each app, Savefile clip controls
+
+An app that is not installed is skipped. Nothing here writes anywhere.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+
+import dbus
+import dbus.service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+BUS_NAME = "org.photon.krunner"
+OBJ_PATH = "/runner"
+IFACE = "org.kde.krunner1"
+IDLE_SECS = 600
+REFRESH_SECS = 120
+CLI_TIMEOUT = 60
+MIN_LETTERS = 3
+
+# KRunner match types (KRunner::QueryMatch::Type)
+EXACT, POSSIBLE = 100, 30
+
+
+def run(*cmd, wait=False):
+    """Start a command detached from the runner."""
+    if wait:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=CLI_TIMEOUT)
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    return None
+
+
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+# Fixed entries: (id, words to match, text, subtext, icon, command)
+FIXED = [
+    ("app:nightgrid", "nightgrid homelab ssh hosts", "Nightgrid", "Homelab command center", "nightgrid", ["nightgrid"]),
+    ("app:lightcone", "lightcone media movies music player", "Lightcone", "Media hub", "lightcone", ["lightcone-app"]),
+    ("app:savefile", "savefile clips recorder", "Savefile", "Clips and recordings", "savefile", ["savefile"]),
+    ("app:luma", "luma modman mods", "Luma Modman", "Mod manager", "luma-modman", ["luma-modman"]),
+    ("app:scanline", "scanline emulators roms retro", "Scanline", "Emulator frontend", "scanline", ["scanline-app"]),
+    ("sf:save", "savefile save clip", "Save clip", "Savefile: save the last moments", "savefile", ["savefile", "--save-clip"]),
+    ("sf:bookmark", "savefile bookmark", "Bookmark this moment", "Savefile", "savefile", ["savefile", "--bookmark"]),
+    ("sf:session", "savefile session record start stop", "Start or stop a session", "Savefile", "savefile", ["savefile", "--toggle-session"]),
+    ("sf:clipping", "savefile clipping on off toggle", "Turn clipping on or off", "Savefile", "savefile", ["savefile", "--toggle-clipping"]),
+]
+
+ACTIONS = [
+    ("ng-files", "Files in Nightgrid", "folder-remote"),
+    ("luma", "Open in Luma Modman", "luma-modman"),
+    ("sf-trim", "Trim in Savefile", "edit-cut"),
+    ("sf-folder", "Show in folder", "folder-open"),
+]
+
+SAVEFILE_STATUS_SECS = 5
+
+
+def savefile_status():
+    """Savefile 0.55+: `savefile status --json` asks the running copy, never starts it."""
+    try:
+        r = run("savefile", "status", "--json", wait=True)
+        if r.returncode == 0:
+            st = json.loads(r.stdout or "{}")
+            return st if isinstance(st, dict) else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return {}
+
+
+def savefile_entries(st, base):
+    """The Savefile entries, worded from its live status when it is running."""
+    if not st.get("running"):
+        return base
+    out = []
+    session = st.get("session") or {}
+    for mid, words, text, sub, icon, cmd in base:
+        if mid == "sf:clipping":
+            secs = st.get("bufferSeconds")
+            sub = (f"Clipping is on, keeping the last {secs} s" if st.get("clipping") and secs
+                   else "Clipping is on" if st.get("clipping") else "Clipping is off")
+            text = "Turn clipping off" if st.get("clipping") else "Turn clipping on"
+        elif mid == "sf:session":
+            if session.get("active"):
+                n = session.get("bookmarks") or 0
+                text = "Stop the session"
+                sub = f"Savefile: recording, {n} bookmark{'s' if n != 1 else ''}"
+            else:
+                text = "Start a session"
+        out.append((mid, words, text, sub, icon, cmd))
+    last = st.get("lastClip") or {}
+    if last.get("path"):
+        secs = last.get("seconds")
+        sub = f"Savefile: {os.path.basename(last['path'])}" + (f", {round(secs)} s" if secs else "")
+        out.append(("sf:last", "savefile last clip play replay", "Play last clip", sub, "savefile",
+                    ["savefile", last["path"]]))
+    return out
+
+
+def parse_luma(text):
+    """`luma games --json` (0.26+): [(key, title, steam app id or None)]. Older
+    Luma printed '<key> <title>' lines with details indented below."""
+    try:
+        data = json.loads(text)
+        return [(g["key"], g.get("title") or g["key"],
+                 str(g["appId"]) if g.get("store") == "steam" and g.get("appId") else None)
+                for g in data if isinstance(g, dict) and g.get("key")]
+    except ValueError:
+        pass
+    games = []
+    for line in text.splitlines():
+        if not line or line[0].isspace():
+            continue
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            key = parts[0]
+            games.append((key, parts[1].strip(), key.split(":", 1)[1] if key.startswith("steam:") else None))
+    return games
+
+
+SCANLINE_LINE = re.compile(r"^(\S+)\s+(.*?)(?:\s+\+\d+ (?:update|DLC))*\s+\[[^\]]*\]\s*$")
+
+
+def parse_nightgrid(text):
+    """`nightgrid hosts --json` (1.28+): [(id, name, address)]."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    return [(str(h["id"]), h.get("name") or h.get("address") or str(h["id"]), h.get("address") or "")
+            for h in data if isinstance(h, dict) and h.get("id") is not None]
+
+
+def parse_scanline(text):
+    """`scanline library`: '<game-id> <title>[ +N update][ +N DLC]  [source]'."""
+    games = []
+    for line in text.splitlines():
+        m = SCANLINE_LINE.match(line)
+        if m:
+            games.append((m.group(1), m.group(2).strip()))
+    return games
+
+
+class Cache:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.luma = []
+        self.scanline = []
+        self.nightgrid = []
+        self.stamp = 0.0
+        self.busy = False
+        self.savefile = {}
+        self.sf_stamp = 0.0
+        self.sf_busy = False
+
+    def refresh_savefile(self):
+        with self.lock:
+            if self.sf_busy or time.monotonic() - self.sf_stamp < SAVEFILE_STATUS_SECS or not have("savefile"):
+                return
+            self.sf_busy = True
+
+        def work():
+            st = savefile_status()
+            with self.lock:
+                self.savefile, self.sf_stamp, self.sf_busy = st, time.monotonic(), False
+        threading.Thread(target=work, daemon=True).start()
+
+    def refresh_if_old(self):
+        with self.lock:
+            if self.busy or time.monotonic() - self.stamp < REFRESH_SECS:
+                return
+            self.busy = True
+        threading.Thread(target=self._refresh, daemon=True).start()
+
+    def _refresh(self):
+        luma, scanline, nightgrid = [], [], []
+        try:
+            if have("nightgrid"):
+                r = run("nightgrid", "hosts", "--json", wait=True)
+                if r.returncode == 0:
+                    nightgrid = parse_nightgrid(r.stdout)
+            if have("luma"):
+                r = run("luma", "games", "--json", wait=True)
+                if r.returncode != 0:
+                    r = run("luma", "games", wait=True)
+                if r.returncode == 0:
+                    luma = parse_luma(r.stdout)
+            if have("scanline"):
+                r = run("scanline", "library", wait=True)
+                if r.returncode == 0:
+                    scanline = parse_scanline(r.stdout)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        with self.lock:
+            self.luma, self.scanline, self.nightgrid = luma, scanline, nightgrid
+            self.stamp = time.monotonic()
+            self.busy = False
+
+
+def score(query, text):
+    t = text.lower()
+    if t == query:
+        return EXACT, 1.0
+    if t.startswith(query):
+        return POSSIBLE, 0.9
+    if query in t:
+        return POSSIBLE, 0.7
+    return None
+
+
+class Runner(dbus.service.Object):
+    def __init__(self, bus, loop):
+        super().__init__(dbus.service.BusName(BUS_NAME, bus), OBJ_PATH)
+        self.loop = loop
+        self.cache = Cache()
+        self.last = time.monotonic()
+        self.cache.refresh_if_old()
+        GLib.timeout_add_seconds(60, self._idle_check)
+
+    def _idle_check(self):
+        if time.monotonic() - self.last > IDLE_SECS:
+            self.loop.quit()
+            return False
+        return True
+
+    def entries(self, sf):
+        app = [e for e in FIXED if not e[0].startswith("sf:")]
+        return app + savefile_entries(sf, [e for e in FIXED if e[0].startswith("sf:")])
+
+    @dbus.service.method(IFACE, out_signature="a(sss)")
+    def Actions(self):
+        return ACTIONS
+
+    @dbus.service.method(IFACE, in_signature="s", out_signature="a(sssida{sv})")
+    def Match(self, query):
+        self.last = time.monotonic()
+        q = query.strip().lower()
+        if len(q) < MIN_LETTERS:
+            return []
+        self.cache.refresh_if_old()
+        self.cache.refresh_savefile()
+        with self.cache.lock:
+            sf = dict(self.cache.savefile)
+        out = []
+        for mid, words, text, sub, icon, cmd in self.entries(sf):
+            if not have(cmd[0]):
+                continue
+            hit = score(q, text) or (q in words and (POSSIBLE, 0.6)) or None
+            if hit:
+                props = {"subtext": sub}
+                if mid == "sf:last":
+                    props["actions"] = dbus.Array(["sf-trim", "sf-folder"], signature="s")
+                out.append((mid, text, icon, hit[0], hit[1], props))
+        with self.cache.lock:
+            luma, scanline = list(self.cache.luma), list(self.cache.scanline)
+            hosts = list(self.cache.nightgrid)
+        # "ng proxmox" or "ssh proxmox" narrows to Nightgrid hosts
+        hq = q.split(None, 1)[1] if q.split(None, 1)[0] in ("ng", "ssh") and " " in q else q
+        for hid, name, addr in hosts:
+            hit = score(hq, name) or (addr and score(hq, addr.lower()))
+            if hit:
+                out.append((f"ng:{hid}", name, "nightgrid", hit[0], hit[1] * 0.95,
+                            {"subtext": f"Terminal on {addr or name} in Nightgrid",
+                             "actions": dbus.Array(["ng-files"], signature="s")}))
+        for key, title, appid in luma:
+            hit = score(q, title)
+            if hit:
+                props = {"subtext": "Play" if appid else "Mods in Luma Modman",
+                         "actions": dbus.Array(["luma"], signature="s")}
+                out.append((f"luma:{key}", title, "luma-modman", hit[0], hit[1] * 0.95, props))
+        for gid, title in scanline:
+            hit = score(q, title)
+            if hit:
+                out.append((f"scanline:{gid}", title, "scanline", hit[0], hit[1] * 0.95,
+                            {"subtext": "Play in Scanline"}))
+        return dbus.Array(out[:20], signature="(sssida{sv})")
+
+    @dbus.service.method(IFACE, in_signature="ss")
+    def Run(self, match_id, action_id):
+        self.last = time.monotonic()
+        kind, _, rest = match_id.partition(":")
+        if kind in ("app", "sf"):
+            with self.cache.lock:
+                sf = dict(self.cache.savefile)
+            for mid, _w, _t, _s, _i, cmd in self.entries(sf):
+                if mid != match_id:
+                    continue
+                if mid == "sf:last" and action_id == "sf-trim":
+                    run("savefile", "--edit", cmd[1])
+                elif mid == "sf:last" and action_id == "sf-folder":
+                    run("dbus-send", "--session", "--dest=org.freedesktop.FileManager1", "--type=method_call",
+                        "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
+                        f"array:string:file://{cmd[1]}", "string:")
+                else:
+                    run(*cmd)
+        elif kind == "luma":
+            with self.cache.lock:
+                appid = next((a for k, _t, a in self.cache.luma if k == rest), None)
+            if action_id == "luma" or not appid:
+                run("luma", "open", rest)  # that game's mod page (0.26+)
+            else:
+                run("steam", f"steam://rungameid/{appid}")
+        elif kind == "scanline":
+            run("scanline", "launch", rest)
+        elif kind == "ng":
+            view = "files" if action_id == "ng-files" else "terminal"
+            run("nightgrid", f"nightgrid://host/{rest}/{view}")
+
+    @dbus.service.method(IFACE)
+    def Teardown(self):
+        self.last = time.monotonic()
+
+
+def main():
+    DBusGMainLoop(set_as_default=True)
+    loop = GLib.MainLoop()
+    bus = dbus.SessionBus()
+    if bus.name_has_owner(BUS_NAME):
+        return
+    Runner(bus, loop)
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

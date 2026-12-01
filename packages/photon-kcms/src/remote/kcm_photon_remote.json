@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Remote access (SSH)",
+        "Description": "Log in to this computer from your other devices over SSH",
+        "Icon": "network-server",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "ssh,openssh,remote,login,key,terminal,sshd",
+    "X-Photon-Section": "remote",
+    "X-Photon-Order": 10
+}

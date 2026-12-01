@@ -4,6 +4,15 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Control Center and Welcome (2026-11-30)
+
+- New app `photon-welcome`, opened at the first login until it is finished: Steam sign-in in Steam's own window, pointing to its QR code, with Start in Game Mode (D-27); Apple Music with Cider recommended and Sidra free (D-30); apps for the peripherals plugged in (D-26); remote access over SSH (D-23); the computer's name and the update channel. It stays in the menu as Welcome.
+- New app `photon-control-center` (D-24): one settings window with every KDE settings page and Photon's own, in Photon's sections (Updates, Network, Devices, AirPlay, Remote access, Gaming, Power, Apps, Appearance, System, About), with search and an overview of updates, network, AirPlay, SSH, Game Mode and Idle Node. KDE System Settings stays installed but is hidden from the menu.
+- New Photon pages: Updates and channel (`photon-update`: what is waiting, install, switch channel, recent changes), Remote access (SSH), Game Mode, Idle Node and Wake-on-LAN, Peripherals, Home network, Graphics and drivers, Photon apps and About (with "Copy report").
+- "AirPlay" in the menu opens the AirPlay page in Control Center.
+- Spectacle's shortcut stopgap (`/etc/xdg/kglobalshortcutsrc`) is gone: the desktop no longer installs Spectacle, so Print is Screening's alone.
+- Fix: the panel's Nightgrid pin, its AppStream entry and the VM test pointed at `Nightgrid.desktop`, which 1.28.0's package no longer ships.
+
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
 - Game Mode output mode is a setting: `photon-gamemode output auto|native|WIDTHxHEIGHT`. With the NVIDIA driver, 4K screens default to 1920x1080: at 4K gamescope shows bands of garbage whenever Steam animates once the desktop has used the GPU (scattered scanout buffers, CachyOS/gamescope-session#29). Confirmed clean at 1080p by Roben, RTX 4070 Super.
@@ -27,6 +36,59 @@ All notable changes to this project. Newest first.
 - `photon-nvidia`: NVIDIA's open driver through DKMS for both kernels, with mode setting and suspend settings. The installer installs it when it finds a GTX 16xx / RTX 20xx or newer card (`NVIDIA=auto|yes|no`), and the live ISO carries it. Reason: on Roben's NVIDIA desktop the kernel's `nouveau` driver left the wallpaper black and the panel flickering. The same driver installed by hand fixed it there (RTX 4070 Super); the package and the detection themselves are not yet confirmed on hardware.
 - AirPlay is open on the home network only (firewalld `home` zone; the network at first boot is marked as home, `photon-airplay home on|off` for others). Mirrored screens open in a window by default. Audio receive and screen mirroring confirmed on Roben's desktop.
 - OpenSSH is installed but off (D-23). `photon-ssh on|off|status`, `photon-ssh add-key <key|file|github:USER>`, `photon-ssh passwords on|off`; no root logins; SSH is removed from the public firewall zone and open on the home network only.
+
+### Nightgrid 1.28.0 (2026-11-30)
+
+- `nightgrid-bin` 1.28.0. Nightgrid starts in the tray at login (`/etc/xdg/autostart`; its own "Start at login" switch turns it off per user).
+- `ssh://`, `sftp://` and `nightgrid://` links open in Nightgrid, which shows the matching saved host and asks before connecting.
+- KRunner lists Nightgrid's saved hosts: type a host's name (or "ng proxmox") to open its terminal, with "Files in Nightgrid" as the second action.
+
+### Apple Music (2026-11-30)
+
+- D-30 (Roben's decision): Photon Welcome recommends Cider for Apple Music (paid, installed from Flathub) and offers Sidra as the free choice. The Welcome step comes with Welcome; it uses the same `photon-apple music` commands as the Apple Music page in Control Center.
+
+### Photon system apps, part 1: AirPlay (2026-11-30)
+
+- D-21: Photon's own system apps are built with Qt 6 QML and Kirigami (Roben's choice). AirPlay comes first, then Photon Update and Photon Welcome.
+- `photon-ui`: the QML module `org.photon.ui`, Nightgrid's look as components (chamfered panels and buttons, section labels, status pills, page header). Its colours and sizes are generated from `tokens.json` at build time.
+- `photon-kcms`: an AirPlay page in System Settings, covering the name, audio and screen receiving with live service state, full screen, the PIN, sending to speakers with the list of found speakers, and the background services. "AirPlay" in the menu opens it. It's the first compiled `photon-*` package: CI now installs each package's `makedepends`.
+- `photon-airplay status --json` for the page.
+- Mirroring opens in a window by default; "Mirror full screen" switches to full screen.
+- For homes with several AirPlay speakers: every speaker with its own volume and a "Play here" button, a speaker group that plays as one "AirPlay group" output, and a favourite speaker that becomes the output by itself when it turns on (`photon-airplay-send-watch.service`).
+- Receiving: Now playing with the track and the device, and a Disconnect button; the output received audio plays through; following the device's volume or fixed full volume; a sync offset of up to a second either way.
+- Mirroring: quality (auto, 1080p, 1440p, 4K) and 30 or 60 fps; whether a new device can take over; forgetting devices that entered the PIN.
+- D-22 (Roben's decision): a device that mirrored before connects straight away, and a new device enters a PIN once. The PIN is made per user and shown on the AirPlay page, or set by hand. Audio can't ask for a PIN (shairport-sync has no pairing), so it stays limited to the home network by the firewall. The page has a "This is my home network" switch for the network the computer is on (`photon-airplay home`).
+- D-23 (Roben's decision): OpenSSH ships installed, off until switched on in Photon Welcome, and reachable only from the home network. The package side is built (`photon-ssh`); the Welcome step comes with Welcome.
+- `photon-ui` now packs its QML folder as a tar for makepkg, which takes sources by file name only (that stopped the build).
+
+### Screening (2026-11-30)
+
+- Screening 1.1.2 is the system screenshot app: Print takes a selection, Shift+Print the screen, Meta+Print a window, Ctrl+Print copies only, Meta+Shift+T reads text (OCR). It captures through KWin, sits in the tray from login, and is updated by pacman (its own updater is off). Built into `[photon]` from Screening's own PKGBUILD.
+- `tesseract` is installed for Capture Text.
+- Spectacle still comes with `plasma-meta` for now; its shortcuts are unbound (`/etc/xdg/kglobalshortcutsrc`) so Print goes to Screening.
+- `xdg-desktop-portal` and its KDE back end are now explicit dependencies of `photon-desktop`.
+
+### Peripherals (2026-11-30)
+
+- `photon-peripherals` (D-26): recognises Logitech, Razer (OpenRazer with OpenRGB), gaming headsets, Corsair, RGB controllers, liquid coolers and Stream Decks, and offers the open-source app for each. At login and when one is plugged in, a notification offers Install, Not now or Don't ask again. Welcome and Control Center will list the same. `photon-peripherals detect` shows what it finds.
+- `openlogi-bin` 0.9.0 in `[photon]`: OpenLogi, an open-source Logi Options+, repackaged from its signed Arch release, offered for Logitech devices. Its agent runs for each user once installed.
+
+### App integration, batch 2 (2026-11-30)
+
+- Savefile 0.55.0: its own Plasma notifications (Open, Trim, Show in folder) and "Open with" for videos. The KRunner runner now reads `savefile status --json`: clipping on or off with the buffer length, the session and its bookmarks, and "Play last clip" with Trim and Show in folder.
+- Luma Modman 0.26.0: Dolphin's "Install mod with Luma" on zip, 7z, rar and tar archives hands the archive to Luma, which asks for the game and a confirmation. Alt+Space reads `luma games --json`, and "Open in Luma Modman" (or any non-Steam game) goes straight to that game's mods.
+- Scanline 0.14.0: double-clicking a game file in Dolphin plays it in Scanline (Game Boy, GBA, DS, Switch, `.chd`, `.cso`, `.cue` and more). The package now uses the release's launcher, desktop entry and file types. `.iso` stays under "Open with", since ISOs are also install discs. CI checks the file types and defaults.
+
+### App integration, batch 1 (2026-11-30)
+
+- `photon-integrations`, in `photon-desktop`: Roben's apps built into Plasma rather than shipped next to it. No daemon; each piece is a file Plasma, pacman or systemd already reads, and skips an app that is not installed.
+- KRunner (Alt+Space): a Photon runner finds Luma Modman's games (play through Steam, or open in Luma), Scanline's library (play), each app, and Savefile's clip controls. D-Bus starts it on the first query; it exits when idle.
+- Global shortcuts, changeable in System Settings: Meta+Alt+N Nightgrid, Meta+Alt+L Lightcone, Meta+Alt+B Savefile bookmark, Meta+Alt+R Savefile session. "Save clip" is listed without a key, since Savefile registers its own.
+- Dolphin: "Add to Scanline library" on folders.
+- "Nightgrid 1.28.0 updated" notifications with a "What's new" button after `pacman` updates one of the apps, since their own updaters are hidden.
+- Lightcone, Luma Modman and Scanline are added to the user's Steam library once, at a login while Steam is closed.
+- CI: install-test phase `integrations` (`ci/vm/integrations.sh`).
+- Upstream prompts for batch 2 in `docs/upstream-requests/` (`integration-contract.md` and one per app).
 
 ### M7: gaming, Game Mode, Windows programs (started 2026-11-29, in progress)
 

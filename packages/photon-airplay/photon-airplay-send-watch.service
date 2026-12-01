@@ -1,0 +1,14 @@
+[Unit]
+Description=AirPlay speaker group and favourite speaker
+After=pipewire-pulse.service
+Wants=pipewire-pulse.service
+
+[Service]
+# Only when a group or a favourite speaker is set
+ExecCondition=/usr/bin/bash -c '[[ -n $(photon-airplay get AIRPLAY_SEND_GROUP)$(photon-airplay get AIRPLAY_SEND_FAVOURITE) ]] && photon-airplay enabled send'
+ExecStart=/usr/lib/photon/photon-airplay-speakers watch
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

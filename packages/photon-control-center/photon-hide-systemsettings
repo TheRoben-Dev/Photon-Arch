@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+# Keeps KDE System Settings installed but out of the menu, KRunner and the
+# launcher, so "Settings" means Photon Control Center (D-24). Writes a copy of
+# its desktop file with NoDisplay=true into /usr/share/photon/xdg/applications,
+# which environment.d puts first in XDG_DATA_DIRS. Run by a pacman hook
+# whenever systemsettings or photon-control-center is installed or updated.
+set -eu
+src_dir=/usr/share/applications
+dst_dir=/usr/share/photon/xdg/applications
+install -d "$dst_dir"
+for name in systemsettings.desktop org.kde.systemsettings.desktop; do
+  src=$src_dir/$name dst=$dst_dir/$name
+  if [[ -f $src ]]; then
+    # NoDisplay in [Desktop Entry] only (the first group).
+    awk 'BEGIN{done=0} /^\[/{ if (seen && !done) { print "NoDisplay=true"; done=1 } seen=1 }
+         /^NoDisplay=/{ next } { print } END{ if (!done) print "NoDisplay=true" }' "$src" > "$dst.tmp"
+    mv "$dst.tmp" "$dst"
+  else
+    rm -f "$dst"
+  fi
+done

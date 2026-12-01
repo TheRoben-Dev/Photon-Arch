@@ -46,6 +46,7 @@ How Photon Orchestrator is put together. This describes the target for v0.1 and 
 | `photon-nvidia` | meta + config | Open driver through DKMS, module options, suspend services |
 | `photon-airplay` | config + tool + UI | shairport-sync and UxPlay units, config generator, firewalld service, settings module |
 | `photon-winapps` | tool + UI | `.exe`/`.msi`/`.bat` handler and dialog |
+| `photon-integrations` | config + tool | Roben's apps built into Plasma: KRunner runner, global shortcuts, Dolphin menus, "app updated" notifications, Steam library entries. No daemon |
 | `<app>-bin` | app | One per packaged app, from upstream release artifacts |
 | `aur-vendored/*` | third party | Pinned AUR packages rebuilt and signed here (candidates: `uxplay`, `limine-snapper-sync`, `limine-mkinitcpio-hook`, `gamescope-session-cachyos` (and possibly `jupiter-hw-support`), `nvidia-580xx-dkms` and its utils, `paru`, `protontricks` if needed) |
 

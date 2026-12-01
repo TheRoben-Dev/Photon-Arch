@@ -1,0 +1,10 @@
+[Unit]
+Description=Add Photon's apps to the Steam library
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/photon/photon-steam-shortcuts
+TimeoutStopSec=5s
+
+[Install]
+WantedBy=default.target

@@ -3,7 +3,7 @@
 # Luma Modman from its GitHub release. To update: set pkgver and the sha256
 # from the release's SHA256SUMS.
 pkgname=luma-modman-bin
-pkgver=0.25.2
+pkgver=0.26.0
 pkgrel=1
 pkgdesc='Controller-first mod manager for Steam, Heroic, Lutris and Flatpak games'
 arch=('x86_64')
@@ -17,7 +17,7 @@ conflicts=('luma-modman')
 options=('!strip' '!debug')
 source=("Luma-$pkgver-linux-x86_64.tar.gz::$url/releases/download/v$pkgver/Luma-linux-x86_64.tar.gz"
         'luma' 'luma-modman' 'luma-modman.desktop' 'luma-nxm.desktop' 'io.github.theroben_dev.LumaModman.metainfo.xml')
-sha256sums=('3c4ea4cffd8290836f9640dbe7d57135abe959b731f5adcb080379db5191dd3c'
+sha256sums=('dee114d268b43cd1ca0f3ff437b7cbf51fef7cf95bdaeb94a0d74bae3111010d'
             'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {

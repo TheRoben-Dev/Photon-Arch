@@ -73,9 +73,16 @@ fi
 # libraries), which migration 0004 switched on.
 check "multilib enabled by migration 0004" grep -qx '\[multilib\]' /etc/pacman.conf
 pacman -Sy >/dev/null 2>&1 || true
-for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia; do
+for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-kcms photon-peripherals photon-control-center photon-welcome; do
   check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' 2>&1 >/dev/null | tail -n 5 >&2; exit \${PIPESTATUS[0]}"
 done
+# Apps photon-peripherals offers: each must install from the repos Photon uses.
+# Reported for now; entries whose app is AUR-only get vendored (D-26).
+missing=()
+for p in $(tr -d '\n ' < "$here/../packages/photon-peripherals/peripherals.json" | grep -o '"pacman":\[[^]]*\]' | grep -o '"[a-z0-9.+_-]*"' | grep -v '"pacman"' | tr -d '"' | sort -u); do
+  pacman -Sp --noconfirm "$p" >/dev/null 2>&1 || missing+=("$p")
+done
+echo "  info peripheral apps not installable from the repos: ${missing[*]:-none}"
 
 echo "==> Per-user migrations"
 id photon-ci >/dev/null 2>&1 || useradd -m photon-ci
