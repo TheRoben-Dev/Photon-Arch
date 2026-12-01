@@ -48,6 +48,27 @@ if [[ $phase == theme ]]; then
   if command -v canberra-gtk-play >/dev/null; then
     say "INFO theme: canberra-gtk-play dialog-information: $(as_user env CANBERRA_DRIVER=null canberra-gtk-play -i dialog-information 2>&1 | head -n1; echo "exit ${PIPESTATUS[0]}")"
   fi
+  # The login sound plays by default (D-35) and can be switched off.
+  [[ -x /usr/bin/photon-login-sound && -s /etc/xdg/autostart/photon-login-sound.desktop ]] || fail "the login sound player is missing"
+  [[ -s /usr/share/sounds/Photon/stereo/desktop-login.wav ]] || fail "the Photon sound theme has no login sound"
+  command -v pw-play >/dev/null || fail "pw-play, which plays the login sound, is missing"
+  [[ $(as_user photon-login-sound status) == true ]] || fail "the login sound is not on by default"
+  # The animated backdrop (D-36): installed, the new user's wallpaper type,
+  # and loaded without QML errors. Its two optional parts (window state,
+  # power source) may be missing on a Plasma release; that is reported.
+  grid=/usr/share/plasma/wallpapers/org.photon.grid
+  for f in metadata.json contents/ui/main.qml contents/ui/config.qml contents/ui/Windows.qml contents/ui/Power.qml \
+           contents/config/main.xml contents/images/wordmark.png; do
+    [[ -s $grid/$f ]] || fail "missing $grid/$f"
+  done
+  rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
+  wp=$(grep -m1 '^wallpaperplugin=' "$rc" 2>/dev/null | cut -d= -f2)
+  if [[ -z $wp ]]; then say "INFO theme: the desktop has not written its wallpaper type yet"
+  else [[ $wp == org.photon.grid ]] || fail "the desktop's wallpaper type is '$wp', not org.photon.grid"; fi
+  gridlog=$(journalctl -b --no-pager -o cat 2>/dev/null | grep -i 'org\.photon\.grid\|photon grid:' | sort -u | head -n 12)
+  bad=$(grep -v 'photon grid:\|Windows\.qml\|Power\.qml' <<< "$gridlog" | grep . || true)
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the grid wallpaper logged errors"; }
+  say "INFO theme: grid wallpaper log: $(tr '\n' '|' <<< "${gridlog:-none}" | cut -c1-400)"
   icons=$(as_user kreadconfig6 --file kdeglobals --group Icons --key Theme)
   style=$(as_user kreadconfig6 --file plasmarc --group Theme --key name)
   deco=$(as_user kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)

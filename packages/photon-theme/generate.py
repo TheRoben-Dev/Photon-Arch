@@ -18,6 +18,7 @@ import sys
 import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import grid_wallpaper  # noqa: E402
 import kvantum_svg  # noqa: E402
 import nightgrid_icons  # noqa: E402
 import nightgrid_svg  # noqa: E402
@@ -27,6 +28,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 LNF_ID = "org.photon.nightgrid.desktop"
 SCHEME = "Photon{label}"          # PhotonNightgrid, PhotonIce, PhotonBloodline
 WALLPAPER = "Photon{label}"
+MARK_REST = 0.42   # how bright the name is in the wallpaper at rest (0 background, 1 text)
 UI_FONT = "Noto Sans"             # body text; Nightgrid's own UI is mono, a desktop is not
 PLASMA_THEME = "Photon"           # Plasma style, icon theme and window decoration share the name
 AURORAE = "Photon"
@@ -172,6 +174,37 @@ def png(width, height, rows):
             + chunk(b"IDAT", body) + chunk(b"IEND", b""))
 
 
+def wordmark_mask(scale=2):
+    """wordmark.bin as (width, height, split, coverage bytes). It is drawn
+    for 4K (scale 2); for a 1920 wide picture it is halved."""
+    raw = (HERE / "wordmark.bin").read_bytes()
+    if raw[:4] != b"PHWM":
+        raise SystemExit("wordmark.bin: not a wordmark mask")
+    width, height, split = struct.unpack(">HHH", raw[4:10])
+    mask = zlib.decompress(raw[10:])
+    if len(mask) != width * height:
+        raise SystemExit("wordmark.bin: size does not match its header")
+    if scale >= 2:
+        return width, height, split, mask
+    w2, h2 = width // 2, height // 2
+    half = bytearray(w2 * h2)
+    for y in range(h2):
+        r0, r1 = 2 * y * width, (2 * y + 1) * width
+        for x in range(w2):
+            half[y * w2 + x] = (mask[r0 + 2 * x] + mask[r0 + 2 * x + 1] + mask[r1 + 2 * x] + mask[r1 + 2 * x + 1]) // 4
+    return w2, h2, split // 2, bytes(half)
+
+
+def wordmark_place(width, height):
+    """Where the name sits in a wallpaper of this size: (x, y, w, h, scale).
+    Centred, standing on the major grid line one cell above the middle, the
+    way text stands on a ruled line."""
+    scale = max(1, round(width / 1920))
+    w, h, _, _ = wordmark_mask(scale)
+    line = height // 2 - 128 * scale
+    return (width - w) // 2, line - 14 * scale - h, w, h, scale
+
+
 def wallpaper(c, width, height):
     """Nightgrid's backdrop with depth: the dot grid and major lines on bg-0,
     a soft grey-blue lift from the lower left and the upper right, a
@@ -287,12 +320,30 @@ def wallpaper(c, width, height):
             s.append((fx1 - t, fx1, secondb))
         return s
 
+    mx, my, mw, mh, _ = wordmark_place(width, height)
+    _, _, msplit, mask = wordmark_mask(scale)
+    mark_text = rgb(mix(c["bg-0"], c["text-0"], MARK_REST))
+    mark_lead = rgb(mix(c["bg-0"], c["magenta"], MARK_REST + 0.1))
+
     def rows():
         for y in range(height):
             key = (row_kind(y), gy(0, y), gy(1, y), vignette(y))
             if key not in cache:
                 cache[key] = build(*key)
             row = cache[key]
+            if my <= y < my + mh:
+                # The name, at rest: grey letters, a dim red lead. The
+                # animated backdrop lights it up from time to time.
+                row = bytearray(row)
+                line = mask[(y - my) * mw:(y - my + 1) * mw]
+                for i, cover in enumerate(line):
+                    if cover:
+                        r, g, b = mark_lead if i < msplit else mark_text
+                        k, o = cover / 255, (mx + i) * 3
+                        row[o] = int(row[o] + (r - row[o]) * k)
+                        row[o + 1] = int(row[o + 1] + (g - row[o + 1]) * k)
+                        row[o + 2] = int(row[o + 2] + (b - row[o + 2]) * k)
+                row = bytes(row)
             for x0, x1, col in spans(y):
                 x0, x1 = max(0, x0), min(width, x1)
                 if x1 > x0:
@@ -323,7 +374,7 @@ loadTemplate("org.kde.plasma.desktop.defaultPanel")
 
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {{
-    desktopsArray[j].wallpaperPlugin = 'org.kde.image';
+    desktopsArray[j].wallpaperPlugin = 'org.photon.grid';   // the picture with glow pulses (grid_wallpaper.py)
 }}
 
 try {{
@@ -434,13 +485,7 @@ def solid(width, height, color):
 def wordmark(c):
     """The name as an image: wordmark.bin (make-wordmark.py) is the coverage
     of the letters, coloured here. "//" in red, the name in the text colour."""
-    raw = (HERE / "wordmark.bin").read_bytes()
-    if raw[:4] != b"PHWM":
-        raise SystemExit("wordmark.bin: not a wordmark mask")
-    width, height, split = struct.unpack(">HHH", raw[4:10])
-    mask = zlib.decompress(raw[10:])
-    if len(mask) != width * height:
-        raise SystemExit("wordmark.bin: size does not match its header")
+    width, height, split, mask = wordmark_mask()
     lead, text = bytes(rgb(c["magenta"])), bytes(rgb(c["text-0"]))
     rows = []
     for y in range(height):
@@ -736,6 +781,12 @@ def main():
     theme = tokens["themes"][default]
     label, c = theme["label"].title(), theme["colors"]
     scheme, wp = SCHEME.format(label=label), WALLPAPER.format(label=label)
+
+    # The animated backdrop (D-36): the default theme's picture, with pulses.
+    picture = f"/usr/share/wallpapers/{wp}/contents/images/{width}x{height}.png"
+    for rel, data in grid_wallpaper.files(c, picture, width, height, args.version, wordmark_place(width, height)).items():
+        write(root, f"usr/share/plasma/wallpapers/{grid_wallpaper.PLUGIN}/{rel}", data)
+    write(root, f"usr/share/plasma/wallpapers/{grid_wallpaper.PLUGIN}/contents/images/wordmark.png", wordmark(c))
 
     write(root, "usr/share/konsole/Photon.profile", konsole_profile(scheme, c, mono))
     write(root, "etc/xdg/konsolerc", ini([("Desktop Entry", {"DefaultProfile": "Photon.profile"})]))
