@@ -1,4 +1,4 @@
-// Chamfered button. primary: cyan fill with dark text.
+// Chamfered button. primary: white fill with dark text.
 import QtQuick
 import QtQuick.Controls as QQC2
 

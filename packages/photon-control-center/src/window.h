@@ -50,6 +50,7 @@ private:
     bool confirmLeave();
     void showModule(const CcPage &page);
     void updateButtons();
+    void dropPage();
     QQuickWidget *makeQuick(const QString &qml);
 
     Catalog *m_catalog;

@@ -1,0 +1,45 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# shairport-sync built for classic AirPlay only, next to Arch's AirPlay 2
+# build, for photon-airplay's classic mode (D-38). AirPlay 2 has no remote
+# control in shairport-sync (its AIRPLAY2.md: "Remote control facilities are
+# not implemented"); classic AirPlay has, through DACP. Written for Photon
+# from upstream's build notes; installs only /usr/bin/shairport-sync-classic,
+# so it never touches Arch's package.
+#
+# photon-mpris-position.patch: the MPRIS interface reports the position
+# from classic AirPlay's progress metadata, so a media player's progress bar
+# moves. Upstream's MPRIS only reports the length.
+pkgname=shairport-sync-classic
+pkgver=5.0.4
+pkgrel=1
+pkgdesc='AirPlay audio receiver, classic AirPlay build (remote control from the media player)'
+arch=('x86_64')
+url='https://github.com/mikebrady/shairport-sync'
+license=('MIT' 'BSD-3-Clause')
+depends=('alsa-lib' 'avahi' 'glib2' 'libconfig' 'libpipewire' 'libsoxr' 'openssl' 'popt')
+makedepends=('autoconf' 'automake' 'glib2-devel' 'xmltoman')
+source=("shairport-sync-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz"
+        'photon-mpris-position.patch')
+sha256sums=('b89d4af74cffadd83d1be6eaf4e967180aa5a6aed32f561c937ae1d787909c25'
+            '56b20d5595a25a5b8fcd1b3c009b3400d1236825d7132f6394d9e1782c7c101d')
+
+prepare() {
+  cd "shairport-sync-$pkgver"
+  patch -Np1 -i ../photon-mpris-position.patch
+  autoreconf -fi
+}
+
+build() {
+  cd "shairport-sync-$pkgver"
+  ./configure --prefix=/usr --sysconfdir=/etc \
+    --with-alsa --with-pipewire --with-avahi --with-ssl=openssl --with-soxr \
+    --with-metadata --with-dbus-interface --with-mpris-interface
+  make
+}
+
+package() {
+  cd "shairport-sync-$pkgver"
+  install -Dm755 shairport-sync "$pkgdir/usr/bin/shairport-sync-classic"
+  install -Dm644 LICENSES "$pkgdir/usr/share/licenses/$pkgname/LICENSES"
+}

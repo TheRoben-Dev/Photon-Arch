@@ -84,6 +84,7 @@ void AirplayKcm::readStatus(bool settingsToo)
         m_audio = flag(o, "audio");
         m_audioOutput = str(o, "audioOutput");
         m_fixedVolume = flag(o, "fixedVolume");
+        m_classicAudio = str(o, "audioMode") == QLatin1String("classic");
         m_offsetMs = num(o, "offsetMs");
         m_screen = flag(o, "screen");
         m_fullscreen = flag(o, "fullscreen");
@@ -193,6 +194,7 @@ void AirplayKcm::save()
         {QStringLiteral("AIRPLAY_AUDIO"), yn(m_audio)},
         {QStringLiteral("AIRPLAY_AUDIO_OUTPUT"), m_audioOutput},
         {QStringLiteral("AIRPLAY_AUDIO_FIXED_VOLUME"), yn(m_fixedVolume)},
+        {QStringLiteral("AIRPLAY_AUDIO_MODE"), m_classicAudio ? QStringLiteral("classic") : QStringLiteral("airplay2")},
         {QStringLiteral("AIRPLAY_AUDIO_OFFSET_MS"), QString::number(m_offsetMs)},
         {QStringLiteral("AIRPLAY_SCREEN"), yn(m_screen)},
         {QStringLiteral("AIRPLAY_SCREEN_FULLSCREEN"), yn(m_fullscreen)},
@@ -218,6 +220,7 @@ void AirplayKcm::defaults()
     m_audio = m_screen = m_send = true;
     m_audioOutput.clear();
     m_fixedVolume = false;
+    m_classicAudio = false;
     m_offsetMs = 0;
     m_fullscreen = false;
     m_screenResolution = QStringLiteral("auto");
@@ -232,7 +235,7 @@ void AirplayKcm::defaults()
 
 bool AirplayKcm::isDefault() const
 {
-    return m_name.isEmpty() && m_audio && m_audioOutput.isEmpty() && !m_fixedVolume && m_offsetMs == 0 && m_screen && !m_fullscreen
+    return m_name.isEmpty() && m_audio && m_audioOutput.isEmpty() && !m_fixedVolume && !m_classicAudio && m_offsetMs == 0 && m_screen && !m_fullscreen
         && m_screenResolution == QLatin1String("auto") && m_screenFps == 60 && !m_screenTakeover && m_pin.isEmpty() && m_send
         && m_sendGroup.isEmpty() && m_sendFavourite.isEmpty();
 }
@@ -245,6 +248,13 @@ void AirplayKcm::setSpeakerVolume(const QString &sink, int percent)
 void AirplayKcm::playOn(const QString &sink)
 {
     if (run({QStringLiteral("speakers"), QStringLiteral("default"), sink}))
+        readSpeakers();
+}
+
+// Back to this computer's own output, whatever state the speakers are in.
+void AirplayKcm::playLocal()
+{
+    if (run({QStringLiteral("speakers"), QStringLiteral("local")}))
         readSpeakers();
 }
 
@@ -292,7 +302,7 @@ void AirplayKcm::updateNeedsSave()
 {
     const QJsonObject &o = m_saved;
     const bool dirty = m_name != str(o, "configuredName") || m_audio != flag(o, "audio") || m_audioOutput != str(o, "audioOutput")
-        || m_fixedVolume != flag(o, "fixedVolume") || m_offsetMs != num(o, "offsetMs") || m_screen != flag(o, "screen")
+        || m_fixedVolume != flag(o, "fixedVolume") || m_classicAudio != (str(o, "audioMode") == QLatin1String("classic")) || m_offsetMs != num(o, "offsetMs") || m_screen != flag(o, "screen")
         || m_fullscreen != flag(o, "fullscreen") || m_screenResolution != str(o, "screenResolution") || m_screenFps != num(o, "screenFps")
         || m_screenTakeover != flag(o, "screenTakeover") || m_pin != str(o, "pin") || m_send != flag(o, "send")
         || m_sendGroup != splitGroup(str(o, "sendGroup")) || m_sendFavourite != str(o, "sendFavourite");
@@ -313,6 +323,7 @@ SETTER(setName, m_name, const QString &)
 SETTER(setAudio, m_audio, bool)
 SETTER(setAudioOutput, m_audioOutput, const QString &)
 SETTER(setFixedVolume, m_fixedVolume, bool)
+SETTER(setClassicAudio, m_classicAudio, bool)
 SETTER(setScreen, m_screen, bool)
 SETTER(setFullscreen, m_fullscreen, bool)
 SETTER(setScreenResolution, m_screenResolution, const QString &)

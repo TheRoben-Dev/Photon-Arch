@@ -635,3 +635,13 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 | Schedule window across midnight, value checks | Run locally | this session |
 
 **Not verified:** each hold-back rule against the real thing (a film in a browser, a Steam download, a running game) on Roben's PC; sound that goes only to Bluetooth or AirPlay is known not to be seen. The settings page in Control Center is the apps thread's part (`photon-idle auto --json`).
+
+### D-38 · Classic AirPlay mode for media controls
+
+**Asked (Roben, 2026-12-01):** music AirPlayed from the iPhone showed title, artist and art in Plasma's media player, but the progress bar stayed at 0:00 and pause and skip did nothing.
+
+**Why.** shairport-sync in AirPlay 2 mode has no remote control ("Remote control facilities are not implemented", its `AIRPLAY2.md` at 5.0.4), and its MPRIS interface never sets `Position` (only `mpris:length`). Classic AirPlay has remote control through DACP and sends progress metadata.
+
+**Decided (Roben, decision card):** add a classic mode as a setting, off by default. `AIRPLAY_AUDIO_MODE=classic` ("Classic AirPlay" on the AirPlay page) runs `shairport-sync-classic`, a classic-only build of the same version (new package, written for Photon), with a patch that sets MPRIS `Position` and `Rate` from the progress metadata and emits `Seeked`. It gives up AirPlay 2 grouping with HomePods, the Home app and buffered lossless audio.
+
+**Not verified:** all of it on Roben's iPhone (needs the hardware).

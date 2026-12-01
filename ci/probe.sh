@@ -125,4 +125,7 @@ for f in /tmp/icons/*.pkg.tar.zst; do
   echo "PROBE wants $n: $icons"
 done
 cd /
+# shairport-sync-classic (D-38): the source checksum and Arch's build flags.
+echo "PROBE shairport-sync 5.0.4 tarball sha256: $(curl -fsSL https://github.com/mikebrady/shairport-sync/archive/refs/tags/5.0.4.tar.gz | sha256sum | cut -d' ' -f1)"
+curl -fsSL https://gitlab.archlinux.org/archlinux/packaging/packages/shairport-sync/-/raw/main/PKGBUILD | sed -n '/depends/,/^}/p' | sed 's/^/PROBE arch shairport-sync PKGBUILD: /' | head -60
 exit 0

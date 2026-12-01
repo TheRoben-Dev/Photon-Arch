@@ -56,7 +56,7 @@ Window::Window(Catalog *catalog, QWidget *parent)
     , m_kcmEngine(std::make_shared<QQmlEngine>())
 {
     setWindowTitle(i18n("Control Center"));
-    setWindowIcon(QIcon::fromTheme(u"preferences-system"_s));
+    setWindowIcon(QIcon::fromTheme(u"org.photon.ControlCenter"_s, QIcon::fromTheme(u"preferences-system"_s)));
     setMinimumSize(900, 600);
     resize(1240, 820);
 
@@ -111,7 +111,27 @@ Window::Window(Catalog *catalog, QWidget *parent)
 
 Window::~Window()
 {
+    dropPage();
+}
+
+// Drop the page that was open: module first, then its widget, both now.
+// The order is forced both ways. A QML module deletes its page (mainUi),
+// which lives inside the widget's QML scene, so the widget must still exist
+// then. And the widget asks its module for its size, so it must not outlive
+// the module into another layout pass: it used to wait for deleteLater
+// while the next page was laid out, and that crashed in KCMUtils (Roben,
+// 2026-12-01: "Users", AirPlay and others). Hidden and out of the layout
+// first, so nothing lays it out in between.
+void Window::dropPage()
+{
+    if (m_scroll) {
+        m_scroll->hide();
+        m_pageHost->layout()->removeWidget(m_scroll);
+    }
     delete m_module.data();
+    m_module = nullptr;
+    delete m_scroll;
+    m_scroll = nullptr;
 }
 
 QQuickWidget *Window::makeQuick(const QString &qml)
@@ -159,12 +179,7 @@ bool Window::open(const QString &id)
         return false;
     }
 
-    // Drop the page that was open.
-    if (m_scroll) {
-        delete m_module.data();
-        m_scroll->deleteLater();
-        m_scroll = nullptr;
-    }
+    dropPage();
 
     m_current = target;
     if (target == u"overview"_s) {

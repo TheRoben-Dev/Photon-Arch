@@ -136,6 +136,13 @@ KCM.SimpleKCM {
             }
             P.SettingRow {
                 enabled: kcm.audio
+                label: i18n("Classic AirPlay")
+                hint: kcm.classicAudio ? i18n("Pause, skip and the progress bar in the media player reach the iPhone. This computer does not group with HomePods or show in the Home app.")
+                                       : i18n("AirPlay 2: groups with HomePods and shows in the Home app, but the media player here cannot pause or skip, and shows no progress.")
+                QQC2.Switch { checked: kcm.classicAudio; onToggled: kcm.classicAudio = checked }
+            }
+            P.SettingRow {
+                enabled: kcm.audio
                 label: i18n("Let the Apple device control the volume")
                 hint: kcm.fixedVolume ? i18n("Audio always plays at full volume. Turn it down here, not on the phone.")
                                       : i18n("The volume buttons on the iPhone or iPad set this computer's volume.")
@@ -238,6 +245,11 @@ KCM.SimpleKCM {
         P.Panel {
             title: i18n("Play to AirPlay speakers")
             active: kcm.send
+            P.SettingRow {
+                label: i18n("Play on this computer")
+                hint: i18n("Sends all sound back to this computer's own output, even if a speaker hangs or has gone away.")
+                P.PhotonButton { text: i18n("Play on this computer"); onClicked: kcm.playLocal() }
+            }
             P.SettingRow {
                 label: i18n("Show AirPlay speakers as sound outputs")
                 hint: i18n("Speakers on the network appear in the volume menu next to this computer's own outputs.")

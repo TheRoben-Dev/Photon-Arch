@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Write Tokens.qml (the org.photon.ui singleton) from Nightgrid's tokens.json.
 
-Colour roles follow D-09 for the desktop: cyan leads, magenta and red
-second, Nightgrid's yellow accent stays out of the chrome.
+Colour roles follow the desktop theme (Roben, 2026-12-01): black, white and
+red. Neutrals lead: "primary" (focus, active frames, filled buttons) is the
+white text colour; "secondary" is red (Nightgrid's magenta token), the one
+accent, used sparingly. Cyan and yellow are not roles here.
 """
 import json
 import sys
@@ -26,8 +28,8 @@ lines = [
 lines += [col(k) for k in ("bg-0", "bg-1", "bg-2", "line", "text-0", "text-1", "cyan", "magenta", "danger", "ok", "warn", "mint")]
 lines += [
     f'    readonly property color on_accent: "{t["on-accent"]}"\n',
-    "    // Desktop roles (D-09)\n",
-    "    readonly property color primary: cyan\n",
+    "    // Desktop roles: neutrals lead, red is the one accent (Roben, 2026-12-01)\n",
+    "    readonly property color primary: text_0\n",
     "    readonly property color secondary: magenta\n",
     f'    readonly property string fontDisplay: "{f["display"]}"\n',
     f'    readonly property string fontMono: "{f["mono"]}"\n',

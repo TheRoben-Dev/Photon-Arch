@@ -7,6 +7,8 @@
   <port protocol="tcp" port="5000"/>
   <port protocol="tcp" port="7000"/>
   <port protocol="udp" port="6000-6009"/>
+  <!-- classic mode (D-38): udp_port_base 6101 -->
+  <port protocol="udp" port="6101-6110"/>
   <port protocol="tcp" port="32768-60999"/>
   <port protocol="udp" port="32768-60999"/>
   <!-- NQPTP (PTP timing for AirPlay 2) -->

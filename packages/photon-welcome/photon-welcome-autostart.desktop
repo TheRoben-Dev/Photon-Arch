@@ -4,7 +4,7 @@
 Type=Application
 Name=Welcome
 Exec=photon-welcome --first-run
-Icon=start-here
+Icon=org.photon.Welcome
 OnlyShowIn=KDE;
 X-KDE-autostart-phase=2
 NoDisplay=true

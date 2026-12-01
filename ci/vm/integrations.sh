@@ -140,6 +140,12 @@ grep -a '^ok \|^FAIL \|failed$' <<<"$check" | cut -c1-220 | sed 's/^/PHOTON_TEST
 grep -q '^0 page(s) failed' <<<"$check" || fail "a Photon page does not load in Control Center"
 all=$(as_user timeout 300 photon-control-center --check 2>&1)
 info "control center, every page: $(grep -c '^ok ' <<<"$all") load, failing: $(grep '^FAIL ' <<<"$all" | cut -d' ' -f2 | tr -d ':' | tr '\n' ' ')"
+# Every page opened in the window one after another, twice, with the event
+# loop running between them: switching away from a QML page used to crash
+# (Roben, 2026-12-01). A crash or a hang fails the test.
+cyc=$(as_user timeout 900 photon-control-center --cycle 2>&1); rc=$?
+info "control center cycle: exit $rc, pages opened $(grep -c '^opened ' <<<"$cyc"), last: $(grep '^opened ' <<<"$cyc" | tail -n1 | cut -c1-80)"
+grep -q '^cycle done' <<<"$cyc" || fail "Control Center crashed or hung while switching pages (exit $rc, after: $(grep '^opened ' <<<"$cyc" | tail -n1))"
 hidden=/usr/share/photon/xdg/applications/systemsettings.desktop
 [[ -f /usr/share/applications/systemsettings.desktop ]] && { grep -qx 'NoDisplay=true' "$hidden" 2>/dev/null || fail "System Settings is not hidden ($hidden)"; }
 info "session XDG_DATA_DIRS: $(grep '^XDG_DATA_DIRS=' "$envfile" | cut -c1-160)"

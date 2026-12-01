@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Channel to publish to (main branch only)
+        description: Channel to publish to (main; dev also from the publishing branch, as updates.yml does)
         type: choice
         default: none
         options: [none, dev, testing]
@@ -264,7 +264,9 @@ jobs:
       ((github.ref == 'refs/heads/main' &&
         (github.event_name == 'push' || github.event_name == 'schedule' ||
          (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))) ||
-       (github.ref == 'refs/heads/claude/project-thread-sbgrva' && github.event_name == 'push'))
+       (github.ref == 'refs/heads/claude/project-thread-sbgrva' &&
+        (github.event_name == 'push' ||
+         (github.event_name == 'workflow_dispatch' && inputs.publish == 'dev'))))
     runs-on: ubuntu-latest
     permissions:
       contents: write

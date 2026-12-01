@@ -56,7 +56,12 @@ firewall-cmd --zone=public --query-service=photon-airplay >/dev/null 2>&1 && fai
 # brought the connection (and with it the zone) up yet: give it time.
 home_active() { firewall-cmd --get-active-zones 2>/dev/null | grep -q '^home'; }
 wait_for 45 home_active || {
-  nmcli -t -f NAME,DEVICE,STATE,connection.zone connection show --active 2>&1 | dump
+  # "connection show --active" cannot print the zone: ask each connection.
+  nmcli -t -f UUID,NAME,DEVICE,STATE connection show --active 2>&1 | while IFS=: read -r u n d st; do
+    echo "$n ($d, $st): zone '$(nmcli -g connection.zone connection show "$u" 2>&1)', file $(nmcli -g connection.filename connection show "$u" 2>&1)"
+  done | dump
+  journalctl -b --no-pager -u photon-airplay-firewall -n 8 2>&1 | dump
+  ls -la /var/lib/photon/ 2>&1 | dump
   fail "no network is in the home zone: $(firewall-cmd --get-active-zones 2>/dev/null | tr '\n' ' ')"
 }
 # Remote login (D-23): installed, off, no root logins, and SSH is not open

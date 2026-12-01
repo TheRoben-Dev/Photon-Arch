@@ -1,11 +1,11 @@
 [Unit]
-Description=AirPlay speaker group and favourite speaker
+Description=AirPlay speaker group, favourite speaker, received sound kept on this computer
 After=pipewire-pulse.service
 Wants=pipewire-pulse.service
 
 [Service]
-# Only when a group or a favourite speaker is set
-ExecCondition=/usr/bin/bash -c '[[ -n $(photon-airplay get AIRPLAY_SEND_GROUP)$(photon-airplay get AIRPLAY_SEND_FAVOURITE) ]] && photon-airplay enabled send'
+# Also keeps received AirPlay sound on this computer (keep_receiver_local).
+ExecCondition=/usr/bin/photon-airplay enabled send
 ExecStart=/usr/lib/photon/photon-airplay-speakers watch
 Restart=on-failure
 RestartSec=10
