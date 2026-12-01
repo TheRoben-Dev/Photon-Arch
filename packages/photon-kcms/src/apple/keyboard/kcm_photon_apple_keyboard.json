@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Magic Keyboard & Trackpad",
+        "Description": "Apple keyboards, trackpads and mice: function keys, ⌘ and ⌥, Mac-style shortcuts and key symbols",
+        "Icon": "input-keyboard",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "Apple,Mac,Magic Keyboard,Magic Trackpad,Magic Mouse,Command,Option,fn,function keys,shortcuts,ISO,keyd",
+    "X-KDE-System-Settings-Parent-Category": "input-devices",
+    "X-KDE-Weight": 60,
+    "X-Photon-Section": "apple-devices",
+    "X-Photon-Order": 10
+}

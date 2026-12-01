@@ -1,0 +1,10 @@
+# Receives AirDrop files into ~/Downloads/AirDrop while the AWDL link runs
+# (opendrop-rs's luftlift, no root). D-25, experimental.
+[Unit]
+Description=Receive AirDrop files
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p %h/Downloads/AirDrop
+ExecStart=/usr/bin/luftlift -i awdl0 receive -o %h/Downloads/AirDrop
+Restart=on-failure
+RestartSec=5

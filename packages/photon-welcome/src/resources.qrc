@@ -3,6 +3,7 @@
   <qresource prefix="/welcome">
     <file>qml/Main.qml</file>
     <file>qml/Step.qml</file>
+    <file>qml/Missing.qml</file>
     <file>qml/StepHello.qml</file>
     <file>qml/StepSteam.qml</file>
     <file>qml/StepMusic.qml</file>

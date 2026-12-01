@@ -1,0 +1,37 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# LibrePods: AirPods features on Linux (battery per bud and case, ear
+# detection, noise control modes, conversational awareness). Not in the Arch
+# repositories or the AUR (checked 2026-11-30), so written for Photon from the
+# upstream build notes (linux/README.md). Used by photon-apple (D-25).
+# The Qt app in linux/; upstream is rewriting it in Rust (v2 pre-releases).
+pkgname=librepods
+pkgver=1.0.4
+pkgrel=1
+pkgdesc='AirPods features on Linux: battery, ear detection, noise control'
+arch=('x86_64')
+url='https://github.com/librepods-org/librepods'
+license=('GPL-3.0-or-later')
+depends=('qt6-base' 'qt6-declarative' 'qt6-connectivity' 'qt6-multimedia' 'openssl' 'libpulse' 'bluez')
+makedepends=('cmake' 'qt6-tools')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/librepods-org/librepods/archive/refs/tags/v$pkgver.tar.gz"
+        'librepods.desktop')
+sha256sums=('4adb9084dd7d599191eac6e966e789f1bf39fe46fa937dba77cc671ee2084b1a'
+            'SKIP')
+
+build() {
+  cmake -B build -S "$pkgname-$pkgver/linux" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -Wno-dev
+  cmake --build build
+}
+
+package() {
+  # Upstream has no install target: take the binaries it builds.
+  local bin
+  for bin in librepods librepods-ctl; do
+    if [[ -f build/$bin ]]; then
+      install -Dm755 "build/$bin" "$pkgdir/usr/bin/$bin"
+    fi
+  done
+  [[ -x $pkgdir/usr/bin/librepods ]] || { echo "librepods binary not found in build/" >&2; ls -R build | head -50 >&2; return 1; }
+  install -Dm644 librepods.desktop "$pkgdir/usr/share/applications/librepods.desktop"
+}

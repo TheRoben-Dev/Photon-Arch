@@ -13,7 +13,7 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono')
 makedepends=('python')
-_qml=(qmldir Chamfer.qml SectionLabel.qml Panel.qml StatusPill.qml PhotonButton.qml Hero.qml SettingRow.qml)
+_qml=(qmldir Prefs.qml Chamfer.qml SectionLabel.qml Panel.qml StatusPill.qml PhotonButton.qml Hero.qml SettingRow.qml)
 # makepkg takes sources by file name only, so the qml/ folder comes as a tar
 # that the build script makes (ci/build-packages.sh) and makepkg unpacks.
 source=('qml.tar' 'gen-tokens.py' 'tokens.json' 'LICENSE')

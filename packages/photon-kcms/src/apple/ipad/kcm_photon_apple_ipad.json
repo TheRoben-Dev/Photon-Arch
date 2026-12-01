@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "iPad as a Display",
+        "Description": "Use an iPad as an extra screen over Wi-Fi",
+        "Icon": "video-display",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "iPad,Sidecar,second screen,extra display,virtual monitor,VNC,krfb,tablet",
+    "X-KDE-System-Settings-Parent-Category": "display",
+    "X-KDE-Weight": 60,
+    "X-Photon-Section": "apple-devices",
+    "X-Photon-Order": 40
+}

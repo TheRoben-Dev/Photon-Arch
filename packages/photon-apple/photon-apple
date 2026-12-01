@@ -1,0 +1,897 @@
+#!/usr/bin/python3
+"""photon-apple: Apple devices on Photon (D-25).
+
+Today: Magic Keyboard, Trackpad and Mouse, Mac-style shortcuts and Apple key
+symbols. iCloud, AirPods, the iPad display and AirDrop follow.
+
+  photon-apple devices [--json]          Apple keyboards, trackpads and mice
+  photon-apple detect [keyboard|trackpad|mouse|any]
+                                         exit 0 when one is connected
+  photon-apple status --json             everything the Control Center page shows
+  photon-apple keyboard set KEY=VALUE..  fnmode=0..3 swap_opt_cmd=0|1
+                                         swap_fn_leftctrl=0|1 iso_layout=-1|0|1
+  photon-apple mac-shortcuts on|off      ⌘C copies, ⌘Tab switches apps (keyd)
+  photon-apple symbols on|off            show ⌘ ⌥ ⌃ ⇧ in Photon's shortcut hints
+  photon-apple trackpad defaults         tap to click, natural scrolling
+  photon-apple icloud status --json      calendars, Drive and Photos state
+  photon-apple icloud calendars add      install KDE's calendar parts if needed and
+                                         open the DAV setup (pick "iCloud")
+  photon-apple icloud connect APPLE_ID   sign in for Drive and Photos; the password
+                                         is read from stdin. Prints {"state": ...}
+  photon-apple icloud code CODE          the 2FA code shown on an Apple device
+  photon-apple icloud enable|disable drive|photos
+  photon-apple icloud disconnect         sign out, unmount, remove the remotes
+  photon-apple icloud check              notify when the sign-in needs renewing
+  photon-apple airpods status --json     paired AirPods, battery, features on or off
+  photon-apple airpods on|off            LibrePods: battery per bud, ear detection,
+                                         noise control (installs it on first use)
+  photon-apple ipad models --json        iPad models and their screen sizes
+  photon-apple ipad status --json        running?, address, password
+  photon-apple ipad start [MODEL] | stop iPad as an extra screen (krfb virtual
+                                         monitor over VNC, home network only)
+  photon-apple airdrop status --json     Wi-Fi adapters and whether AirDrop can use them
+  photon-apple airdrop on DEVICE | off   receive AirDrop into ~/Downloads/AirDrop
+                                         (experimental, a spare Wi-Fi adapter)
+  photon-apple localsend install|open    LocalSend, files to and from Apple devices
+                                         on the normal network (Flatpak)
+  photon-apple music status --json      Cider (paid, Flathub) and Sidra (free)
+  photon-apple music install|open cider|sidra
+
+System changes go through /usr/lib/photon/photon-apple-root with pkexec.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# PHOTON_APPLE_SYS points the device scan at a fake /sys (tests).
+SYS = Path(os.environ.get("PHOTON_APPLE_SYS", "/sys"))
+HID = SYS / "bus/hid/devices"
+POWER = SYS / "class/power_supply"
+PARAMS = SYS / "module/hid_apple/parameters"
+ROOT_HELPER = "/usr/lib/photon/photon-apple-root"
+KEYD_CONF = Path("/etc/keyd/photon-mac.conf")
+APPLE_VENDORS = {0x05AC, 0x004C}  # USB, Bluetooth
+UI_CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "photon" / "ui.conf"
+KEYBOARD_KEYS = {
+    "fnmode": {"0", "1", "2", "3"},
+    "swap_opt_cmd": {"0", "1"},
+    "swap_fn_leftctrl": {"0", "1"},
+    "iso_layout": {"-1", "0", "1"},
+}
+
+
+def die(msg, code=1):
+    print(f"photon-apple: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def read(p, default=""):
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return default
+
+
+def kind_of(name, driver):
+    n = name.lower()
+    if "trackpad" in n:
+        return "trackpad"
+    if "mouse" in n:
+        return "mouse"
+    if "keyboard" in n or driver == "apple":
+        return "keyboard"
+    return None
+
+
+def batteries():
+    """Map a HID device directory name to its battery percentage."""
+    out = {}
+    if not POWER.is_dir():
+        return out
+    for ps in POWER.iterdir():
+        if not ps.name.startswith("hid-"):
+            continue
+        try:
+            dev = (ps / "device").resolve().name
+        except OSError:
+            continue
+        cap = read(ps / "capacity")
+        if cap.isdigit():
+            out[dev] = int(cap)
+    return out
+
+
+def devices():
+    found = {}
+    if not HID.is_dir():
+        return []
+    bats = batteries()
+    for d in sorted(HID.iterdir()):
+        m = re.match(r"([0-9A-F]{4}):([0-9A-F]{4}):([0-9A-F]{4})\.", d.name)
+        if not m or int(m.group(2), 16) not in APPLE_VENDORS:
+            continue
+        uevent = dict(l.split("=", 1) for l in read(d / "uevent").splitlines() if "=" in l)
+        name = uevent.get("HID_NAME", "")
+        driver = os.path.basename(os.readlink(d / "driver")) if (d / "driver").exists() else ""
+        kind = kind_of(name, driver)
+        if not kind:
+            continue
+        key = uevent.get("HID_UNIQ") or name
+        dev = found.setdefault(key, {
+            "name": name, "kind": kind,
+            "bus": {"0003": "usb", "0005": "bluetooth"}.get(m.group(1), "other"),
+            "vendor": m.group(2).lower(), "product": m.group(3).lower(),
+            "driver": driver, "battery": None,
+        })
+        if d.name in bats:
+            dev["battery"] = bats[d.name]
+        if driver in ("apple", "magicmouse"):
+            dev["driver"] = driver
+    return list(found.values())
+
+
+def keyboard_params():
+    p = {}
+    for k in KEYBOARD_KEYS:
+        v = read(PARAMS / k)
+        # sysfs shows booleans as Y/N on some kernels
+        p[k] = {"Y": "1", "N": "0"}.get(v, v) if v else None
+    return p
+
+
+def ui_conf_read():
+    vals, section = {}, None
+    for line in read(UI_CONF).splitlines():
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+        elif "=" in line and section:
+            k, v = line.split("=", 1)
+            vals[f"{section}/{k.strip()}"] = v.strip()
+    return vals
+
+
+def ui_conf_set(key, value):
+    """Set Section/key in ui.conf (the INI file QtCore's Settings reads)."""
+    section, name = key.split("/", 1)
+    lines = read(UI_CONF).splitlines()
+    out, in_sec, done = [], False, False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if in_sec and not done:
+                out.append(f"{name}={value}")
+                done = True
+            in_sec = s[1:-1] == section
+        elif in_sec and s.split("=", 1)[0].strip() == name:
+            if not done:
+                out.append(f"{name}={value}")
+                done = True
+            continue
+        out.append(line)
+    if not done:
+        if not in_sec:
+            if out and out[-1].strip():
+                out.append("")
+            out.append(f"[{section}]")
+        out.append(f"{name}={value}")
+    UI_CONF.parent.mkdir(parents=True, exist_ok=True)
+    tmp = UI_CONF.with_suffix(".tmp")
+    tmp.write_text("\n".join(out) + "\n")
+    tmp.replace(UI_CONF)
+
+
+def mac_shortcuts_on():
+    return KEYD_CONF.exists()
+
+
+def sync_ui_conf():
+    """The remap is system-wide, the symbols are per user: keep ui.conf's copy
+    of the remap state current so the symbols mean the right keys."""
+    want = "true" if mac_shortcuts_on() else "false"
+    if ui_conf_read().get("Keyboard/macShortcuts") != want:
+        try:
+            ui_conf_set("Keyboard/macShortcuts", want)
+        except OSError:
+            pass
+
+
+def as_root(*args):
+    cmd = [ROOT_HELPER, *args] if os.geteuid() == 0 else ["pkexec", ROOT_HELPER, *args]
+    r = subprocess.run(cmd)
+    if r.returncode == 126 or r.returncode == 127 and os.geteuid() != 0:
+        die("not authorised", 126)
+    if r.returncode:
+        die(f"{' '.join(args)} failed", r.returncode)
+
+
+def cmd_devices(argv):
+    devs = devices()
+    if "--json" in argv:
+        print(json.dumps(devs))
+        return
+    if not devs:
+        print("No Apple keyboard, trackpad or mouse connected.")
+    for d in devs:
+        bat = f", battery {d['battery']}%" if d["battery"] is not None else ""
+        print(f"{d['kind']:9} {d['name']} ({d['bus']}{bat})")
+
+
+def cmd_detect(argv):
+    want = argv[0] if argv else "any"
+    if want not in ("keyboard", "trackpad", "mouse", "any"):
+        die("detect keyboard|trackpad|mouse|any", 2)
+    sys.exit(0 if any(want in ("any", d["kind"]) for d in devices()) else 1)
+
+
+def cmd_status(argv):
+    sync_ui_conf()
+    ui = ui_conf_read()
+    status = {
+        "devices": devices(),
+        "keyboard": keyboard_params(),
+        "driverLoaded": PARAMS.is_dir(),
+        "macShortcuts": mac_shortcuts_on(),
+        "keydActive": subprocess.run(["systemctl", "is-active", "--quiet", "keyd.service"],
+                                     stderr=subprocess.DEVNULL).returncode == 0,
+        "appleSymbols": ui.get("Keyboard/appleSymbols") == "true",
+        # tag active in Plasma's language list, and whether apps can show symbols (English UI)
+        "appSymbols": qt_symbols_state()[0],
+        "appSymbolsPossible": qt_symbols_state()[1],
+    }
+    if "--json" in argv:
+        print(json.dumps(status))
+    else:
+        for k, v in status.items():
+            print(f"{k}: {v}")
+
+
+def cmd_keyboard(argv):
+    if not argv or argv[0] != "set" or len(argv) < 2:
+        die("keyboard set KEY=VALUE...", 2)
+    for kv in argv[1:]:
+        k, _, v = kv.partition("=")
+        if k not in KEYBOARD_KEYS or v not in KEYBOARD_KEYS[k]:
+            die(f"bad setting {kv!r}", 2)
+    as_root("keyboard", *argv[1:])
+
+
+def cmd_mac_shortcuts(argv):
+    if argv[:1] not in (["on"], ["off"]):
+        die("mac-shortcuts on|off", 2)
+    as_root("mac-shortcuts", argv[0])
+    sync_ui_conf()
+    sync_qt_symbols()
+
+
+def cmd_symbols(argv):
+    if argv[:1] not in (["on"], ["off"]):
+        die("symbols on|off", 2)
+    ui_conf_set("Keyboard/appleSymbols", "true" if argv[0] == "on" else "false")
+    sync_ui_conf()
+    sync_qt_symbols()
+
+
+# ---------- Apple symbols in every KDE app (D-25) ----------
+# KDE apps (through KI18n) load Qt's own catalogue "qt_<language>.qm" for the
+# first UI language in LANGUAGE. Photon ships two English variants of that
+# catalogue that only rename the shortcut words Qt prints ("Ctrl" -> "⌃" or
+# "⌘", "+" -> a hair space, "Backspace" -> "⌫"...). Turning symbols on puts
+# the variant's tag in front of Plasma's LANGUAGE list, which Plasma exports
+# at login. Only for English: in another language the tag would replace Qt's
+# real translations, so there it stays limited to Photon's own apps.
+QT_TAGS = ("en_Psym", "en_Pmac")
+
+
+def localerc_language():
+    r = subprocess.run(["kreadconfig6", "--file", "plasma-localerc", "--group", "Translations", "--key", "LANGUAGE"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def qt_symbols_state():
+    """(tag in use or None, whether the UI language is English)."""
+    langs = [l for l in localerc_language().split(":") if l]
+    tag = next((l for l in langs if l in QT_TAGS), None)
+    rest = [l for l in langs if l not in QT_TAGS]
+    first = rest[0] if rest else (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en")
+    return tag, first.split(".")[0].startswith("en") or first.startswith("C")
+
+
+def sync_qt_symbols():
+    ui = ui_conf_read()
+    langs = [l for l in localerc_language().split(":") if l]
+    rest = [l for l in langs if l not in QT_TAGS]
+    _, english = qt_symbols_state()
+    added = ui.get("Keyboard/qtLanguageAdded") == "true"
+    if ui.get("Keyboard/appleSymbols") == "true" and english:
+        tag = "en_Pmac" if mac_shortcuts_on() else "en_Psym"
+        if not rest:  # Plasma had no list of its own: start from LANG, and remember we made it
+            lang = (os.environ.get("LANG") or "en_US").split(".")[0]
+            rest = [lang if lang.startswith("en") else "en_US"]
+            added = not langs or added
+        value = ":".join([tag] + rest)
+    else:
+        value = "" if added else ":".join(rest)
+        added = False
+    if value != ":".join(langs):
+        cmd = ["kwriteconfig6", "--file", "plasma-localerc", "--group", "Translations", "--key", "LANGUAGE"]
+        subprocess.run(cmd + ([value] if value else ["--delete"]), check=False)
+        print("Apple symbols in other apps take effect the next time you log in.")
+    ui_conf_set("Keyboard/qtLanguageAdded", "true" if added else "false")
+
+
+def cmd_trackpad(argv):
+    if argv[:1] != ["defaults"]:
+        die("trackpad defaults", 2)
+    pads = [d for d in devices() if d["kind"] == "trackpad"]
+    if not pads:
+        die("no Apple trackpad connected")
+    for d in pads:
+        # KWin keeps per-device input settings in kcminputrc under
+        # [Libinput][vendor][product][name], vendor and product in decimal.
+        group = ["Libinput", str(int(d["vendor"], 16)), str(int(d["product"], 16)), d["name"]]
+        for key, val in (("TapToClick", "true"), ("NaturalScroll", "true"), ("TapAndDrag", "true"),
+                         ("ClickMethodClickfinger", "true"), ("ClickMethodAreas", "false")):
+            args = ["kwriteconfig6", "--file", "kcminputrc"]
+            for g in group:
+                args += ["--group", g]
+            subprocess.run(args + ["--key", key, val], check=False)
+    # Apply now: KWin's input devices take the same settings over D-Bus (and
+    # store them in kcminputrc themselves); the file above covers a device that
+    # is not connected to KWin at this moment.
+    names = {d["name"] for d in pads}
+    r = subprocess.run(["busctl", "--user", "--json=short", "get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice",
+                        "org.kde.KWin.InputDeviceManager", "devicesSysNames"], capture_output=True, text=True)
+    sysnames = json.loads(r.stdout)["data"] if r.returncode == 0 and r.stdout else []
+    for sn in sysnames:
+        path = f"/org/kde/KWin/InputDevice/{sn}"
+        r = subprocess.run(["busctl", "--user", "--json=short", "get-property", "org.kde.KWin", path,
+                            "org.kde.KWin.InputDevice", "name"], capture_output=True, text=True)
+        if r.returncode or json.loads(r.stdout).get("data") not in names:
+            continue
+        for prop in ("tapToClick", "naturalScroll", "tapAndDrag", "clickMethodClickfinger"):
+            subprocess.run(["busctl", "--user", "set-property", "org.kde.KWin", path,
+                            "org.kde.KWin.InputDevice", prop, "b", "true"], check=False)
+    print(f"Mac-style defaults applied to {len(pads)} trackpad(s).")
+
+
+# ---------- iCloud (D-25 part 2) ----------
+REMOTE = {"drive": "photon-icloud-drive", "photos": "photon-icloud-photos"}
+STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "photon" / "icloud.json"
+DAV_AGENT = "akonadi_davgroupware_resource"
+
+
+def have(cmd):
+    return subprocess.run(["sh", "-c", f"command -v {cmd}"], capture_output=True).returncode == 0
+
+
+def busctl_user(*args):
+    r = subprocess.run(["busctl", "--user", "--json=short", *args], capture_output=True, text=True)
+    if r.returncode or not r.stdout.strip():
+        return None
+    return json.loads(r.stdout).get("data")
+
+
+def akonadi_running():
+    """Without starting it: asking Akonadi over D-Bus would launch it."""
+    r = subprocess.run(["busctl", "--user", "--json=short", "list"], capture_output=True, text=True)
+    try:
+        return any(n.get("name") == "org.freedesktop.Akonadi.Control" and n.get("pid")
+                   for n in json.loads(r.stdout))
+    except ValueError:
+        return False
+
+
+def dav_accounts():
+    data = busctl_user("call", "org.freedesktop.Akonadi.Control", "/AgentManager",
+                       "org.freedesktop.Akonadi.AgentManager", "agentInstances")
+    ids = data[0] if data else []
+    out = []
+    for i in ids:
+        if not i.startswith(DAV_AGENT):
+            continue
+        name = busctl_user("call", "org.freedesktop.Akonadi.Control", "/AgentManager",
+                           "org.freedesktop.Akonadi.AgentManager", "agentInstanceName", "ss", i, "")
+        out.append({"id": i, "name": name[0] if name else i})
+    return out
+
+
+def rclone_remotes():
+    if not have("rclone"):
+        return {}
+    r = subprocess.run(["rclone", "config", "dump"], capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout) if r.returncode == 0 else {}
+    except ValueError:
+        return {}
+
+
+def unit_active(unit):
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def state_read():
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def state_write(d):
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d))
+    os.chmod(tmp, 0o600)
+    tmp.replace(STATE_FILE)
+
+
+def rclone_config_step(args):
+    """One step of rclone's non-interactive config: returns its JSON answer."""
+    r = subprocess.run(["rclone", "config", *args, "--non-interactive"], capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        if r.returncode == 0:
+            return {}  # finished: rclone printed the saved remote instead of a question
+        return {"Error": (r.stderr or r.stdout).strip() or "rclone config failed"}
+
+
+def icloud_answer(ans):
+    """Turn rclone's answer into Photon's: connected, needs-code or error."""
+    st = state_read()
+    if ans.get("Error"):
+        print(json.dumps({"state": "error", "error": ans["Error"]}))
+        sys.exit(1)
+    if ans.get("State"):
+        opt = (ans.get("Option") or {}).get("Name", "")
+        st["pending"] = ans["State"]
+        state_write(st)
+        print(json.dumps({"state": "needs-code" if "2fa" in opt else "needs-input", "question": opt}))
+        return
+    st.pop("pending", None)
+    st["connectedAt"] = int(__import__("time").time())
+    state_write(st)
+    copy_to_photos()
+    print(json.dumps({"state": "connected"}))
+
+
+def copy_to_photos():
+    """Photos uses the same sign-in as Drive: copy the remote with service=photos,
+    so the user enters one 2FA code, not two."""
+    drive = rclone_remotes().get(REMOTE["drive"])
+    if not drive:
+        return
+    subprocess.run(["rclone", "config", "delete", REMOTE["photos"]], capture_output=True)
+    kv = [f"{k}={v}" for k, v in drive.items() if k not in ("type", "service")]
+    subprocess.run(["rclone", "config", "create", REMOTE["photos"], "iclouddrive", *kv, "service=photos",
+                    "--no-obscure", "--non-interactive"], capture_output=True)
+
+
+def cmd_icloud(argv):
+    sub = argv[0] if argv else ""
+    if sub == "status":
+        remotes = rclone_remotes()
+        st = state_read()
+        status = {
+            "pimInstalled": have("akonadictl") and Path("/usr/bin/" + DAV_AGENT).exists(),
+            "calendarApp": have("merkuro-calendar") or have("merkuro"),
+            "calendars": dav_accounts() if akonadi_running() else [],
+            "rcloneInstalled": have("rclone"),
+            "appleId": (remotes.get(REMOTE["drive"]) or {}).get("apple_id", st.get("appleId", "")),
+            "connected": REMOTE["drive"] in remotes and "pending" not in st,
+            "pendingCode": "pending" in st,
+            "connectedAt": st.get("connectedAt"),
+            "expired": st.get("expired", False),
+            "drive": unit_active("photon-icloud-mount@drive.service"),
+            "photos": unit_active("photon-icloud-mount@photos.service"),
+            "folder": str(Path.home() / "iCloud"),
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "calendars" and argv[1:2] == ["add"]:
+        if not Path("/usr/bin/" + DAV_AGENT).exists():
+            as_root("install", "pim")
+        subprocess.run(["akonadictl", "start"], capture_output=True)
+        for _ in range(30):  # Akonadi takes a few seconds to come up
+            if akonadi_running():
+                break
+            __import__("time").sleep(1)
+        data = busctl_user("call", "org.freedesktop.Akonadi.Control", "/AgentManager",
+                           "org.freedesktop.Akonadi.AgentManager", "createAgentInstance", "s", DAV_AGENT)
+        if not data:
+            die("could not create the calendar account (is Akonadi running?)")
+        inst = data[0]
+        # Opens the resource's own setup: "Add", then "iCloud" from the provider list.
+        subprocess.run(["busctl", "--user", "call", f"org.freedesktop.Akonadi.Agent.{inst}", "/",
+                        "org.freedesktop.Akonadi.Agent.Control", "configure", "x", "0"], capture_output=True)
+        print(json.dumps({"id": inst}))
+    elif sub == "connect" and len(argv) == 2:
+        apple_id = argv[1].strip()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", apple_id):
+            die("that does not look like an Apple ID (an email address)", 2)
+        password = sys.stdin.readline().rstrip("\n")
+        if not password:
+            die("no password on stdin", 2)
+        if not have("rclone"):
+            as_root("install", "rclone")
+        # Obscure through stdin, so the password never appears in a process list.
+        ob = subprocess.run(["rclone", "obscure", "-"], input=password, capture_output=True, text=True)
+        if ob.returncode:
+            die("rclone obscure failed")
+        for r in REMOTE.values():
+            subprocess.run(["rclone", "config", "delete", r], capture_output=True)
+        state_write({"appleId": apple_id})
+        icloud_answer(rclone_config_step(["create", REMOTE["drive"], "iclouddrive", f"apple_id={apple_id}",
+                                          f"password={ob.stdout.strip()}", "--no-obscure"]))
+    elif sub == "code" and len(argv) == 2:
+        st = state_read()
+        if "pending" not in st:
+            die("no sign-in is waiting for a code; connect first")
+        code = argv[1].strip()
+        if not re.fullmatch(r"\d{6}|sms", code):
+            die("the code is six digits", 2)
+        icloud_answer(rclone_config_step(["update", REMOTE["drive"], "--continue", "--state", st["pending"],
+                                          "--result", code]))
+    elif sub in ("enable", "disable") and argv[1:2] in (["drive"], ["photos"]):
+        unit = f"photon-icloud-mount@{argv[1]}.service"
+        if sub == "enable":
+            if REMOTE[argv[1]] not in rclone_remotes():
+                die("sign in to iCloud first")
+            r = subprocess.run(["systemctl", "--user", "enable", "--now", unit])
+        else:
+            r = subprocess.run(["systemctl", "--user", "disable", "--now", unit])
+        if sub == "enable" and r.returncode == 0:
+            subprocess.run(["systemctl", "--user", "enable", "--now", "photon-icloud-check.timer"], capture_output=True)
+        sys.exit(r.returncode)
+    elif sub == "disconnect":
+        for k in REMOTE:
+            subprocess.run(["systemctl", "--user", "disable", "--now", f"photon-icloud-mount@{k}.service"], capture_output=True)
+        subprocess.run(["systemctl", "--user", "disable", "--now", "photon-icloud-check.timer"], capture_output=True)
+        for r in REMOTE.values():
+            subprocess.run(["rclone", "config", "delete", r], capture_output=True)
+        try:
+            STATE_FILE.unlink()
+        except OSError:
+            pass
+    elif sub == "check":
+        if REMOTE["drive"] not in rclone_remotes():
+            return
+        r = subprocess.run(["timeout", "60", "rclone", "lsd", f"{REMOTE['drive']}:", "--max-depth", "1"],
+                           capture_output=True, text=True)
+        st = state_read()
+        expired = r.returncode != 0 and re.search(r"(?i)auth|401|403|421|trust|cookie|2fa|login", r.stderr or "")
+        if bool(expired) != st.get("expired", False):
+            st["expired"] = bool(expired)
+            state_write(st)
+        if expired:
+            # Clicking the notification opens the iCloud page to sign in again.
+            n = subprocess.run(["notify-send", "--app-name=Photon", "--icon=folder-cloud", "--wait",
+                                "--action=open=Sign in again", "iCloud needs you to sign in again",
+                                "Apple asks for a new code every 30 days. Until then iCloud Drive and Photos are not updated."],
+                               capture_output=True, text=True)
+            if n.stdout.strip() == "open":
+                subprocess.Popen(["kcmshell6", "kcm_photon_apple_icloud"])
+    else:
+        die("icloud status|calendars add|connect APPLE_ID|code CODE|enable|disable drive|photos|disconnect|check", 2)
+
+
+# ---------- AirPods (D-25 part 3) ----------
+BT_CONF = Path("/etc/bluetooth/main.conf")
+BT_MARK = "# photon-apple: AirPods features (D-25)"
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+WP_DROPIN = CONFIG_HOME / "wireplumber/wireplumber.conf.d/51-photon-airpods.conf"
+AUTOSTART = CONFIG_HOME / "autostart/librepods.desktop"
+WP_CONF = """# Written by photon-apple (AirPods features, D-25). LibrePods' media controls
+# need a stand-in AVRCP player in WirePlumber.
+monitor.bluez.properties = {
+  bluez5.dummy-avrcp-player = true
+}
+"""
+
+
+def bluez_devices():
+    """Paired Bluetooth devices from BlueZ, with battery where it reports one."""
+    r = subprocess.run(["busctl", "--json=short", "call", "org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
+                        "GetManagedObjects"], capture_output=True, text=True)
+    if r.returncode or not r.stdout.strip():
+        return []
+    objs = json.loads(r.stdout)["data"][0]
+    out = []
+    for path, ifaces in objs.items():
+        dev = ifaces.get("org.bluez.Device1")
+        if not dev:
+            continue
+        val = lambda d, k, default=None: (d.get(k) or {}).get("data", default)
+        bat = ifaces.get("org.bluez.Battery1")
+        out.append({"path": path, "name": val(dev, "Alias") or val(dev, "Name") or "", "address": val(dev, "Address", ""),
+                    "paired": bool(val(dev, "Paired", False)), "connected": bool(val(dev, "Connected", False)),
+                    "battery": val(bat, "Percentage") if bat else None})
+    return out
+
+
+def is_airpods(d):
+    return re.search(r"(?i)airpods|beats", d["name"]) is not None
+
+
+def cmd_airpods(argv):
+    sub = argv[0] if argv else ""
+    if sub == "status":
+        pods = [d for d in bluez_devices() if is_airpods(d) and d["paired"]]
+        status = {
+            "featuresOn": BT_MARK in read(BT_CONF),
+            "librepodsInstalled": have("librepods"),
+            "running": subprocess.run(["pgrep", "-x", "librepods"], capture_output=True).returncode == 0,
+            "airpods": pods,
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "on":
+        if not have("librepods"):
+            as_root("install", "airpods")
+        if BT_MARK not in read(BT_CONF):
+            as_root("airpods", "on")
+        WP_DROPIN.parent.mkdir(parents=True, exist_ok=True)
+        WP_DROPIN.write_text(WP_CONF)
+        AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
+        AUTOSTART.write_text(Path("/usr/share/applications/librepods.desktop").read_text()
+                             + "X-GNOME-Autostart-enabled=true\nX-KDE-autostart-phase=2\n")
+        subprocess.run(["systemctl", "--user", "try-restart", "wireplumber.service"], capture_output=True)
+        if subprocess.run(["pgrep", "-x", "librepods"], capture_output=True).returncode != 0:
+            subprocess.Popen(["librepods"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        print("AirPods features on. Pair your AirPods again once (forget them in Bluetooth first), so they see the change.")
+    elif sub == "off":
+        subprocess.run(["pkill", "-x", "librepods"], capture_output=True)
+        for f in (WP_DROPIN, AUTOSTART):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        subprocess.run(["systemctl", "--user", "try-restart", "wireplumber.service"], capture_output=True)
+        if BT_MARK in read(BT_CONF):
+            as_root("airpods", "off")
+    else:
+        die("airpods status [--json]|on|off", 2)
+
+
+# ---------- iPad as a second screen (D-25 part 4) ----------
+IPAD_UNIT = "photon-ipad-display.service"
+IPAD_PORT = 5901
+# Native resolutions in pixels; the virtual screen runs at scale 2 like iPadOS,
+# so krfb-virtualmonitor gets half of each (its --resolution is logical).
+IPAD_MODELS = [
+    {"id": "pro13", "name": "iPad Pro 13-inch (M4 and later)", "w": 2752, "h": 2064},
+    {"id": "pro129", "name": "iPad Pro 12.9-inch / iPad Air 13-inch", "w": 2732, "h": 2048},
+    {"id": "pro11", "name": "iPad Pro 11-inch (M4 and later)", "w": 2420, "h": 1668},
+    {"id": "pro11old", "name": "iPad Pro 11-inch (earlier)", "w": 2388, "h": 1668},
+    {"id": "air11", "name": "iPad Air 11-inch / iPad (10th gen and later)", "w": 2360, "h": 1640},
+    {"id": "mini", "name": "iPad mini (6th gen and later)", "w": 2266, "h": 1488},
+    {"id": "ipad9", "name": "iPad (9th gen and earlier)", "w": 2160, "h": 1620},
+]
+IPAD_STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "photon" / "ipad.json"
+
+
+def ipad_state():
+    try:
+        return json.loads(IPAD_STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def ipad_save(d):
+    IPAD_STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = IPAD_STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d))
+    os.chmod(tmp, 0o600)
+    tmp.replace(IPAD_STATE)
+
+
+def local_addresses():
+    try:
+        r = subprocess.run(["ip", "-j", "-4", "addr", "show", "scope", "global"], capture_output=True, text=True)
+        return [a["local"] for i in json.loads(r.stdout) for a in i.get("addr_info", [])]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def cmd_ipad(argv):
+    sub = argv[0] if argv else ""
+    st = ipad_state()
+    if sub == "models":
+        print(json.dumps(IPAD_MODELS))
+    elif sub == "status":
+        status = {
+            "installed": have("krfb-virtualmonitor"),
+            "running": unit_active(IPAD_UNIT),
+            "model": st.get("model", "air11"),
+            "password": st.get("password", ""),
+            "port": IPAD_PORT,
+            "addresses": local_addresses(),
+            "hostname": os.uname().nodename,
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "start":
+        model_id = argv[1] if len(argv) > 1 else st.get("model", "air11")
+        model = next((m for m in IPAD_MODELS if m["id"] == model_id), None)
+        if not model:
+            die(f"unknown iPad model {model_id!r}; see 'photon-apple ipad models'", 2)
+        if not have("krfb-virtualmonitor"):
+            as_root("install", "ipad")
+        if not st.get("firewall"):
+            as_root("ipad-firewall", "on")
+            st["firewall"] = True
+        if not st.get("password"):
+            import secrets
+            st["password"] = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8))
+        st["model"] = model_id
+        ipad_save(st)
+        subprocess.run(["systemctl", "--user", "stop", IPAD_UNIT], capture_output=True)
+        subprocess.run(["systemctl", "--user", "reset-failed", IPAD_UNIT], capture_output=True)
+        # A transient user unit: stops with the session, restarted by "start".
+        r = subprocess.run(["systemd-run", "--user", "--unit", IPAD_UNIT.removesuffix(".service"),
+                            "--description", "iPad as a second screen", "--property=Restart=on-failure",
+                            "krfb-virtualmonitor", "--name", "iPad",
+                            # --resolution is logical: the iPad's pixels divided by the scale
+                            "--resolution", f"{model['w'] // 2}x{model['h'] // 2}",
+                            "--scale", "2", "--password", st["password"], "--port", str(IPAD_PORT)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            die(r.stderr.strip() or "could not start the virtual screen")
+    elif sub == "stop":
+        subprocess.run(["systemctl", "--user", "stop", IPAD_UNIT], capture_output=True)
+    else:
+        die("ipad models|status [--json]|start [MODEL]|stop", 2)
+
+
+# ---------- AirDrop and LocalSend (D-25 part 5) ----------
+LOCALSEND = "org.localsend.localsend_app"
+
+
+def default_route_dev():
+    try:
+        r = subprocess.run(["ip", "-o", "route", "get", "1.1.1.1"], capture_output=True, text=True)
+    except OSError:
+        return ""
+    m = re.search(r" dev (\S+)", r.stdout)
+    return m.group(1) if m else ""
+
+
+# Drivers whose monitor mode works but whose injected data frames don't go out (D-25).
+NO_INJECT = {
+    "mt7921e": "Hears AirDrop, but can't send to Apple devices (tested on an MT7922).",
+    "iwlwifi": "Intel Wi-Fi can't inject the frames AirDrop needs.",
+    "rtw88_8822bu": "Realtek drops injected data frames.",
+}
+
+
+def wifi_adapters():
+    out = []
+    net = SYS / "class/net"
+    if not net.is_dir():
+        return out
+    route = default_route_dev()
+    for dev in sorted(net.iterdir()):
+        if not (dev / "wireless").exists() and not (dev / "phy80211").exists():
+            continue
+        drv = (dev / "device/driver")
+        driver = os.path.basename(os.readlink(drv)) if drv.exists() else ""
+        phy = read(dev / "phy80211/name")
+        monitor = None
+        if have("iw") and phy:
+            info = subprocess.run(["iw", "phy", phy, "info"], capture_output=True, text=True).stdout
+            modes = info.split("Supported interface modes:", 1)[-1].split("\n\t\t", 1)[0] if "Supported interface modes:" in info else ""
+            monitor = "* monitor" in modes
+        verdict, note = "unknown", ""
+        if monitor is False:
+            verdict = "no"
+        elif driver in NO_INJECT:
+            # filin --check passes on these (monitor mode works), but injected data frames never
+            # reach Apple devices: tested on an MT7922 (mt7921e) on 2026-11-30, filin heard AWDL
+            # peers yet the iPhone never saw the receiver. Never offer them.
+            verdict, note = "no", NO_INJECT[driver]
+        elif driver == "carl9170":
+            verdict = "ok"
+        elif have("filin"):
+            c = subprocess.run(["filin", "-i", dev.name, "--check"], capture_output=True, text=True)
+            note = (c.stdout + c.stderr).strip().splitlines()[-1] if (c.stdout + c.stderr).strip() else ""
+            # --check only proves monitor mode, not injection, so a pass is still "untested"
+            verdict = "untested" if c.returncode == 0 else "no"
+        elif driver.startswith(("mt79", "mt76")):
+            verdict = "untested"
+        out.append({"name": dev.name, "driver": driver, "monitor": monitor, "verdict": verdict, "check": note,
+                    "inUse": dev.name == route})
+    return out
+
+
+def flatpak_has(app):
+    return have("flatpak") and subprocess.run(["flatpak", "info", app], capture_output=True).returncode == 0
+
+
+def cmd_airdrop(argv):
+    sub = argv[0] if argv else ""
+    if sub == "status":
+        route = default_route_dev()
+        status = {
+            "installed": have("filin") and have("luftlift"),
+            "adapters": wifi_adapters(),
+            "onlineVia": route,
+            "onlineViaWifi": bool(route) and (SYS / "class/net" / route / "wireless").exists(),
+            "running": subprocess.run(["sh", "-c", "systemctl list-units --state=active --plain --no-legend 'photon-airdrop-link@*' | grep -q ."],
+                                      capture_output=True).returncode == 0,
+            "receiving": unit_active("photon-airdrop-receive.service"),
+            "folder": str(Path.home() / "Downloads/AirDrop"),
+            "localsend": flatpak_has(LOCALSEND),
+            "flatpak": have("flatpak"),
+        }
+        print(json.dumps(status) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in status.items()))
+    elif sub == "on" and len(argv) == 2:
+        if not (have("filin") and have("luftlift")):
+            as_root("install", "airdrop")
+        as_root("airdrop", "start", argv[1])
+        import time
+        for _ in range(20):  # wait for filin to bring up awdl0
+            if (SYS / "class/net/awdl0").exists():
+                break
+            time.sleep(0.5)
+        r = subprocess.run(["systemctl", "--user", "start", "photon-airdrop-receive.service"])
+        sys.exit(r.returncode)
+    elif sub == "off":
+        subprocess.run(["systemctl", "--user", "stop", "photon-airdrop-receive.service"], capture_output=True)
+        as_root("airdrop", "stop")
+    else:
+        die("airdrop status [--json]|on DEVICE|off", 2)
+
+
+def cmd_localsend(argv):
+    sub = argv[0] if argv else ""
+    if sub == "install":
+        sys.exit(flathub_install(LOCALSEND))
+    elif sub == "open":
+        subprocess.Popen(["flatpak", "run", LOCALSEND], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        die("localsend install|open", 2)
+
+
+# ---------- Apple Music through Cider (D-25) ----------
+CIDER = "sh.cider.Cider"
+
+
+def flathub_install(app):
+    if not have("flatpak"):
+        die("Flatpak is not installed")
+    subprocess.run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
+                    "https://dl.flathub.org/repo/flathub.flatpakrepo"], capture_output=True)
+    return subprocess.run(["flatpak", "install", "--user", "--noninteractive", "-y", "flathub", app]).returncode
+
+
+def cmd_music(argv):
+    sub = argv[0] if argv else ""
+    app = argv[1] if len(argv) > 1 else "cider"
+    if sub == "status":
+        st = {"flatpak": have("flatpak"), "cider": flatpak_has(CIDER), "sidra": have("sidra")}
+        print(json.dumps(st) if "--json" in argv else "\n".join(f"{k}: {v}" for k, v in st.items()))
+    elif sub == "install" and app == "cider":
+        sys.exit(flathub_install(CIDER))
+    elif sub == "install" and app == "sidra":
+        # Free, packaged in Photon's own repository (sidra-bin).
+        as_root("install", "sidra")
+    elif sub == "open" and app == "cider":
+        subprocess.Popen(["flatpak", "run", CIDER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    elif sub == "open" and app == "sidra":
+        subprocess.Popen(["sidra"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        die("music status [--json] | install|open cider|sidra", 2)
+
+
+COMMANDS = {
+    "devices": cmd_devices, "detect": cmd_detect, "status": cmd_status, "keyboard": cmd_keyboard,
+    "mac-shortcuts": cmd_mac_shortcuts, "symbols": cmd_symbols, "trackpad": cmd_trackpad, "icloud": cmd_icloud, "airpods": cmd_airpods, "ipad": cmd_ipad, "airdrop": cmd_airdrop, "localsend": cmd_localsend, "music": cmd_music,
+}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        print(__doc__.strip())
+        sys.exit(0 if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help") else 2)
+    COMMANDS[sys.argv[1]](sys.argv[2:])

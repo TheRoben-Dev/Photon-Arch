@@ -7,7 +7,8 @@ import org.photon.ui as P
 
 Step {
     id: step
-    readonly property bool haveTool: runner.have("photon-ssh")
+    property int rev: 0   // bumped after an install, to look again
+    readonly property bool haveTool: rev >= 0 && runner.have("photon-ssh")
     readonly property var st: {
         const r = runner.results.ssh
         const o = {}
@@ -48,10 +49,11 @@ Step {
     laterText: serverOn ? "" : qsTr("Keep it off")
     trailing: P.StatusPill { level: step.serverOn ? "info" : "off"; text: step.serverOn ? qsTr("On") : qsTr("Off") }
 
-    QQC2.Label {
+    Missing {
         visible: !step.haveTool
-        text: qsTr("Remote access is not installed (photon-ssh).")
-        color: P.Tokens.warn
+        pkg: "photon-settings"
+        what: qsTr("Remote access settings (photon-ssh)")
+        onInstalled: { step.rev++; if (step.haveTool) step.refresh() }
     }
 
     P.Panel {
