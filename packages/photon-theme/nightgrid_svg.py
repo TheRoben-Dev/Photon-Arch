@@ -28,6 +28,12 @@ def _group(ident, items):
     return f'<g id="{ident}">' + "".join(items) + "</g>"
 
 
+def _blend(a, b, t):
+    """Colour a moved t of the way to b."""
+    pa, pb = (tuple(int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for h in (a, b))
+    return "#%02X%02X%02X" % tuple(round(x + (y - x) * t) for x, y in zip(pa, pb))
+
+
 # --- Nine-slice frames (Plasma FrameSvg and Aurorae use the same layout) -----
 
 def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alpha=1.0,
@@ -35,7 +41,8 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
     """One frame as nine touching elements, drawn at (x0, y0).
 
     prefix   element id prefix ("" or "decoration-", "mask-", ...)
-    fill     surface colour, line the hairline, lead/second the two accents
+    fill     surface colour, line the hairline, lead the colour of the top left
+             bracket, second the colour of a tick on the bottom right cut (None: no tick)
     cs       corner element size, cut the chamfer length, mid the edge length
     top      (height, colour) of an extra bar along the top edge, or None
     """
@@ -93,8 +100,9 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
             w = 2 * e
             br.append(_poly([(xe, y2), (xe, ye - cut), (xe - cut, ye), (x2, ye), (x2, ye - e),
                              (xe - cut - e * 0.42, ye - e), (xe - e, ye - cut - e * 0.42), (xe - e, y2)], line))
-            br.append(_poly([(xe, ye - cut), (xe - cut, ye), (xe - cut - w * 1.42, ye), (xe, ye - cut - w * 1.42)],
-                            second))
+            if second:
+                br.append(_poly([(xe, ye - cut), (xe - cut, ye), (xe - cut - w * 1.42, ye),
+                                 (xe, ye - cut - w * 1.42)], second))
     else:
         br = [_rect(x2, y2, cs, cs, fill, alpha)]
         if e:
@@ -106,7 +114,8 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
 def plasma_frame(c, *, alpha=0.96, cs=12, cut=8, surface="bg-1"):
     """A Plasma FrameSvg background: panel, popup or tooltip."""
     size = 2 * cs + 32
-    body = frame("", 0, 0, c[surface], c["line"], c["cyan"], c["magenta"], cs=cs, cut=cut, alpha=alpha)
+    # Neutral all round: panels and popups are furniture, not signals.
+    body = frame("", 0, 0, c[surface], c["line"], _blend(c["line"], c["text-1"], 0.6), None, cs=cs, cut=cut, alpha=alpha)
     # The same outline, opaque, tells the compositor where to blur.
     body += frame("mask-", size + 8, 0, "#000000", "#000000", "#000000", "#000000", cs=cs, cut=cut, edge=0)
     return _svg(2 * size + 8, size, body)
@@ -120,15 +129,17 @@ AURORAE_TITLE_H = 30
 def aurorae_decoration(c):
     cs, size, gap = 12, 2 * 12 + 32, 8
     body = []
+    # The active window is told apart by its lighter surface, brighter title
+    # and the red bracket on its cut corner: no coloured line across the top.
     states = [
-        ("decoration-", c["bg-1"], c["line"], c["cyan"], (2, c["cyan"]), True, True),
+        ("decoration-", c["bg-1"], c["line"], c["magenta"], None, True, True),
         ("decoration-inactive-", c["bg-0"], c["line"], c["line"], None, True, False),
-        ("decoration-maximized-", c["bg-1"], c["line"], c["cyan"], (2, c["cyan"]), False, True),
+        ("decoration-maximized-", c["bg-1"], c["line"], c["magenta"], None, False, True),
         ("decoration-maximized-inactive-", c["bg-0"], c["line"], c["line"], None, False, False),
     ]
     for i, (prefix, fill, line, lead, top, cut, bracket) in enumerate(states):
         x0 = i * (size + gap)
-        body += frame(prefix, x0, 0, fill, line, lead, c["magenta"], cs=cs, cut=10 if cut else 0,
+        body += frame(prefix, x0, 0, fill, line, lead, None, cs=cs, cut=10 if cut else 0,
                       top=top, cut_br=False, bracket=bracket and cut, edge=1 if cut else 0)
         if not cut and top:
             # Maximized: no border, but keep the lead line across the top.
@@ -175,7 +186,7 @@ AURORAE_BUTTONS = ["close", "minimize", "maximize", "restore", "alldesktops", "k
 
 
 def aurorae_button(kind, c, w=30, h=22):
-    hot = c["danger"] if kind == "close" else c["cyan"]
+    hot = c["danger"] if kind == "close" else c["text-0"]
     # prefix, glyph colour, background (colour, opacity) or None, underline colour or None
     states = [
         ("active", c["text-1"], None, None),
@@ -281,43 +292,36 @@ def _glyph_at(name, cx, cy, size, col, w=3.0):
             + _stroke(GLYPHS[name], col, w / k) + "</g>")
 
 
-def icon_folder(c, glyph=None, lead="cyan"):
-    """A folder: Nightgrid's cut box with a tab, hairline in the lead colour."""
-    a, m, bg = c[lead], c["magenta"], c["bg-1"]
+def icon_folder(c, glyph=None):
+    """A folder in neutrals, no colour: a slate back plate with a tab and a
+    lighter front plate with the two cut corners."""
+    edge = _blend(c["line"], c["text-1"], 0.60)
+    back = _blend(c["bg-2"], c["text-1"], 0.16)
+    front = _blend(c["bg-2"], c["text-1"], 0.30)
     body = [
-        f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{a}" stop-opacity="0.26"/>'
-        f'<stop offset="1" stop-color="{m}" stop-opacity="0.10"/></linearGradient></defs>',
-        # Back plate with the tab.
-        _stroke("M8,12 H25 L31,19 H56 V46", a, 2.5, c["bg-2"]),
-        # Front plate: cut top left and bottom right.
-        f'<path d="M13,24 H56 V46 L48,54 H6 V31 Z" fill="{bg}"/>',
-        '<path d="M13,24 H56 V46 L48,54 H6 V31 Z" fill="url(#g)"/>',
-        _stroke("M13,24 H56 V46 L48,54 H6 V31 Z", a, 2.5),
-        f'<path d="M56,46 L48,54 H40 L56,38 Z" fill="{m}"/>',
+        f'<path d="M8,12 H25 L31,19 H56 V46 H8 Z" fill="{back}"/>',
+        _stroke("M8,12 H25 L31,19 H56 V46", edge, 2),
+        f'<path d="M13,24 H56 V46 L48,54 H6 V31 Z" fill="{front}"/>',
+        _stroke("M13,24 H56 V46 L48,54 H6 V31 Z", edge, 2),
     ]
     if glyph:
-        body.append(_glyph_at(glyph, 28, 39, 22, c["text-0"], 2.4))
+        body.append(_glyph_at(glyph, 30, 39, 20, c["text-0"], 2.2))
     return _svg(64, 64, body)
 
 
-def icon_app(c, glyph, lead="cyan"):
-    """An application: a cut tile with one line glyph."""
-    a, m = c[lead], c["magenta"] if lead != "magenta" else c["cyan"]
+def icon_app(c, glyph, mark=None):
+    """An application: a black tile with the two cut corners, a grey hairline
+    and one white line glyph. `mark` names a colour for a small tick on the
+    bottom right cut; only a few icons get one."""
+    edge = _blend(c["line"], c["text-1"], 0.60)
     tile = "M16,5 H59 V48 L48,59 H5 V16 Z"
     body = [
-        f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{a}" stop-opacity="0.22"/>'
-        f'<stop offset="0.6" stop-color="{c["bg-1"]}" stop-opacity="0"/>'
-        f'<stop offset="1" stop-color="{m}" stop-opacity="0.20"/></linearGradient></defs>',
-        f'<path d="{tile}" fill="{c["bg-1"]}"/>',
-        f'<path d="{tile}" fill="url(#g)"/>',
-        _stroke(tile, c["line"], 2),
-        # Bracket on the top left cut, tick on the bottom right one.
-        _stroke("M5,26 V16 L16,5 H26", a, 3),
-        f'<path d="M59,48 L48,59 H40 L59,40 Z" fill="{m}"/>',
-        _glyph_at(glyph, 32, 32, 36, c["text-0"], 2.8),
+        f'<path d="{tile}" fill="{_blend(c["bg-2"], c["text-1"], 0.08)}"/>',
+        _stroke(tile, edge, 2),
     ]
+    if mark:
+        body.append(f'<path d="M59,48 L48,59 H43 L59,43 Z" fill="{c[mark]}"/>')
+    body.append(_glyph_at(glyph, 32, 32, 36, c["text-0"], 2.8))
     return _svg(64, 64, body)
 
 
@@ -367,8 +371,8 @@ APPS = {
     "trash": [],
 }
 
-# Second-colour tiles: things that end or remove something.
-MAGENTA_APPS = {"power"}
+# The few icons with the red tick: Photon's own mark, and the one that ends the session.
+MARKED_APPS = {"photon", "power"}
 
 
 def icon_theme(c):
@@ -376,10 +380,10 @@ def icon_theme(c):
     files = {}
     for name, glyph in FOLDERS.items():
         files[f"places/scalable/{name}.svg"] = icon_folder(c, glyph)
-    files["places/scalable/user-trash.svg"] = icon_app(c, "trash", "magenta")
-    files["places/scalable/user-trash-full.svg"] = icon_app(c, "trash", "danger")
+    files["places/scalable/user-trash.svg"] = icon_app(c, "trash")
+    files["places/scalable/user-trash-full.svg"] = icon_app(c, "trash", "magenta")
     for glyph, names in APPS.items():
-        svg = icon_app(c, glyph, "magenta" if glyph in MAGENTA_APPS else "cyan")
+        svg = icon_app(c, glyph, "magenta" if glyph in MARKED_APPS else None)
         for name in names:
             files[f"apps/scalable/{name}.svg"] = svg
     files["index.theme"] = "\n".join([

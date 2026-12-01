@@ -63,32 +63,33 @@ def ini(sections):
 # --- KDE colour scheme -------------------------------------------------------
 
 def color_scheme(name, label, c, on_accent):
-    """Roles on the desktop: cyan leads (focus, links, selection), magenta is
-    second (hover, the active item), red is for danger only. Nightgrid's
-    yellow accent stays out of the chrome."""
-    lead, second = c["cyan"], c["magenta"]
+    """Roles on the desktop (Roben, 2026-12-01): black, white and red, as in
+    Nightgrid. Surfaces are the dark tokens, focus and hover are white and
+    grey, and red (the `magenta` token) is the one accent, used sparingly:
+    the accent colour, the active item. Cyan and yellow are not desktop roles."""
+    red = c["magenta"]
 
     def group(bg, alt, fg=c["text-0"]):
         return {
             "BackgroundAlternate": kde(alt),
             "BackgroundNormal": kde(bg),
-            "DecorationFocus": kde(lead),
-            "DecorationHover": kde(second),
-            "ForegroundActive": kde(second),
+            "DecorationFocus": kde(c["text-0"]),
+            "DecorationHover": kde(c["text-1"]),
+            "ForegroundActive": kde(red),
             "ForegroundInactive": kde(c["text-1"]),
-            "ForegroundLink": kde(lead),
+            "ForegroundLink": kde(c["mint"]),
             "ForegroundNegative": kde(c["danger"]),
             "ForegroundNeutral": kde(c["warn"]),
             "ForegroundNormal": kde(fg),
             "ForegroundPositive": kde(c["ok"]),
-            "ForegroundVisited": kde(second),
+            "ForegroundVisited": kde(c["text-1"]),
         }
 
-    # Selection: a cyan wash over the surface with normal text on it, as in
-    # Nightgrid (::selection is cyan at 35 %), not a solid bright fill.
-    selection = group(mix(c["bg-1"], lead, 0.34), mix(c["bg-1"], lead, 0.22))
-    selection["ForegroundInactive"] = kde(mix(c["text-0"], lead, 0.35))
-    selection["ForegroundLink"] = kde(c["mint"])
+    # Selection: a grey lift of the surface with normal text on it, not a
+    # coloured fill.
+    selection = group(mix(c["bg-1"], c["text-1"], 0.34), mix(c["bg-1"], c["text-1"], 0.22))
+    selection["ForegroundInactive"] = kde(mix(c["text-0"], c["text-1"], 0.35))
+    lead = red
 
     return ini([
         ("ColorEffects:Disabled", {
@@ -112,7 +113,7 @@ def color_scheme(name, label, c, on_accent):
                      "AccentColor": kde(lead)}),
         ("KDE", {"contrast": 4}),
         ("WM", {
-            "activeBackground": kde(c["bg-1"]), "activeBlend": kde(lead), "activeForeground": kde(c["text-0"]),
+            "activeBackground": kde(c["bg-1"]), "activeBlend": kde(c["line"]), "activeForeground": kde(c["text-0"]),
             "inactiveBackground": kde(c["bg-0"]), "inactiveBlend": kde(c["line"]), "inactiveForeground": kde(c["text-1"]),
         }),
     ])
@@ -148,7 +149,7 @@ def konsole_profile(scheme, c, mono):
     return ini([
         ("Appearance", {
             "ColorScheme": scheme, "Font": qfont(mono, 11),
-            "UseCustomCursorColor": "true", "CustomCursorColor": kde(c["cyan"]),
+            "UseCustomCursorColor": "true", "CustomCursorColor": kde(c["text-0"]),
             "CustomCursorTextColor": kde(c["bg-0"]),
         }),
         ("General", {"Name": "Photon", "Parent": "FALLBACK/"}),
@@ -170,8 +171,8 @@ def png(width, height, rows):
 
 def wallpaper(c, width, height):
     """Nightgrid's backdrop with depth: the dot grid and major lines on bg-0,
-    a cyan glow rising from the lower left and a magenta one from the upper
-    right, a vignette, and the screen framed by the two corner brackets.
+    a soft grey-blue lift from the lower left and the upper right, a
+    vignette, and two grey corner brackets with one short red bar.
 
     Nightgrid draws dots every 16 px and lines every 128 px at 1x; the
     wallpaper is drawn at 2x for a 4K image, and scales down cleanly.
@@ -181,7 +182,7 @@ def wallpaper(c, width, height):
     bg, line = rgb(c["bg-0"]), rgb(c["line"])
     dotc = rgb(mix(c["bg-0"], c["line"], 0.75))
     tick = rgb(mix(c["line"], c["text-1"], 0.45))
-    lead, second = rgb(c["cyan"]), rgb(c["magenta"])
+    lead, second = rgb(c["magenta"]), rgb(c["magenta"])
     arm = 5 * scale                       # half length of the cross at each major crossing
     # Centre the pattern so a major crossing sits in the middle of the screen.
     ox, oy = (width // 2) % major, (height // 2) % major
@@ -214,8 +215,11 @@ def wallpaper(c, width, height):
     # Two Gaussian glows. A Gaussian separates into an x and a y factor, so
     # each row is the base row plus two per-column profiles scaled per row.
     LEVELS = 128
-    glows = [(0.16 * width, 0.92 * height, 0.42 * width, 0.20, lead),
-             (0.90 * width, 0.04 * height, 0.36 * width, 0.15, second)]
+    # Both glows are a cool grey-blue lift of the surface, not the accents:
+    # the backdrop stays neutral and the accents keep their meaning.
+    glow = rgb(mix(c["line"], c["text-1"], 0.35))
+    glows = [(0.16 * width, 0.92 * height, 0.42 * width, 0.22, glow),
+             (0.90 * width, 0.04 * height, 0.36 * width, 0.14, glow)]
     gx = [[math.exp(-((x - cx) / sig) ** 2) * amp for x in range(width)] for cx, _, sig, amp, _ in glows]
 
     def gy(i, y):
@@ -237,9 +241,9 @@ def wallpaper(c, width, height):
         i = 0
         for x, (r, g, b) in enumerate(bases[kind]):
             a0, a1 = g0[x] * k0, g1[x] * k1
-            out[i] = min(255, int((r + lead[0] * a0 + second[0] * a1) * dark))
-            out[i + 1] = min(255, int((g + lead[1] * a0 + second[1] * a1) * dark))
-            out[i + 2] = min(255, int((b + lead[2] * a0 + second[2] * a1) * dark))
+            out[i] = min(255, int((r + glow[0] * (a0 + a1)) * dark))
+            out[i + 1] = min(255, int((g + glow[1] * (a0 + a1)) * dark))
+            out[i + 2] = min(255, int((b + glow[2] * (a0 + a1)) * dark))
             i += 3
         return bytes(out)
 
@@ -252,7 +256,9 @@ def wallpaper(c, width, height):
     fx0, fy0 = inset, inset               # long outline reads as a window edge
     fx1 = width - inset
     fy1 = height - inset - major // 2     # clear of the panel
-    leadb, secondb = bytes(lead), bytes(second)
+    # The brackets are hairline grey; one short red bar is the only colour.
+    leadb, secondb = bytes(tick), bytes(tick)
+    accentb = bytes(lead)
 
     def spans(y):
         """Solid spans on row y: (x0, x1, colour bytes)."""
@@ -267,7 +273,7 @@ def wallpaper(c, width, height):
             s.append((fx0, fx0 + t, leadb))
         # A short second bar under the horizontal arm, as on an active tab.
         if fy0 + 6 * scale <= y < fy0 + 6 * scale + t:
-            s.append((fx0 + cut + 6 * scale, fx0 + cut + 6 * scale + major // 2, secondb))
+            s.append((fx0 + cut + 6 * scale, fx0 + cut + 6 * scale + major // 4, accentb))
         # Bottom right bracket, mirrored.
         if fy1 - t < y <= fy1:
             s.append((fx1 - run, fx1 - cut, secondb))
@@ -346,9 +352,9 @@ def limine(c):
     bright = [c["text-1"], c["magenta"], c["ok"], c["accent"], c["cyan"], c["magenta"], c["mint"], c["text-0"]]
     opts = {
         "interface_branding": "Photon Orchestrator",
-        "interface_branding_colour": h(c["cyan"]),
+        "interface_branding_colour": h(c["text-0"]),
         "interface_help_colour": h(c["text-1"]),
-        "interface_help_colour_bright": h(c["cyan"]),
+        "interface_help_colour_bright": h(c["text-0"]),
         "term_palette": ";".join(h(x) for x in normal),
         "term_palette_bright": ";".join(h(x) for x in bright),
         # TTRRGGBB: half transparent, so the grid shows behind the menu.
@@ -380,7 +386,7 @@ Rectangle {{
         spacing: 18
         Row {{
             spacing: 10
-            Text {{ text: "//"; color: "{c['cyan']}"; font.family: "{display}"; font.pixelSize: 30; font.weight: Font.DemiBold }}
+            Text {{ text: "//"; color: "{c['magenta']}"; font.family: "{display}"; font.pixelSize: 30; font.weight: Font.DemiBold }}
             Text {{
                 text: "PHOTON ORCHESTRATOR"; color: "{c['text-0']}"
                 font.family: "{display}"; font.pixelSize: 30; font.weight: Font.DemiBold; font.letterSpacing: 6
@@ -393,7 +399,7 @@ Rectangle {{
                 model: 6
                 Rectangle {{
                     width: 54; height: 6
-                    color: index < root.stage ? (index === root.stage - 1 ? "{c['magenta']}" : "{c['cyan']}") : "{c['bg-2']}"
+                    color: index < root.stage ? (index === root.stage - 1 ? "{c['magenta']}" : "{c['text-0']}") : "{c['bg-2']}"
                     Behavior on color {{ ColorAnimation {{ duration: 160 }} }}
                 }}
             }}
@@ -424,7 +430,7 @@ def solid(width, height, color):
 
 def wordmark(c):
     """The name as an image: wordmark.bin (make-wordmark.py) is the coverage
-    of the letters, coloured here. "//" in cyan, the name in the text colour."""
+    of the letters, coloured here. "//" in red, the name in the text colour."""
     raw = (HERE / "wordmark.bin").read_bytes()
     if raw[:4] != b"PHWM":
         raise SystemExit("wordmark.bin: not a wordmark mask")
@@ -432,7 +438,7 @@ def wordmark(c):
     mask = zlib.decompress(raw[10:])
     if len(mask) != width * height:
         raise SystemExit("wordmark.bin: size does not match its header")
-    lead, text = bytes(rgb(c["cyan"])), bytes(rgb(c["text-0"]))
+    lead, text = bytes(rgb(c["magenta"])), bytes(rgb(c["text-0"]))
     rows = []
     for y in range(height):
         line = mask[y * width:(y + 1) * width]
@@ -444,7 +450,7 @@ def plymouth_script(c):
     """The same picture as the session splash (splash_qml), so the hand-over
     from boot to login to desktop does not change the screen: the name, a
     hairline, six segments. Segments fill with boot progress; the one being
-    worked on is magenta and pulses. Images are drawn for 4K and scaled down."""
+    worked on is red and pulses; the finished ones are white. Images are drawn for 4K and scaled down."""
     r, g, b = (v / 255 for v in rgb(c["bg-0"]))
     return f"""# Generated by photon-theme.
 Window.SetBackgroundTopColor({r:.4f}, {g:.4f}, {b:.4f});
@@ -526,7 +532,7 @@ def plymouth(c):
         "wordmark.png": wordmark(c),
         "line.png": solid(8, 1, c["line"]),
         "segment-off.png": solid(108, 12, c["bg-2"]),
-        "segment-on.png": solid(108, 12, c["cyan"]),
+        "segment-on.png": solid(108, 12, c["text-0"]),
         "segment-lead.png": solid(108, 12, c["magenta"]),
     }
 
@@ -593,7 +599,8 @@ def xcursor(poly, hot, fill, line):
 
 def cursor_theme(c):
     """Photon's pointer: the arrow redrawn, every other shape from Breeze."""
-    arrow = xcursor(ARROW, ARROW[0], rgb(c["bg-0"]), rgb(c["cyan"]))
+    # Dark with a light edge, like Breeze's other pointers that it sits next to.
+    arrow = xcursor(ARROW, ARROW[0], rgb(c["bg-0"]), rgb(c["text-0"]))
     files = {"index.theme": ini([("Icon Theme", {
         "Name": "Photon", "Comment": "Nightgrid arrow; the other pointers are Breeze's",
         "Inherits": "breeze_cursors"})])}
@@ -716,14 +723,14 @@ def main():
     write(root, "usr/share/Kvantum/Photon/Photon.kvconfig", kvantum_svg.kvantum_config(c))
     write(root, "etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=Photon\n")
 
-    # Window decoration (Aurorae): cut top left corner, cyan lead line.
+    # Window decoration (Aurorae): cut top left corner, red bracket on the active window.
     deco = f"usr/share/aurorae/themes/{AURORAE}"
     write(root, f"{deco}/decoration.svg", nightgrid_svg.aurorae_decoration(c))
     for kind in nightgrid_svg.AURORAE_BUTTONS:
         write(root, f"{deco}/{kind}.svg", nightgrid_svg.aurorae_button(kind, c))
     write(root, f"{deco}/{AURORAE}rc", nightgrid_svg.aurorae_rc(c))
     write(root, f"{deco}/metadata.desktop", ini([("Desktop Entry", {
-        "Name": "Photon", "Comment": "Nightgrid window frames: cut corner, hairline, cyan lead line",
+        "Name": "Photon", "Comment": "Nightgrid window frames: cut corner, hairline, a red bracket on the active window",
         "X-KDE-PluginInfo-Name": AURORAE, "X-KDE-PluginInfo-Version": args.version,
         "X-KDE-PluginInfo-License": "MIT", "X-KDE-PluginInfo-EnabledByDefault": "true"})]))
 
