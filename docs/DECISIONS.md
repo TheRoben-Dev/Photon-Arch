@@ -615,6 +615,8 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 | Checked | How | Where |
 |---|---|---|
 | Plugin installed, new user's wallpaper type, no QML errors in the journal | Install test | `ci/vm/theme.sh` |
+| Runs on a real Plasma session: picture drawn, wallpaper type `org.photon.grid`, nothing from the plugin in the journal, both optional parts loaded | Install test, run 46736189787 (44c459a), screenshots `theme-review/vm2-*.png` | `ci/vm/theme.sh` |
+| Existing desktops with the plain Photon picture are switched over; other pictures are left alone | User migration `0002-grid-wallpaper.sh`, its file edit run locally on a sample | `packages/photon-migrate` |
 | The look and timing | A rendered preview with the same numbers (`grid_wallpaper.py` constants), not the plugin itself | `theme-review/wallpaper-grid.mp4` |
 
 **Not verified:** GPU and power cost on Roben's PC, the pause on battery (no battery in CI; it uses Plasma's `powermanagement` data source, loaded separately so that its absence cannot break the wallpaper), and per-screen behaviour with more than one monitor (a maximised window on any screen of the current desktop rests all of them).
