@@ -4,6 +4,6 @@ Name=AirPlay
 GenericName=AirPlay settings
 Comment=Receive audio and screen mirroring from Apple devices, and play to AirPlay speakers
 Exec=photon-airplay settings
-Icon=preferences-desktop-sound
+Icon=org.photon.AirPlay
 Categories=Settings;AudioVideo;
 Keywords=airplay;apple;speaker;mirror;iphone;ipad;mac;

@@ -56,7 +56,7 @@ Window::Window(Catalog *catalog, QWidget *parent)
     , m_kcmEngine(std::make_shared<QQmlEngine>())
 {
     setWindowTitle(i18n("Control Center"));
-    setWindowIcon(QIcon::fromTheme(u"preferences-system"_s));
+    setWindowIcon(QIcon::fromTheme(u"org.photon.ControlCenter"_s, QIcon::fromTheme(u"preferences-system"_s)));
     setMinimumSize(900, 600);
     resize(1240, 820);
 

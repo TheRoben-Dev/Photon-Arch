@@ -71,7 +71,10 @@ upstream() {
     gh-commit) api "repos/$src/commits?per_page=1" | jq -r '.[0].sha | "\(.) \(.)"'; return ;;
     fluxer)
       local t; t=$(mktemp -d)
-      if curl -fsSL --retry 2 -o "$t/db" https://pkgs.fluxer.com/arch/fluxer/os/x86_64/fluxer.db && bsdtar -xf "$t/db" -C "$t"; then
+      # A container can refuse the archive's SELinux attributes: unpack without them
+      # and judge by the files, not bsdtar's exit status.
+      if curl -fsSL --retry 2 -o "$t/db" https://pkgs.fluxer.com/arch/fluxer/os/x86_64/fluxer.db; then
+        bsdtar --no-xattrs -xf "$t/db" -C "$t" 2>/dev/null || true
         for d in "$t"/fluxer-[0-9]*/desc; do [[ -f $d ]] && awk '/^%VERSION%/{getline; v=$0} END{print v, v}' "$d"; done | tail -n1
       else echo "fluxer: could not fetch or unpack its repository database" >&2; ls -la "$t" >&2
       fi

@@ -74,7 +74,7 @@ int main(int argc, char **argv)
     app.setOrganizationDomain(u"photon.org"_s);
     app.setApplicationDisplayName(i18n("Control Center"));
     app.setDesktopFileName(u"org.photon.ControlCenter"_s);
-    app.setWindowIcon(QIcon::fromTheme(u"preferences-system"_s));
+    app.setWindowIcon(QIcon::fromTheme(u"org.photon.ControlCenter"_s, QIcon::fromTheme(u"preferences-system"_s)));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(i18n("Every setting of Photon Orchestrator in one place."));

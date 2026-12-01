@@ -25,7 +25,7 @@ int main(int argc, char **argv)
     app.setOrganizationDomain(u"photon.org"_s);
     app.setApplicationDisplayName(u"Welcome"_s);
     app.setDesktopFileName(u"org.photon.Welcome"_s);
-    app.setWindowIcon(QIcon::fromTheme(u"start-here"_s));
+    app.setWindowIcon(QIcon::fromTheme(u"org.photon.Welcome"_s, QIcon::fromTheme(u"start-here"_s)));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(u"Set up Photon Orchestrator after the first login."_s);
