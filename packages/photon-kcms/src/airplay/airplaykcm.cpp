@@ -251,6 +251,13 @@ void AirplayKcm::playOn(const QString &sink)
         readSpeakers();
 }
 
+// Back to this computer's own output, whatever state the speakers are in.
+void AirplayKcm::playLocal()
+{
+    if (run({QStringLiteral("speakers"), QStringLiteral("local")}))
+        readSpeakers();
+}
+
 void AirplayKcm::disconnectAudio()
 {
     if (run({QStringLiteral("disconnect")}))

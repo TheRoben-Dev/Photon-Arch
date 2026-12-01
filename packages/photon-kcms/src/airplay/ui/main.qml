@@ -246,6 +246,11 @@ KCM.SimpleKCM {
             title: i18n("Play to AirPlay speakers")
             active: kcm.send
             P.SettingRow {
+                label: i18n("Play on this computer")
+                hint: i18n("Sends all sound back to this computer's own output, even if a speaker hangs or has gone away.")
+                P.PhotonButton { text: i18n("Play on this computer"); onClicked: kcm.playLocal() }
+            }
+            P.SettingRow {
                 label: i18n("Show AirPlay speakers as sound outputs")
                 hint: i18n("Speakers on the network appear in the volume menu next to this computer's own outputs.")
                 QQC2.Switch { checked: kcm.send; onToggled: kcm.send = checked }

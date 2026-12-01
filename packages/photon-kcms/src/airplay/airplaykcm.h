@@ -107,6 +107,7 @@ public:
     // Act at once, outside Apply: these change what is playing, not settings.
     Q_INVOKABLE void setSpeakerVolume(const QString &sink, int percent);
     Q_INVOKABLE void playOn(const QString &sink);
+    Q_INVOKABLE void playLocal();
     Q_INVOKABLE void disconnectAudio();
     Q_INVOKABLE void forgetScreenDevices();
     Q_INVOKABLE void setInGroup(const QString &description, bool in);
