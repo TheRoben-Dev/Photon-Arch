@@ -101,15 +101,16 @@ def cmd_outputs():
     print(json.dumps(out))
 
 
-def cmd_local():
-    """Back to this computer's own output: the chosen AirPlay output if it is
-    there, else the one PipeWire ranks highest. Every stream moves with it, so
-    nothing stays on a speaker that hangs or went away."""
-    own = [s for s in sinks() if not is_raop(s) and s["name"] != GROUP_SINK and not s["name"].startswith("AirPlay")]
+def local_output(all_sinks=None):
+    """This computer's own output to use: the chosen AirPlay output if it is
+    there, else the default if it is a local one, else the one PipeWire ranks
+    highest."""
+    all_sinks = all_sinks if all_sinks is not None else sinks()
+    own = [s for s in all_sinks if not is_raop(s) and s["name"] != GROUP_SINK and not s["name"].startswith("AirPlay")]
     if not own:
-        raise SystemExit("no output of this computer's own was found")
+        return None
     want = setting("AIRPLAY_AUDIO_OUTPUT")
-    pick = next((s for s in own if s["name"] == want), None)
+    pick = next((s for s in own if s["name"] == want), None) or next((s for s in own if s["name"] == default_sink()), None)
     if pick is None:
         def prio(s):
             try:
@@ -117,6 +118,39 @@ def cmd_local():
             except (TypeError, ValueError):
                 return 0
         pick = max(own, key=prio)
+    return pick
+
+
+def keep_receiver_local():
+    """Sound received over AirPlay plays on this computer, never on an AirPlay
+    speaker: with a speaker as the default output, the receiver followed it,
+    and a speaker that stalls (a Mac's receiver, for one) stalled receiving
+    too (Roben, 2026-12-01). Moves the receiver's stream back when it lands
+    on a speaker."""
+    try:
+        inputs = json.loads(pactl("-f", "json", "list", "sink-inputs", check=False) or "[]")
+    except json.JSONDecodeError:
+        return
+    all_sinks = sinks()
+    by_index = {s.get("index"): s for s in all_sinks}
+    for i in inputs:
+        props = i.get("properties", {})
+        if props.get("node.name") != "AirPlay" and props.get("application.name") != "AirPlay":
+            continue
+        sink = by_index.get(i.get("sink"))
+        if sink is None or not (is_raop(sink) or sink["name"] == GROUP_SINK):
+            continue
+        pick = local_output(all_sinks)
+        if pick:
+            pactl("move-sink-input", str(i.get("index")), pick["name"], check=False)
+
+
+def cmd_local():
+    """Back to this computer's own output. Every stream moves with it, so
+    nothing stays on a speaker that hangs or went away."""
+    pick = local_output()
+    if pick is None:
+        raise SystemExit("no output of this computer's own was found")
     pactl("set-default-sink", pick["name"])
     for line in pactl("list", "short", "sink-inputs", check=False).splitlines():
         idx = line.split("\t", 1)[0]
@@ -174,12 +208,18 @@ def cmd_watch():
     while True:
         sync_group(group, state)
         sync_favourite(fav, state)
-        # Block until a sink appears or goes away, then look again.
+        keep_receiver_local()
+        # Block until a sink appears or goes away, a stream starts or moves,
+        # or the default output changes, then look again.
         try:
             p = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, text=True)
             for line in p.stdout:
                 if "on sink #" in line and ("'new'" in line or "'remove'" in line):
                     break
+                if "on sink-input #" in line and ("'new'" in line or "'change'" in line):
+                    keep_receiver_local()
+                if "on server" in line and "'change'" in line:
+                    keep_receiver_local()
             p.terminate()
         except OSError:
             time.sleep(10)

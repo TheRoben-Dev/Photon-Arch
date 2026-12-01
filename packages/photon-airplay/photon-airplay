@@ -129,6 +129,10 @@ general = {
   // A user service cannot own a name on the system bus.
   dbus_service_bus = "session";
   mpris_service_bus = "session";
+  // Classic AirPlay's UDP ports, away from 6001 and up, which PipeWire's
+  // AirPlay sender uses (AirPlay 2 does not use these).
+  udp_port_base = 6101;
+  udp_port_range = 10;
 };
 pipewire = {
   application_name = "AirPlay";
