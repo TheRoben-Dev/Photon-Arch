@@ -73,8 +73,9 @@ M
   done
   # polkit's rules directory is root:polkitd (gid 102) mode 750 in the polkit
   # package, and a package that adds a rule must ship it the same way (as
-  # Arch's own do); namcap calls any non-root group an error.
-  if grep ' E: ' "$work/namcap-$pkg.txt" | grep -qv 'File (usr/share/polkit-1/rules.d) is owned by root:102$'; then
+  # Arch's own do); namcap calls any non-root group an error, and prints the
+  # group by name once polkit is installed in the build container.
+  if grep ' E: ' "$work/namcap-$pkg.txt" | grep -qvE 'File \(usr/share/polkit-1/rules\.d\) is owned by root:(102|polkitd)$'; then
     echo "namcap reported errors for $pkg" >&2
     status=1
   fi
