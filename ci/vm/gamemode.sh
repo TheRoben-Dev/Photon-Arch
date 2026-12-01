@@ -119,6 +119,7 @@ as_user photon-gamemode decky on >/dev/null; [[ $(as_user photon-gamemode decky 
 # Idle Node (D-34): the desktop is frozen on an empty console, and comes back
 # as it was: same plasmashell, same console.
 pp=$(plasma_pid); vt0=$(cat /sys/class/tty/tty0/active)
+airplay0=$(systemctl --user -M "$uid@.host" is-active photon-airplay-audio.service 2>/dev/null || true)
 photon-idle on >/dev/null || fail "photon-idle on failed"
 for _ in $(seq 30); do systemctl -q is-active photon-idle.service && break; sleep 1; done
 systemctl -q is-active photon-idle.service || { journalctl -b --no-pager -n 20 -u photon-idle.service | dump; fail "Idle Node did not start"; }
@@ -127,6 +128,9 @@ systemctl -q is-active photon-idle.service || { journalctl -b --no-pager -n 20 -
 photon-idle status --json | grep -q '"active":true' || fail "photon-idle status does not report Idle Node"
 systemctl -q is-active NetworkManager.service || fail "the network stopped in Idle Node"
 say "INFO gamemode: idle node: $(photon-idle status --json | cut -c1-200) profile=$(powerprofilesctl get 2>/dev/null)"
+if [[ $airplay0 == active ]]; then
+  grep -q 'photon-airplay-audio' /run/photon-idle/airplay 2>/dev/null || fail "Idle Node did not stop the AirPlay receiver"
+fi
 photon-idle diagnose 2 > /tmp/idle-diagnose 2>&1 || fail "photon-idle diagnose failed: $(head -c 200 /tmp/idle-diagnose)"
 grep -q '^Idle Node: on' /tmp/idle-diagnose || fail "photon-idle diagnose does not see Idle Node"
 grep -q 'busiest programs' /tmp/idle-diagnose || fail "photon-idle diagnose printed no process section"
@@ -138,6 +142,11 @@ photon-idle off >/dev/null || fail "photon-idle off failed"
 sleep 3
 [[ $(plasma_pid) == "$pp" ]] || fail "plasmashell did not survive Idle Node"
 [[ ! -e /run/photon-idle ]] || fail "Idle Node left its state behind"
+if [[ $airplay0 == active ]]; then
+  for _ in $(seq 20); do [[ $(systemctl --user -M "$uid@.host" is-active photon-airplay-audio.service 2>/dev/null) == active ]] && break; sleep 1; done
+  [[ $(systemctl --user -M "$uid@.host" is-active photon-airplay-audio.service 2>/dev/null) == active ]] || fail "the AirPlay receiver did not come back after Idle Node"
+fi
+say "INFO gamemode: AirPlay receiver before Idle Node: ${airplay0:-unknown}"
 [[ $(photon-idle wol --get) == on ]] || fail "Wake-on-LAN is not on by default"
 
 # Idle Node by itself (D-37): off by default. Switched on with a one minute

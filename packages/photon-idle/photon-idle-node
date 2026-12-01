@@ -26,7 +26,7 @@ graphical_sessions() { # "<session id> <uid>" per line
 }
 
 enter() {
-  mkdir -p "$run"; rm -f "$run"/units "$run"/profile "$run"/vt "$run"/epp
+  mkdir -p "$run"; rm -f "$run"/units "$run"/profile "$run"/vt "$run"/epp "$run"/airplay
   local s uid u prof cur
   # What gets frozen: each graphical session's own scope and its user's
   # service manager (where Plasma and Steam run).
@@ -47,6 +47,19 @@ enter() {
     TERM=linux setterm --cursor off --blank force > "/dev/tty$vt_idle" 2>/dev/null \
       || log "could not blank the console; the screen may stay on, showing black"
   fi
+
+  # A frozen AirPlay receiver cannot play, but the network would go on
+  # announcing it (Avahi is a system service): phones would offer a target
+  # that does not answer. So the receivers are stopped first, which
+  # withdraws the announcement, and started again on the way out.
+  while read -r s uid; do
+    [[ -n $s ]] || continue
+    for u in photon-airplay-audio.service photon-airplay-screen.service; do
+      if timeout 5 systemctl --user -M "$uid@.host" -q is-active "$u" 2>/dev/null; then
+        timeout 10 systemctl --user -M "$uid@.host" stop "$u" 2>/dev/null && echo "$uid $u" >> "$run/airplay"
+      fi
+    done
+  done < <(graphical_sessions)
 
   while read -r u; do
     [[ -n $u ]] || continue
@@ -81,6 +94,11 @@ leave() {
     vt=$(<"$run/vt")
     TERM=linux setterm --blank poke > "/dev/tty$vt_idle" 2>/dev/null || true
     [[ $vt =~ ^[0-9]+$ ]] && { chvt "$vt" 2>/dev/null || log "could not switch back to console $vt (Ctrl+Alt+F$vt)"; }
+  fi
+  if [[ -r $run/airplay ]]; then
+    while read -r uid u; do
+      [[ -n $u ]] && timeout 10 systemctl --user -M "$uid@.host" start --no-block "$u" 2>/dev/null
+    done < "$run/airplay"
   fi
   if [[ -r $run/profile ]]; then
     powerprofilesctl set "$(<"$run/profile")" 2>/dev/null || true

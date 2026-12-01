@@ -11,6 +11,7 @@ Two ways to leave the computer "on" for little power (decision D-34).
 | Screen off | Switches to an empty console (12), which takes the display from the compositor the way Ctrl+Alt+F-keys do, and blanks it |
 | Desktop or Game Mode stops using the CPU and GPU | `systemctl freeze` on each graphical session's scope and its user's service manager. Nothing is closed |
 | CPU | `power-saver` profile (power-profiles-daemon); the earlier profile comes back afterwards |
+| AirPlay | The receivers (`photon-airplay`) are stopped before the freeze and started again afterwards, so that phones do not offer a target that cannot answer |
 | Left running | Every system service: sshd, NetworkManager, firewalld, Bluetooth, Tailscale if installed. SSH logins are not frozen |
 
 It ends at the first key press, mouse button, controller button, sustained mouse movement or newly connected input device (`photon-idle-watch` reads `/dev/input` as root), with `photon-idle off`, and if the service crashes. Leaving thaws the session and switches back; nothing has to start again, so it takes about as long as a console switch.
