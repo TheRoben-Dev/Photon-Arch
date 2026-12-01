@@ -9,7 +9,7 @@ pkgdesc='Photon Orchestrator theme: Nightgrid colours, window frames, panels, ic
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT' 'OFL-1.1')
-depends=('bash' 'coreutils' 'gawk' 'breeze' 'breeze-icons' 'aurorae' 'kvantum' 'ttf-jetbrains-mono' 'noto-fonts' 'qt6-declarative' 'plymouth' 'ocean-sound-theme')
+depends=('bash' 'coreutils' 'gawk' 'breeze' 'breeze-icons' 'aurorae' 'kvantum' 'ttf-jetbrains-mono' 'noto-fonts' 'qt6-declarative' 'plymouth' 'ocean-sound-theme' 'hicolor-icon-theme')
 makedepends=('python')
 source=('generate.py' 'nightgrid_svg.py' 'nightgrid_icons.py' 'breeze-names.txt' 'sounds.py' 'kvantum_svg.py' 'tokens.json' 'photon-limine-theme' 'photon-limine-theme.hook' 'photon-boot-splash' 'wordmark.bin'
         'Rajdhani-Regular.ttf' 'Rajdhani-Medium.ttf' 'Rajdhani-SemiBold.ttf' 'Rajdhani-Bold.ttf'
