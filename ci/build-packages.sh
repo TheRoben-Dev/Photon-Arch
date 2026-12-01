@@ -71,7 +71,10 @@ M
     gpg --batch --verify "$f.sig" "$f" 2>/dev/null || die "signature check failed for $f"
     cp "$f" "$f.sig" "$out/"
   done
-  if grep -q ' E: ' "$work/namcap-$pkg.txt"; then
+  # polkit's rules directory is root:polkitd (gid 102) mode 750 in the polkit
+  # package, and a package that adds a rule must ship it the same way (as
+  # Arch's own do); namcap calls any non-root group an error.
+  if grep ' E: ' "$work/namcap-$pkg.txt" | grep -qv 'File (usr/share/polkit-1/rules.d) is owned by root:102$'; then
     echo "namcap reported errors for $pkg" >&2
     status=1
   fi
