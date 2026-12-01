@@ -97,4 +97,32 @@ for f in $(pacman -Qlq kdepim-runtime 2>/dev/null | grep -iE 'dav.*(\.xml|\.kcfg
   echo "PROBE file $f:"; sed 's/^/PROBE   /' "$f" | head -n 120
 done
 echo "PROBE dav agent files: $(pacman -Qlq kdepim-runtime 2>/dev/null | grep -i dav | tr '\n' ' ' | cut -c1-1200)"
+# Icons and sounds (2026-12-01): which icon names the desktop asks for, which
+# Breeze has per context, and how the stock sound theme is laid out.
+pacman -S --noconfirm --needed breeze-icons ocean-sound-theme libcanberra libarchive >/dev/null 2>&1 || echo "PROBE install breeze-icons failed"
+for ctx in apps preferences categories devices mimetypes places status applets emblems actions; do
+  names=$(find -L /usr/share/icons/breeze-dark/$ctx -type f -o -type l 2>/dev/null | sed 's|.*/||; s|\.svg$||' | sort -u)
+  echo "PROBE breeze $ctx count: $(wc -l <<<"$names")"
+  [[ $ctx == actions ]] && continue
+  tr '\n' ' ' <<<"$names" | fold -w 3000 | sed "s/^/PROBE breeze $ctx: /"; echo
+done
+echo "PROBE breeze dirs: $(sed -n 's/^Directories=//p' /usr/share/icons/breeze-dark/index.theme | cut -c1-1500)"
+echo "PROBE ocean index: $(tr '\n' '|' < /usr/share/sounds/ocean/index.theme | cut -c1-600)"
+echo "PROBE ocean files: $(find /usr/share/sounds/ocean -type f -o -type l | sed 's|/usr/share/sounds/ocean/||' | sort | tr '\n' ' ')"
+echo "PROBE canberra suffixes: $(strings /usr/lib/libcanberra.so.0 2>/dev/null | grep -E '^\.(oga|ogg|wav|disabled|flac|opus)$' | tr '\n' ' ')"
+echo "PROBE canberra depends: $(pacman -Si libcanberra | sed -n 's/^Depends On *: //p')"
+mkdir -p /tmp/icons && cd /tmp/icons
+desk=(systemsettings plasma-workspace plasma-desktop kinfocenter discover dolphin konsole kate ark gwenview okular kcalc
+      haruna plasma-systemmonitor kwin powerdevil bluedevil plasma-nm plasma-pa kscreen plasma-firewall plasma-disks
+      plasma-vault plasma-welcome print-manager kmenuedit kdeplasma-addons kde-cli-tools kde-gtk-config flatpak-kcm
+      plasma-thunderbolt krdp kup plasma-keyboard plasma-login-manager kscreenlocker drkonqi kdeconnect
+      knotifications kio kwallet baloo kcmutils kglobalacceld plasma-integration xdg-desktop-portal-kde steam)
+pacman -Sddw --noconfirm --cachedir /tmp/icons "${desk[@]}" >/dev/null 2>&1 || echo "PROBE download of desktop packages failed for some"
+for f in /tmp/icons/*.pkg.tar.zst; do
+  n=$(basename "$f" | sed -E 's/-[^-]+-[^-]+-[^-]+\.pkg\.tar\.zst$//')
+  icons=$(bsdtar -xOf "$f" --include='*.desktop' --include='*.json' --include='*.notifyrc' 2>/dev/null \
+    | grep -hoE '^Icon=[^ ]+|^IconName=[^ ]+|"Icon": *"[^"]+"' | sed -E 's/^Icon(Name)?=//; s/"Icon": *"//; s/"$//' | sort -u | tr '\n' ' ')
+  echo "PROBE wants $n: $icons"
+done
+cd /
 exit 0
