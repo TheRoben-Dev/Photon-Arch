@@ -24,7 +24,9 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | KDE colour schemes (Nightgrid, Ice, Bloodline) | `/usr/share/color-schemes/Photon*.colors` |
 | Window decoration (Aurorae): cut corner, red bracket on the active window, line glyph buttons | `/usr/share/aurorae/themes/Photon/` |
 | Plasma style: panel, popups, tooltips as Nightgrid panels | `/usr/share/plasma/desktoptheme/Photon/` |
-| Icon theme: folders and the main applications redrawn, the rest from Breeze | `/usr/share/icons/Photon/` |
+| Icon theme (D-35): folders, applications, settings pages, launcher categories, devices, file types, the panel's status icons and dialogs. Every name Breeze has in those contexts gets a Photon icon (`nightgrid_icons.py` maps names to glyphs; `breeze-names.txt` is Breeze's list, read by `ci/probe.sh`). Two drawings each: a tile, sheet or line drawing from 25 px up, the bare glyph in the scheme's text colour below. Breeze's one-colour action icons for menus and toolbars are not replaced | `/usr/share/icons/Photon/` |
+| Photon's own application icons (`org.photon.*`) for any other icon theme | `/usr/share/icons/hicolor/scalable/apps/` |
+| Sound theme `Photon` (D-35): 46 sounds synthesised in `sounds.py`, one voice in D minor pentatonic; inherits `ocean`. Default through `[Sounds] Theme` in `/etc/xdg/kdeglobals` | `/usr/share/sounds/Photon/` |
 | Three more folder finishes (red tab, outline, light) as icon themes that inherit `Photon`; chosen in System Settings, Colours & Themes, Icons | `/usr/share/icons/Photon-{RedTab,Outline,Light}/` |
 | Konsole colour schemes and the default profile | `/usr/share/konsole/Photon*.colorscheme`, `Photon.profile` |
 | Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets | `/usr/share/wallpapers/Photon*/` |

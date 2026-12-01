@@ -19,7 +19,9 @@ import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import kvantum_svg  # noqa: E402
+import nightgrid_icons  # noqa: E402
 import nightgrid_svg  # noqa: E402
+import sounds  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 LNF_ID = "org.photon.nightgrid.desktop"
@@ -29,6 +31,7 @@ UI_FONT = "Noto Sans"             # body text; Nightgrid's own UI is mono, a des
 PLASMA_THEME = "Photon"           # Plasma style, icon theme and window decoration share the name
 AURORAE = "Photon"
 CURSORS = "Photon-cursors"      # its own directory: a pointer theme inherits pointers, an icon theme icons
+SOUNDS = "Photon"
 
 
 def rgb(hexcolor):
@@ -757,6 +760,7 @@ def main():
         ("kdeglobals][KDE", {"widgetStyle": "kvantum"}),
         ("kdeglobals][General", {"ColorScheme": scheme}),
         ("kdeglobals][Icons", {"Theme": PLASMA_THEME}),
+        ("kdeglobals][Sounds", {"Theme": SOUNDS}),
         ("plasmarc][Theme", {"name": PLASMA_THEME}),
         ("Wallpaper", {"Image": wp}),
         ("kcminputrc][Mouse", {"cursorTheme": CURSORS}),
@@ -776,6 +780,7 @@ def main():
             "smallestReadableFont": qfont(UI_FONT, 8), "fixed": qfont(mono, 10),
         }),
         ("Icons", {"Theme": PLASMA_THEME}),
+        ("Sounds", {"Theme": SOUNDS}),
         ("WM", {"activeFont": qfont(display, 12, 600)}),
     ]))
     write(root, "etc/xdg/ksplashrc", ini([("KSplash", {"Engine": "KSplashQML", "Theme": LNF_ID})]))
@@ -839,8 +844,18 @@ def main():
 
     # Icon theme: folders and the main applications redrawn; the rest is
     # Breeze, which follows the colour scheme.
-    for rel, data in nightgrid_svg.icon_theme(c).items():
+    icon_files, icon_links = nightgrid_svg.icon_theme(c)
+    for rel, data in icon_files.items():
         write(root, f"usr/share/icons/{PLASMA_THEME}/{rel}", data)
+    for rel, target in icon_links.items():
+        write(root, f"usr/share/icons/{PLASMA_THEME}/{rel}", Link(target))
+    # Photon's own applications keep their icon under any other icon theme.
+    for name, svg in nightgrid_icons.hicolor(c).items():
+        write(root, f"usr/share/icons/hicolor/scalable/apps/{name}.svg", svg)
+
+    # Sound theme, and the default.
+    for rel, data in sounds.theme().items():
+        write(root, f"usr/share/sounds/{SOUNDS}/{rel}", data)
     # The other folder finishes, each an icon theme that inherits the one above.
     for theme, files in nightgrid_svg.folder_themes(c).items():
         for rel, data in files.items():
