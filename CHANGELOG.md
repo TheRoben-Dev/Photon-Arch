@@ -6,6 +6,7 @@ All notable changes to this project. Newest first.
 
 ### Control Center and Welcome (2026-11-30)
 
+- Welcome offers to install a missing Photon package (for example `photon-apple` for the Apple Music step) instead of only saying it is missing. `photon-apple` now comes with the desktop (through `photon-kcms`).
 - Fix: Control Center asked for a password every 30 seconds. Its overview runs `photon-ssh status`, which asked firewalld, and Arch's polkit policy wants a password even to read firewalld's state. `photon-ssh status` now asks firewalld only as root.
 - Reading the firewall no longer asks for a password for an administrator at the computer (polkit rule in `photon-settings`); changing it still does. `photon-ssh status` still never asks firewalld as a user: even that query raised a prompt on Roben's PC, from the Home network page.
 - New app `photon-welcome`, opened at the first login until it is finished: Steam sign-in in Steam's own window, pointing to its QR code, with Start in Game Mode (D-27); Apple Music with Cider recommended and Sidra free (D-30); apps for the peripherals plugged in (D-26); remote access over SSH (D-23); the computer's name and the update channel. It stays in the menu as Welcome.

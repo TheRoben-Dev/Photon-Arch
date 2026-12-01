@@ -7,7 +7,8 @@ import org.photon.ui as P
 
 Step {
     id: step
-    readonly property bool haveTool: runner.have("photon-peripherals")
+    property int rev: 0   // bumped after an install, to look again
+    readonly property bool haveTool: rev >= 0 && runner.have("photon-peripherals")
     function json(key) {
         const r = runner.results[key]
         if (!r || !r.ok) return null
@@ -23,10 +24,11 @@ Step {
     subtitle: qsTr("Mice, keyboards and headsets work without extra apps. For the ones plugged in now, an open-source app adds lighting, extra buttons or the battery level. Devices you plug in later are offered when they are found.")
     laterText: found.length ? qsTr("Not now") : ""
 
-    QQC2.Label {
+    Missing {
         visible: !step.haveTool
-        text: qsTr("Peripheral detection is not installed (photon-peripherals).")
-        color: P.Tokens.warn
+        pkg: "photon-peripherals"
+        what: qsTr("Peripheral detection: finds the apps for your mice, keyboards and headsets")
+        onInstalled: { step.rev++; if (step.haveTool) step.refresh() }
     }
 
     P.Panel {

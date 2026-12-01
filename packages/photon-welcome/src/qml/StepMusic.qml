@@ -7,7 +7,8 @@ import org.photon.ui as P
 
 Step {
     id: step
-    readonly property bool haveTool: runner.have("photon-apple")
+    property int rev: 0   // bumped after an install, to look again
+    readonly property bool haveTool: rev >= 0 && runner.have("photon-apple")
     function json(key) {
         const r = runner.results[key]
         if (!r || !r.ok) return null
@@ -30,10 +31,11 @@ Step {
     subtitle: qsTr("If you have an Apple Music subscription, pick an app for it. You sign in with your Apple ID inside the app; Photon never sees it.")
     laterText: qsTr("Not now")
 
-    QQC2.Label {
+    Missing {
         visible: !step.haveTool
-        text: qsTr("Apple device support is not installed (photon-apple).")
-        color: P.Tokens.warn
+        pkg: "photon-apple"
+        what: qsTr("Apple device support: Apple Music, AirPods, iCloud and more")
+        onInstalled: { step.rev++; if (step.haveTool) step.refresh() }
     }
 
     RowLayout {
