@@ -136,6 +136,30 @@ sleep 3
 [[ ! -e /run/photon-idle ]] || fail "Idle Node left its state behind"
 [[ $(photon-idle wol --get) == on ]] || fail "Wake-on-LAN is not on by default"
 
+# Idle Node by itself (D-37): off by default. Switched on with a one minute
+# limit, this untouched VM must enter Idle Node on its own; the processor and
+# network rules are off for the test because a VM without a graphics card is
+# never quiet.
+photon-idle auto --json | grep -q '"enabled":false' || fail "automatic Idle Node is on by default"
+photon-idle auto set minutes 0 >/dev/null 2>&1 && fail "photon-idle auto set accepted 0 minutes"
+{ photon-idle auto set minutes 1 && photon-idle auto set busy off && photon-idle auto set network off; } >/dev/null || fail "photon-idle auto set failed"
+photon-idle auto on >/dev/null || fail "photon-idle auto on failed"
+photon-idle auto --json | grep -q '"enabled":true,"running":true,"minutes":1,' || fail "automatic Idle Node is not running after 'auto on': $(photon-idle auto --json | cut -c1-120)"
+entered=no
+for _ in $(seq 200); do systemctl -q is-active photon-idle.service && { entered=yes; break; }; sleep 1; done
+say "INFO gamemode: automatic idle: $(cat /run/photon-idle-auto/state.json 2>/dev/null | cut -c1-200)"
+if [[ $entered != yes ]]; then
+  journalctl -b --no-pager -n 20 -u photon-idle-auto.service | dump
+  fail "Idle Node did not start by itself after a minute without use"
+fi
+sleep 3
+photon-idle off >/dev/null || fail "photon-idle off failed after the automatic start"
+photon-idle auto off >/dev/null || fail "photon-idle auto off failed"
+photon-idle auto --json | grep -q '"enabled":false,"running":false' || fail "automatic Idle Node is still on after 'auto off'"
+{ photon-idle auto set minutes 30; photon-idle auto set busy on; photon-idle auto set network on; } >/dev/null
+sleep 3
+[[ $(plasma_pid) == "$pp" ]] || fail "plasmashell did not survive the automatic Idle Node"
+
 # Back on the desktop with normal login settings.
 sleep 5
 pgrep -u "$user" -x kwin_wayland >/dev/null || fail "kwin is not running after the round trip"

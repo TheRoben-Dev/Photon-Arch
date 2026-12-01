@@ -26,10 +26,12 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | Plasma style: panel, popups, tooltips as Nightgrid panels | `/usr/share/plasma/desktoptheme/Photon/` |
 | Icon theme (D-35): folders, applications, settings pages, launcher categories, devices, file types, the panel's status icons and dialogs. Every name Breeze has in those contexts gets a Photon icon (`nightgrid_icons.py` maps names to glyphs; `breeze-names.txt` is Breeze's list, read by `ci/probe.sh`). Two drawings each: a tile, sheet or line drawing from 25 px up, the bare glyph in the scheme's text colour below. Breeze's one-colour action icons for menus and toolbars are not replaced | `/usr/share/icons/Photon/` |
 | Photon's own application icons (`org.photon.*`) for any other icon theme | `/usr/share/icons/hicolor/scalable/apps/` |
-| Sound theme `Photon` (D-35): 46 sounds synthesised in `sounds.py` from machine voices (relay thunks, switch ticks, drive seeks, a servo, low square-wave notes, buzz and static; darkened and bit-crushed); inherits `ocean`. Default through `[Sounds] Theme` in `/etc/xdg/kdeglobals` | `/usr/share/sounds/Photon/` |
+| Sound theme `Photon` (D-35): 46 sounds synthesised in `sounds.py` from machine voices (relay thunks, switch ticks, drive seeks, muted sine knocks, low thuds, noise; dark and dry, no square waves); inherits `ocean`. Default through `[Sounds] Theme` in `/etc/xdg/kdeglobals` | `/usr/share/sounds/Photon/` |
 | Three more folder finishes (red tab, outline, light) as icon themes that inherit `Photon`; chosen in System Settings, Colours & Themes, Icons | `/usr/share/icons/Photon-{RedTab,Outline,Light}/` |
 | Konsole colour schemes and the default profile | `/usr/share/konsole/Photon*.colorscheme`, `Photon.profile` |
-| Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets | `/usr/share/wallpapers/Photon*/` |
+| Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets, the name in grey | `/usr/share/wallpapers/Photon*/` |
+| Wallpaper type `Photon Grid` (D-36, `grid_wallpaper.py`): that picture with glow pulses along the grid lines and a band of light over the name. Rests behind maximised and fullscreen windows, on battery, and with animations off. Default for new users | `/usr/share/plasma/wallpapers/org.photon.grid/` |
+| Login sound at desktop start (`photon-login-sound on|off`) | `/usr/bin/photon-login-sound`, `/etc/xdg/autostart/photon-login-sound.desktop` |
 | Look-and-feel package with the splash screen | `/usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/` |
 | System defaults | `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`, `kscreenlockerrc`, `konsolerc`, `ksplashrc` |
 | Login screen wallpaper | `/usr/lib/plasmalogin/plasmalogin.conf.d/50-photon-theme.conf` |
