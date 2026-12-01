@@ -21,6 +21,26 @@ No password is needed at the computer itself (polkit, like suspend). Over SSH: `
 
 The session is not locked by Idle Node. If the desktop's own screen locking was on before, it stays as it was.
 
+## By itself
+
+Off by default. `photon-idle auto on` makes Idle Node start on its own (decision D-37) when both are true:
+
+- no key, mouse or controller button has been used for the set time (`photon-idle auto set minutes 30`), and
+- for the last minute nothing was running that Idle Node would interrupt.
+
+| Holds it back | Setting | How it is noticed |
+|---|---|---|
+| Sound is playing (film, music, a call) | `audio on` (default) | A sound card is being played to (ALSA) |
+| A game is running | `games on` (default) | A program started by Steam, or anything under Wine |
+| A download or upload | `network on` (default), `network_kbps 250` | Traffic above that rate, all interfaces together |
+| The processor or a drive is busy (a build, an encode, a file copy) | `busy on` (default) | Over 25 % of all cores, or over 10 MB/s |
+| Someone is logged in over SSH | `ssh off` (default: does not hold it back; SSH logins keep running in Idle Node) | logind |
+| A package update; a program that asked the system to stay awake | always | pacman's lock; logind inhibitors |
+
+`photon-idle auto set schedule on`, `from 23:00`, `to 07:00` limits it to those hours. `photon-idle auto` shows the settings and what is holding it back right now; `--json` is for the settings page. The service (`photon-idle-auto.service`) only exists while this is on. It reads `/dev/input` to know that the computer was used, like the watcher above; it does not record what was typed.
+
+Not noticed: sound going to Bluetooth or AirPlay speakers only (no sound card involved), and a game started outside Steam and Wine. For those, the processor and network rules are the safety net.
+
 ## Sleep with Wake-on-LAN
 
 `photon-idle sleep` suspends. Wake-on-LAN (magic packet) is on for every wired network through a NetworkManager default (`/usr/lib/NetworkManager/conf.d/50-photon-wol.conf`); `photon-idle wol off` turns it off. `photon-idle status` shows each wired interface with its MAC address and whether its wake-up is armed. The firmware must allow it too (often "Wake on PCI-E/PME" on, "ErP" off).

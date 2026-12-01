@@ -618,3 +618,18 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 | The look and timing | A rendered preview with the same numbers (`grid_wallpaper.py` constants), not the plugin itself | `theme-review/wallpaper-grid.mp4` |
 
 **Not verified:** GPU and power cost on Roben's PC, the pause on battery (no battery in CI; it uses Plasma's `powermanagement` data source, loaded separately so that its absence cannot break the wallpaper), and per-screen behaviour with more than one monitor (a maximised window on any screen of the current desktop rests all of them).
+
+### D-37 · Idle Node by itself
+
+**Asked (Roben, 2026-12-01):** "a setting for Idle Node to trigger on its own under certain user defined conditions (for instance, after an extended period of inactivity)".
+
+**How (Claude).** `photon-idle auto on|off|set` and a small root service, `photon-idle-auto`, that exists only while the setting is on. Idle Node starts when no key, mouse or controller button was used for the chosen time (default 30 minutes) and, for the last minute, nothing ran that freezing the session would interrupt: sound playing, a Steam or Wine game, network traffic above 250 kB/s, a busy processor or drive; optionally an SSH login; always a package transaction or a sleep/idle inhibitor. Each rule is a setting. An optional time window limits it to certain hours. Off by default, because Idle Node pauses everything in the session.
+
+**Why input is read from /dev/input.** The service runs outside the session (it must work in Game Mode too, and survive the session being frozen). KDE's idle time is not available to a root service, and on Wayland `KIdleTime` only offers timeouts inside the session. `photon-idle-watch` already reads the input devices to end Idle Node; this uses the same source and keeps only "something was used, now".
+
+| Checked | How | Where |
+|---|---|---|
+| Off by default; with a one minute limit an untouched VM enters Idle Node on its own; off again afterwards; the desktop survives | Install test | `ci/vm/gamemode.sh` |
+| Schedule window across midnight, value checks | Run locally | this session |
+
+**Not verified:** each hold-back rule against the real thing (a film in a browser, a Steam download, a running game) on Roben's PC; sound that goes only to Bluetooth or AirPlay is known not to be seen. The settings page in Control Center is the apps thread's part (`photon-idle auto --json`).
