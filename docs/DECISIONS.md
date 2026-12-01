@@ -172,6 +172,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Changed 2026-11-30 (Roben, after booting the ISO):** "too yellow as opposed to cyan & red. and it doesnt feel very deep-going" and "icons etc should also be redesigned to fit the theme, as much as possible should have Nightgrids unique style". So:
 - Colour roles on the desktop: cyan leads, magenta and red second, yellow out of the chrome (Nightgrid's own accent stays yellow inside Nightgrid).
+- **Changed again 2026-12-01 (Roben, on the screenshots):** "The red & cyan is too prevalent to look professional. They're accents, not primaries" and "Cyan is also not a primary accent of Nightgrid, its primarily black, red and white". Roles now: black surfaces, white and grey lines, icons and focus, red (the `magenta` token) as the only accent and used sparingly; cyan and yellow have no desktop role. Details in `packages/photon-theme/README.md`.
 - Pass 1 (built): Aurorae decoration, Plasma style for panel, popups and tooltips, an icon theme with folders and the main applications redrawn, wallpaper, splash, login and lock background. All generated from `tokens.json` by `photon-theme`.
 - Pass 2: a Kvantum theme for the controls inside applications. This reverses "no Kvantum" above; Roben's "as much as possible" outweighs the maintenance risk, which is contained by shipping Breeze as the fallback style. Kvantum 1.1.9 is in Arch `extra` (probe, 2026-11-30).
 
