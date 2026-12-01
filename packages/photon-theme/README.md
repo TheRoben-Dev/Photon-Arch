@@ -32,7 +32,7 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | Login screen wallpaper | `/usr/lib/plasmalogin/plasmalogin.conf.d/50-photon-theme.conf` |
 | Boot menu options and wallpaper, applied to `limine.conf` by `photon-limine-theme` | `/usr/share/photon/theme/limine.conf`, `boot-wallpaper.png` |
 | Boot splash (Plymouth, script theme): the name, a hairline, six segments that fill, as in the session splash | `/usr/share/plymouth/themes/photon/` |
-| Mouse pointer: the arrow redrawn (dark, white edge), every other shape inherited from Breeze | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
+| Mouse pointers in the macOS manner, drawn for Photon: black with a white edge. Arrow, pointing hand, text, the four resize directions and move; the rest inherited from Breeze | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
 | The tokens, for tests and other packages | `/usr/share/photon/theme/` |
 
 `nightgrid_svg.py` holds the shapes (frames, title bar buttons, icon glyphs). To add an icon, add a glyph path to `GLYPHS` and a line to `APPS` or `FOLDERS`.
