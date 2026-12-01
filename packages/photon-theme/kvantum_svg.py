@@ -130,10 +130,11 @@ def _line(x1, y1, x2, y2, col, w=2.0):
 
 def kvantum_svg(c):
     bg0, bg1, bg2, line = c["bg-0"], c["bg-1"], c["bg-2"], c["line"]
-    cyan, mag, t0, t1 = c["cyan"], c["magenta"], c["text-0"], c["text-1"]
-    wash = _mix(bg1, cyan, 0.22)        # pressed / selected
-    wash_lo = _mix(bg1, cyan, 0.10)     # hover
-    wash_m = _mix(bg1, mag, 0.20)       # toggled
+    red, t0, t1 = c["magenta"], c["text-0"], c["text-1"]
+    hi = t0                             # focus and hover: white, not a colour
+    wash = _mix(bg1, t1, 0.30)        # pressed / selected: a grey lift
+    wash_lo = _mix(bg1, t1, 0.14)     # hover
+    base_hi = _mix(bg2, t1, 0.14)       # hover on a filled control: lighter, not coloured
     line_hi = _mix(line, t1, 0.45)      # a hairline that reads on bg-2
     dim = _mix(bg1, t1, 0.55)
     sh = _Sheet()
@@ -141,61 +142,62 @@ def kvantum_svg(c):
     # Push buttons: cut top left and bottom right, bracket lights up on hover.
     for el, base in (("button", bg2), ("tbutton", None)):
         _frame(sh, f"{el}-normal", 6, base, line_hi if base else None, cut_tl=5, cut_br=5)
-        _frame(sh, f"{el}-focused", 6, base or wash_lo, cyan, cut_tl=5, cut_br=5, tl=cyan, br=mag)
-        _frame(sh, f"{el}-pressed", 6, wash, cyan, cut_tl=5, cut_br=5, tl=cyan, br=mag)
-        _frame(sh, f"{el}-toggled", 6, wash_m, mag, cut_tl=5, cut_br=5, tl=mag, br=cyan)
-    _frame(sh, "button-default", 6, None, cyan, cut_tl=5, cut_br=5, tl=cyan)
+        # Hover lights the top left bracket only; the outline stays neutral.
+        _frame(sh, f"{el}-focused", 6, base_hi if base else wash_lo, line_hi, cut_tl=5, cut_br=5, tl=hi)
+        _frame(sh, f"{el}-pressed", 6, wash, hi, cut_tl=5, cut_br=5)
+        _frame(sh, f"{el}-toggled", 6, wash, line_hi, cut_tl=5, cut_br=5, tl=hi)
+    _frame(sh, "button-default", 6, None, line_hi, cut_tl=5, cut_br=5, tl=hi)
 
-    # Inputs: darker than the window, one cut, cyan when focused.
+    # Inputs: darker than the window, one cut, a white outline when focused.
     _frame(sh, "lineedit-normal", 5, bg0, line_hi, cut_br=4)
-    _frame(sh, "lineedit-focused", 5, bg0, cyan, cut_br=4, br=mag)
+    _frame(sh, "lineedit-focused", 5, bg0, hi, cut_br=4)
     for el in ("spin",):
         _frame(sh, f"{el}-normal", 5, bg2, line_hi)
-        _frame(sh, f"{el}-focused", 5, wash_lo, cyan)
-        _frame(sh, f"{el}-pressed", 5, wash, cyan)
+        _frame(sh, f"{el}-focused", 5, base_hi, line_hi)
+        _frame(sh, f"{el}-pressed", 5, wash, hi)
 
     # Plain frames, group boxes, tab pages.
     _frame(sh, "common-normal", 4, None, line)
-    _frame(sh, "common-focused", 4, None, _mix(line, cyan, 0.5))
-    _frame(sh, "group-normal", 6, None, line, cut_tl=5, cut_br=5, tl=cyan)
+    _frame(sh, "common-focused", 4, None, _mix(line, hi, 0.5))
+    _frame(sh, "group-normal", 6, None, line, cut_tl=5, cut_br=5)
     _frame(sh, "tabframe-normal", 4, None, line)
-    _frame(sh, "focus", 3, None, _mix(bg1, cyan, 0.6))
+    _frame(sh, "focus", 3, None, _mix(bg1, hi, 0.6))
 
     # Tabs: flat, the active one underlined in the second colour.
     for el in ("tab", "floating-tab"):
         _frame(sh, f"{el}-normal", 4, None, None, bottom=(1, line))
-        _frame(sh, f"{el}-focused", 4, wash_lo, None, bottom=(2, cyan))
-        _frame(sh, f"{el}-toggled", 4, bg2, None, bottom=(2, mag))
+        _frame(sh, f"{el}-focused", 4, wash_lo, None, bottom=(2, hi))
+        _frame(sh, f"{el}-toggled", 4, bg2, None, bottom=(2, red))
     sh.add("tab-separator", 4, 16, lambda x, y: [])
     sh.add("tab-tear", 6, 16, lambda x, y: [_rect(x + 2, y, 1, 16, line_hi)])
 
     # Headers of lists and tables.
     _frame(sh, "header-normal", 3, bg1, None, bottom=(1, line))
-    _frame(sh, "header-focused", 3, wash_lo, None, bottom=(1, cyan))
-    _frame(sh, "header-pressed", 3, wash, None, bottom=(1, cyan))
-    _frame(sh, "header-toggled", 3, bg2, None, bottom=(2, cyan))
+    _frame(sh, "header-focused", 3, wash_lo, None, bottom=(1, hi))
+    _frame(sh, "header-pressed", 3, wash, None, bottom=(1, hi))
+    _frame(sh, "header-toggled", 3, bg2, None, bottom=(2, hi))
     sh.add("header-separator", 3, 16, lambda x, y: [_rect(x + 1, y + 3, 1, 10, line_hi)])
 
-    # Rows in lists and trees: a cyan bar on the left marks the selection.
+    # Rows in lists and trees: a red bar on the left marks the selection.
     _frame(sh, "itemview-normal", 2, None, None)
     _frame(sh, "itemview-focused", 2, wash_lo, None)
-    _frame(sh, "itemview-pressed", 2, wash, None, left=(2, cyan))
-    _frame(sh, "itemview-toggled", 2, wash, None, left=(2, cyan))
+    _frame(sh, "itemview-pressed", 2, wash, None, left=(2, red))
+    _frame(sh, "itemview-toggled", 2, wash, None, left=(2, red))
 
     # Menus and tooltips.
     _frame(sh, "menu-normal", 4, bg1, line_hi)
-    _frame(sh, "tooltip-normal", 4, bg0, _mix(line, cyan, 0.6))
+    _frame(sh, "tooltip-normal", 4, bg0, _mix(line, hi, 0.6))
     _frame(sh, "menuitem-normal", 2, None, None)
-    _frame(sh, "menuitem-focused", 2, wash, None, left=(2, cyan))
-    _frame(sh, "menuitem-pressed", 2, wash, None, left=(2, cyan))
-    _frame(sh, "menuitem-toggled", 2, wash, None, left=(2, cyan))
+    _frame(sh, "menuitem-focused", 2, wash, None, left=(2, red))
+    _frame(sh, "menuitem-pressed", 2, wash, None, left=(2, red))
+    _frame(sh, "menuitem-toggled", 2, wash, None, left=(2, red))
     sh.add("menuitem-separator", 16, 5, lambda x, y: [_rect(x, y + 2, 16, 1, line_hi)])
     sh.add("menuitem-tearoff-normal", 16, 5, lambda x, y: [_rect(x, y + 2, 16, 1, line_hi)])
-    sh.add("menuitem-tearoff-focused", 16, 5, lambda x, y: [_rect(x, y + 2, 16, 1, cyan)])
+    sh.add("menuitem-tearoff-focused", 16, 5, lambda x, y: [_rect(x, y + 2, 16, 1, hi)])
     _frame(sh, "menubaritem-normal", 2, None, None)
-    _frame(sh, "menubaritem-focused", 2, wash_lo, None, bottom=(2, cyan))
-    _frame(sh, "menubaritem-pressed", 2, wash, None, bottom=(2, cyan))
-    _frame(sh, "menubaritem-toggled", 2, wash, None, bottom=(2, cyan))
+    _frame(sh, "menubaritem-focused", 2, wash_lo, None, bottom=(2, hi))
+    _frame(sh, "menubaritem-pressed", 2, wash, None, bottom=(2, hi))
+    _frame(sh, "menubaritem-toggled", 2, wash, None, bottom=(2, hi))
 
     # Toolbars, docks, status parts: flat.
     _frame(sh, "toolbar-normal", 2, None, None)
@@ -205,10 +207,10 @@ def kvantum_svg(c):
     _frame(sh, "titlebar-normal", 2, bg1, None)
     _frame(sh, "titlebar-focused", 2, bg2, None)
     _frame(sh, "splitter-normal", 1, None, None)
-    for st, col in (("normal", line_hi), ("focused", cyan), ("pressed", cyan)):
+    for st, col in (("normal", line_hi), ("focused", hi), ("pressed", hi)):
         sh.add(f"splitter-grip-{st}", 16, 16, lambda x, y, col=col: [_rect(x + 7, y + 3, 1, 10, col)])
         sh.add(f"grip-{st}", 13, 13, lambda x, y: [])
-    for st, col in (("normal", line_hi), ("focused", cyan)):
+    for st, col in (("normal", line_hi), ("focused", hi)):
         sh.add(f"resize-grip-{st}", 13, 13,
                lambda x, y, col=col: [_poly([(x + 12, y + 4), (x + 12, y + 12), (x + 4, y + 12)], col)])
         sh.add(f"sizegrip-{st}", 13, 13,
@@ -223,7 +225,7 @@ def kvantum_svg(c):
                 s.append('<polyline points="{:g},{:g} {:g},{:g} {:g},{:g}" fill="none" stroke="{}" stroke-width="2.2" '
                          'stroke-linecap="square"/>'.format(x + 5, y + 9.5, x + 8, y + 12.5, x + 13, y + 6, c["bg-0"]))
             elif mark == "dash":
-                s.append(_rect(x + 5, y + 8, 8, 2, cyan))
+                s.append(_rect(x + 5, y + 8, 8, 2, hi))
             return s
         return draw
 
@@ -237,25 +239,25 @@ def kvantum_svg(c):
             return s
         return draw
 
-    for st, border in (("normal", line_hi), ("focused", cyan)):
+    for st, border in (("normal", line_hi), ("focused", hi)):
         sh.add(f"checkbox-{st}", 18, 18, check(border, None, None))
-        sh.add(f"checkbox-checked-{st}", 18, 18, check(cyan, cyan if st == "normal" else _mix(cyan, "#FFFFFF", 0.35), "check"))
-        sh.add(f"checkbox-tristate-{st}", 18, 18, check(cyan, None, "dash"))
+        sh.add(f"checkbox-checked-{st}", 18, 18, check(hi, hi if st == "normal" else _mix(hi, "#FFFFFF", 0.35), "check"))
+        sh.add(f"checkbox-tristate-{st}", 18, 18, check(hi, None, "dash"))
         sh.add(f"radio-{st}", 18, 18, radio(border, bg0, None))
-        sh.add(f"radio-checked-{st}", 18, 18, radio(cyan, bg0, cyan))
+        sh.add(f"radio-checked-{st}", 18, 18, radio(hi, bg0, hi))
 
-    # Sliders: a hairline, the filled part in cyan, a diamond to drag.
+    # Sliders: a hairline, the filled part white, a diamond to drag.
     _frame(sh, "slider-normal", 1, line_hi, None)
-    _frame(sh, "slider-toggled", 1, cyan, None)
-    for st, col, core in (("normal", cyan, bg0), ("focused", cyan, cyan), ("pressed", mag, mag), ("disabled", dim, bg0)):
+    _frame(sh, "slider-toggled", 1, hi, None)
+    for st, col, core in (("normal", t1, bg0), ("focused", hi, bg0), ("pressed", hi, hi), ("disabled", dim, bg0)):
         for el in ("slidercursor", "slidercursor-tickless"):
             sh.add(f"{el}-{st}", 18, 18, radio(col, core, None))
     sh.add("slider-tick-normal", 3, 5, lambda x, y: [_rect(x + 1, y, 1, 5, line_hi)])
 
-    # Progress: dark groove, cyan running into magenta.
+    # Progress: dark groove, red fill.
     _frame(sh, "progress-normal", 2, bg0, line_hi)
     sh.items.insert(0, '<defs><linearGradient id="ng-run" x1="0" x2="1" y1="0" y2="0">'
-                       f'<stop offset="0" stop-color="{cyan}"/><stop offset="1" stop-color="{mag}"/></linearGradient></defs>')
+                       f'<stop offset="0" stop-color="{red}"/><stop offset="1" stop-color="{red}"/></linearGradient></defs>')
     for st, fill in (("normal", "url(#ng-run)"), ("disabled", dim)):
         x, y = sh.place(40, 12)
         name = f"progress-pattern-{st}"
@@ -265,14 +267,14 @@ def kvantum_svg(c):
                                        "-bottomleft": (0, 10, 2, 2), "-bottomright": (38, 10, 2, 2)}.items():
             sh.items.append(_group(name + part, [_rect(x + px, y + py, pw, ph, "#000000", 0)]))
 
-    # Scroll bars: a thin bar, cyan under the pointer.
+    # Scroll bars: a thin bar, white under the pointer.
     _frame(sh, "scrollbargroove-normal", 2, None, None)
-    for st, col in (("normal", line_hi), ("focused", _mix(line_hi, cyan, 0.6)), ("pressed", cyan)):
+    for st, col in (("normal", line_hi), ("focused", _mix(line_hi, hi, 0.6)), ("pressed", hi)):
         _frame(sh, f"scrollbarslider-{st}", 3, col, None)
         _frame(sh, f"ss-{st}", 4, col, None)
 
     # Arrows and the close cross on tabs.
-    for st, col in (("normal", t1), ("focused", cyan), ("pressed", cyan), ("toggled", mag), ("disabled", dim)):
+    for st, col in (("normal", t1), ("focused", hi), ("pressed", hi), ("toggled", hi), ("disabled", dim)):
         for d in ("up", "down", "left", "right"):
             sh.add(f"arrow-{d}-{st}", 18, 18, _arrow(d, col))
             sh.add(f"flat-arrow-{d}-{st}", 18, 18, _arrow(d, col))
@@ -289,10 +291,11 @@ def kvantum_svg(c):
 
 def kvantum_config(c, fonts=None):
     bg0, bg1, bg2, line = c["bg-0"], c["bg-1"], c["bg-2"], c["line"]
-    cyan, mag, t0, t1 = c["cyan"], c["magenta"], c["text-0"], c["text-1"]
-    wash = _mix(bg1, cyan, 0.34)
+    red, t0, t1 = c["magenta"], c["text-0"], c["text-1"]
+    hi = t0                             # focus and hover: white, not a colour
+    wash = _mix(bg1, t1, 0.34)
     dim = _mix(bg1, t1, 0.55)
-    text = {"text.normal.color": t0, "text.focus.color": cyan, "text.press.color": t0, "text.toggle.color": t0}
+    text = {"text.normal.color": t0, "text.focus.color": hi, "text.press.color": t0, "text.toggle.color": t0}
 
     def frame(el, n, **extra):
         d = {"frame": "true", "frame.element": el, "interior": "true", "interior.element": el,
@@ -303,7 +306,7 @@ def kvantum_config(c, fonts=None):
     btn = {"inherits": "PanelButtonCommand"}
     sections = [
         ("%General", {
-            "author": "Photon Orchestrator", "comment": "Nightgrid controls: hairlines, cut corners, cyan and red",
+            "author": "Photon Orchestrator", "comment": "Nightgrid controls: hairlines and cut corners in black and white, red marks the selection",
             "x11drag": "menubar_and_primary_toolbar", "alt_mnemonic": "true", "left_tabs": "true",
             "attach_active_tab": "false", "mirror_doc_tabs": "true", "group_toolbar_buttons": "false",
             "toolbar_item_spacing": 1, "toolbar_interior_spacing": 2, "spread_progressbar": "true",
@@ -323,9 +326,9 @@ def kvantum_config(c, fonts=None):
         ("GeneralColors", {
             "window.color": bg1, "base.color": bg0, "alt.base.color": _mix(bg0, bg1, 0.6), "button.color": bg2,
             "light.color": _mix(bg2, t1, 0.3), "mid.light.color": _mix(bg2, t1, 0.15), "dark.color": "#000000",
-            "mid.color": line, "highlight.color": wash, "inactive.highlight.color": _mix(bg1, cyan, 0.18),
+            "mid.color": line, "highlight.color": wash, "inactive.highlight.color": _mix(bg1, t1, 0.18),
             "text.color": t0, "window.text.color": t0, "button.text.color": t0, "disabled.text.color": dim,
-            "tooltip.text.color": t0, "highlight.text.color": t0, "link.color": cyan, "link.visited.color": mag,
+            "tooltip.text.color": t0, "highlight.text.color": t0, "link.color": c["mint"], "link.visited.color": t1,
             "progress.indicator.text.color": t0,
         }),
         ("Hacks", {
@@ -353,22 +356,22 @@ def kvantum_config(c, fonts=None):
                                                           "text.margin.top": 1, "text.margin.bottom": 1})),
         ("DropDownButton", dict(btn, **{"indicator.element": "arrow-down"})),
         ("IndicatorArrow", {"indicator.element": "arrow", "indicator.size": 9}),
-        ("ToolboxTab", dict(btn, **{"text.focus.color": cyan, "text.press.color": t0})),
+        ("ToolboxTab", dict(btn, **{"text.focus.color": hi, "text.press.color": t0})),
         ("Tab", dict(btn, **frame("tab", 4), **{"indicator.element": "tab", "indicator.size": 16,
                                                 "text.margin.left": 10, "text.margin.right": 10, "text.margin.top": 3,
                                                 "text.margin.bottom": 3, "text.normal.color": t1,
-                                                "text.focus.color": cyan, "text.toggle.color": t0,
+                                                "text.focus.color": hi, "text.toggle.color": t0,
                                                 "text.press.color": t0, "min_width": "+2", "min_height": "2.0font"})),
         ("TabFrame", dict(btn, **frame("tabframe", 4, interior="false"))),
         ("TabBarFrame", dict({"inherits": "GenericFrame"}, frame="false", interior="false")),
         ("TreeExpander", dict(btn, frame="false", interior="false", **{"indicator.size": 9})),
-        ("HeaderSection", dict(btn, **frame("header", 3), **{"text.normal.color": t1, "text.focus.color": cyan,
+        ("HeaderSection", dict(btn, **frame("header", 3), **{"text.normal.color": t1, "text.focus.color": hi,
                                                              "text.margin.top": 2, "text.margin.bottom": 2,
                                                              "text.margin.left": 4, "text.margin.right": 4})),
         ("SizeGrip", {"indicator.element": "resize-grip", "indicator.size": 13}),
         ("Toolbar", dict(btn, **frame("toolbar", 2), **{"indicator.element": "toolbar", "indicator.size": 6,
                                                         "text.margin": 0, "text.normal.color": t0,
-                                                        "text.focus.color": cyan})),
+                                                        "text.focus.color": hi})),
         ("Slider", dict(btn, **frame("slider", 1))),
         ("SliderCursor", dict(btn, frame="false", **{"interior.element": "slidercursor"})),
         ("Progressbar", dict(btn, **frame("progress", 2), **{"text.margin": 0, "text.normal.color": t0,
@@ -389,7 +392,7 @@ def kvantum_config(c, fonts=None):
                                                           "text.focus.color": t0, "text.press.color": t0,
                                                           "text.margin.top": 2, "text.margin.bottom": 2,
                                                           "text.margin.left": 6, "text.margin.right": 6})),
-        ("MenuBarItem", dict(btn, **frame("menubaritem", 2), **{"text.focus.color": cyan, "text.margin.left": 5,
+        ("MenuBarItem", dict(btn, **frame("menubaritem", 2), **{"text.focus.color": hi, "text.margin.left": 5,
                                                                 "text.margin.right": 5, "text.margin.top": 2,
                                                                 "text.margin.bottom": 2})),
         ("MenuBar", dict(btn, **frame("toolbar", 2), **{"text.normal.color": t0})),

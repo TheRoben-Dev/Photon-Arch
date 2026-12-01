@@ -63,32 +63,33 @@ def ini(sections):
 # --- KDE colour scheme -------------------------------------------------------
 
 def color_scheme(name, label, c, on_accent):
-    """Roles on the desktop: cyan leads (focus, links, selection), magenta is
-    second (hover, the active item), red is for danger only. Nightgrid's
-    yellow accent stays out of the chrome."""
-    lead, second = c["cyan"], c["magenta"]
+    """Roles on the desktop (Roben, 2026-12-01): black, white and red, as in
+    Nightgrid. Surfaces are the dark tokens, focus and hover are white and
+    grey, and red (the `magenta` token) is the one accent, used sparingly:
+    the accent colour, the active item. Cyan and yellow are not desktop roles."""
+    red = c["magenta"]
 
     def group(bg, alt, fg=c["text-0"]):
         return {
             "BackgroundAlternate": kde(alt),
             "BackgroundNormal": kde(bg),
-            "DecorationFocus": kde(lead),
-            "DecorationHover": kde(second),
-            "ForegroundActive": kde(second),
+            "DecorationFocus": kde(c["text-0"]),
+            "DecorationHover": kde(c["text-1"]),
+            "ForegroundActive": kde(red),
             "ForegroundInactive": kde(c["text-1"]),
-            "ForegroundLink": kde(lead),
+            "ForegroundLink": kde(c["mint"]),
             "ForegroundNegative": kde(c["danger"]),
             "ForegroundNeutral": kde(c["warn"]),
             "ForegroundNormal": kde(fg),
             "ForegroundPositive": kde(c["ok"]),
-            "ForegroundVisited": kde(second),
+            "ForegroundVisited": kde(c["text-1"]),
         }
 
-    # Selection: a cyan wash over the surface with normal text on it, as in
-    # Nightgrid (::selection is cyan at 35 %), not a solid bright fill.
-    selection = group(mix(c["bg-1"], lead, 0.34), mix(c["bg-1"], lead, 0.22))
-    selection["ForegroundInactive"] = kde(mix(c["text-0"], lead, 0.35))
-    selection["ForegroundLink"] = kde(c["mint"])
+    # Selection: a grey lift of the surface with normal text on it, not a
+    # coloured fill.
+    selection = group(mix(c["bg-1"], c["text-1"], 0.34), mix(c["bg-1"], c["text-1"], 0.22))
+    selection["ForegroundInactive"] = kde(mix(c["text-0"], c["text-1"], 0.35))
+    lead = red
 
     return ini([
         ("ColorEffects:Disabled", {
@@ -112,7 +113,7 @@ def color_scheme(name, label, c, on_accent):
                      "AccentColor": kde(lead)}),
         ("KDE", {"contrast": 4}),
         ("WM", {
-            "activeBackground": kde(c["bg-1"]), "activeBlend": kde(lead), "activeForeground": kde(c["text-0"]),
+            "activeBackground": kde(c["bg-1"]), "activeBlend": kde(c["line"]), "activeForeground": kde(c["text-0"]),
             "inactiveBackground": kde(c["bg-0"]), "inactiveBlend": kde(c["line"]), "inactiveForeground": kde(c["text-1"]),
         }),
     ])
@@ -148,7 +149,7 @@ def konsole_profile(scheme, c, mono):
     return ini([
         ("Appearance", {
             "ColorScheme": scheme, "Font": qfont(mono, 11),
-            "UseCustomCursorColor": "true", "CustomCursorColor": kde(c["cyan"]),
+            "UseCustomCursorColor": "true", "CustomCursorColor": kde(c["text-0"]),
             "CustomCursorTextColor": kde(c["bg-0"]),
         }),
         ("General", {"Name": "Photon", "Parent": "FALLBACK/"}),
@@ -170,8 +171,8 @@ def png(width, height, rows):
 
 def wallpaper(c, width, height):
     """Nightgrid's backdrop with depth: the dot grid and major lines on bg-0,
-    a cyan glow rising from the lower left and a magenta one from the upper
-    right, a vignette, and the screen framed by the two corner brackets.
+    a soft grey-blue lift from the lower left and the upper right, a
+    vignette, and two grey corner brackets with one short red bar.
 
     Nightgrid draws dots every 16 px and lines every 128 px at 1x; the
     wallpaper is drawn at 2x for a 4K image, and scales down cleanly.
@@ -181,7 +182,7 @@ def wallpaper(c, width, height):
     bg, line = rgb(c["bg-0"]), rgb(c["line"])
     dotc = rgb(mix(c["bg-0"], c["line"], 0.75))
     tick = rgb(mix(c["line"], c["text-1"], 0.45))
-    lead, second = rgb(c["cyan"]), rgb(c["magenta"])
+    lead, second = rgb(c["magenta"]), rgb(c["magenta"])
     arm = 5 * scale                       # half length of the cross at each major crossing
     # Centre the pattern so a major crossing sits in the middle of the screen.
     ox, oy = (width // 2) % major, (height // 2) % major
@@ -214,8 +215,11 @@ def wallpaper(c, width, height):
     # Two Gaussian glows. A Gaussian separates into an x and a y factor, so
     # each row is the base row plus two per-column profiles scaled per row.
     LEVELS = 128
-    glows = [(0.16 * width, 0.92 * height, 0.42 * width, 0.20, lead),
-             (0.90 * width, 0.04 * height, 0.36 * width, 0.15, second)]
+    # Both glows are a cool grey-blue lift of the surface, not the accents:
+    # the backdrop stays neutral and the accents keep their meaning.
+    glow = rgb(mix(c["line"], c["text-1"], 0.35))
+    glows = [(0.16 * width, 0.92 * height, 0.42 * width, 0.22, glow),
+             (0.90 * width, 0.04 * height, 0.36 * width, 0.14, glow)]
     gx = [[math.exp(-((x - cx) / sig) ** 2) * amp for x in range(width)] for cx, _, sig, amp, _ in glows]
 
     def gy(i, y):
@@ -237,9 +241,9 @@ def wallpaper(c, width, height):
         i = 0
         for x, (r, g, b) in enumerate(bases[kind]):
             a0, a1 = g0[x] * k0, g1[x] * k1
-            out[i] = min(255, int((r + lead[0] * a0 + second[0] * a1) * dark))
-            out[i + 1] = min(255, int((g + lead[1] * a0 + second[1] * a1) * dark))
-            out[i + 2] = min(255, int((b + lead[2] * a0 + second[2] * a1) * dark))
+            out[i] = min(255, int((r + glow[0] * (a0 + a1)) * dark))
+            out[i + 1] = min(255, int((g + glow[1] * (a0 + a1)) * dark))
+            out[i + 2] = min(255, int((b + glow[2] * (a0 + a1)) * dark))
             i += 3
         return bytes(out)
 
@@ -252,7 +256,9 @@ def wallpaper(c, width, height):
     fx0, fy0 = inset, inset               # long outline reads as a window edge
     fx1 = width - inset
     fy1 = height - inset - major // 2     # clear of the panel
-    leadb, secondb = bytes(lead), bytes(second)
+    # The brackets are hairline grey; one short red bar is the only colour.
+    leadb, secondb = bytes(tick), bytes(tick)
+    accentb = bytes(lead)
 
     def spans(y):
         """Solid spans on row y: (x0, x1, colour bytes)."""
@@ -267,7 +273,7 @@ def wallpaper(c, width, height):
             s.append((fx0, fx0 + t, leadb))
         # A short second bar under the horizontal arm, as on an active tab.
         if fy0 + 6 * scale <= y < fy0 + 6 * scale + t:
-            s.append((fx0 + cut + 6 * scale, fx0 + cut + 6 * scale + major // 2, secondb))
+            s.append((fx0 + cut + 6 * scale, fx0 + cut + 6 * scale + major // 4, accentb))
         # Bottom right bracket, mirrored.
         if fy1 - t < y <= fy1:
             s.append((fx1 - run, fx1 - cut, secondb))
@@ -346,9 +352,9 @@ def limine(c):
     bright = [c["text-1"], c["magenta"], c["ok"], c["accent"], c["cyan"], c["magenta"], c["mint"], c["text-0"]]
     opts = {
         "interface_branding": "Photon Orchestrator",
-        "interface_branding_colour": h(c["cyan"]),
+        "interface_branding_colour": h(c["text-0"]),
         "interface_help_colour": h(c["text-1"]),
-        "interface_help_colour_bright": h(c["cyan"]),
+        "interface_help_colour_bright": h(c["text-0"]),
         "term_palette": ";".join(h(x) for x in normal),
         "term_palette_bright": ";".join(h(x) for x in bright),
         # TTRRGGBB: half transparent, so the grid shows behind the menu.
@@ -380,7 +386,7 @@ Rectangle {{
         spacing: 18
         Row {{
             spacing: 10
-            Text {{ text: "//"; color: "{c['cyan']}"; font.family: "{display}"; font.pixelSize: 30; font.weight: Font.DemiBold }}
+            Text {{ text: "//"; color: "{c['magenta']}"; font.family: "{display}"; font.pixelSize: 30; font.weight: Font.DemiBold }}
             Text {{
                 text: "PHOTON ORCHESTRATOR"; color: "{c['text-0']}"
                 font.family: "{display}"; font.pixelSize: 30; font.weight: Font.DemiBold; font.letterSpacing: 6
@@ -393,7 +399,7 @@ Rectangle {{
                 model: 6
                 Rectangle {{
                     width: 54; height: 6
-                    color: index < root.stage ? (index === root.stage - 1 ? "{c['magenta']}" : "{c['cyan']}") : "{c['bg-2']}"
+                    color: index < root.stage ? (index === root.stage - 1 ? "{c['magenta']}" : "{c['text-0']}") : "{c['bg-2']}"
                     Behavior on color {{ ColorAnimation {{ duration: 160 }} }}
                 }}
             }}
@@ -424,7 +430,7 @@ def solid(width, height, color):
 
 def wordmark(c):
     """The name as an image: wordmark.bin (make-wordmark.py) is the coverage
-    of the letters, coloured here. "//" in cyan, the name in the text colour."""
+    of the letters, coloured here. "//" in red, the name in the text colour."""
     raw = (HERE / "wordmark.bin").read_bytes()
     if raw[:4] != b"PHWM":
         raise SystemExit("wordmark.bin: not a wordmark mask")
@@ -432,7 +438,7 @@ def wordmark(c):
     mask = zlib.decompress(raw[10:])
     if len(mask) != width * height:
         raise SystemExit("wordmark.bin: size does not match its header")
-    lead, text = bytes(rgb(c["cyan"])), bytes(rgb(c["text-0"]))
+    lead, text = bytes(rgb(c["magenta"])), bytes(rgb(c["text-0"]))
     rows = []
     for y in range(height):
         line = mask[y * width:(y + 1) * width]
@@ -444,7 +450,7 @@ def plymouth_script(c):
     """The same picture as the session splash (splash_qml), so the hand-over
     from boot to login to desktop does not change the screen: the name, a
     hairline, six segments. Segments fill with boot progress; the one being
-    worked on is magenta and pulses. Images are drawn for 4K and scaled down."""
+    worked on is red and pulses; the finished ones are white. Images are drawn for 4K and scaled down."""
     r, g, b = (v / 255 for v in rgb(c["bg-0"]))
     return f"""# Generated by photon-theme.
 Window.SetBackgroundTopColor({r:.4f}, {g:.4f}, {b:.4f});
@@ -526,26 +532,78 @@ def plymouth(c):
         "wordmark.png": wordmark(c),
         "line.png": solid(8, 1, c["line"]),
         "segment-off.png": solid(108, 12, c["bg-2"]),
-        "segment-on.png": solid(108, 12, c["cyan"]),
+        "segment-on.png": solid(108, 12, c["text-0"]),
         "segment-lead.png": solid(108, 12, c["magenta"]),
     }
 
 
 # --- Mouse pointer ------------------------------------------------------------
 
-# The arrow, on a 24 unit grid, tip first. Straight edges only, like the
-# rest of the theme.
-ARROW = [(2.5, 1.5), (2.5, 19.5), (7.2, 15.2), (10.4, 22.0), (13.4, 20.6), (10.2, 14.0), (16.8, 14.0)]
+# Photon's own pointers, drawn here on a 24 unit grid: black shapes with a
+# white edge around them and a faint halo, so they read on any background.
+# A shape is a list of parts: ("poly", points), ("bar", a, b, radius) for a
+# rounded stroke, and ("cut", a, b) for a thin light line inside the fill.
+# makepkg runs without xcursorgen in CI, so the files are written from Python.
 CURSOR_SIZES = (24, 32, 48, 64, 96)
+EDGE, HALO = 1.1, 1.3
 
 
-def _edge_distance(px, py, poly):
-    best = 1e9
-    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
-        dx, dy = bx - ax, by - ay
-        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-        best = min(best, math.hypot(px - ax - t * dx, py - ay - t * dy))
-    return best
+def _rot(points, turns):
+    """Points turned around the middle of the grid by `turns` eighths."""
+    a = math.radians(45 * turns)
+    return [(12 + (x - 12) * math.cos(a) - (y - 12) * math.sin(a),
+             12 + (x - 12) * math.sin(a) + (y - 12) * math.cos(a)) for x, y in points]
+
+
+_DOUBLE = [(2.4, 12), (7.2, 7.4), (7.2, 10.8), (16.8, 10.8), (16.8, 7.4), (21.6, 12),
+           (16.8, 16.6), (16.8, 13.2), (7.2, 13.2), (7.2, 16.6)]
+_CROSS = [(2.4, 12), (6.0, 8.8), (6.0, 10.9), (18.0, 10.9), (18.0, 8.8), (21.6, 12),
+          (18.0, 15.2), (18.0, 13.1), (6.0, 13.1), (6.0, 15.2)]       # smaller heads, for the four-way one
+_DIAG = [(12 + (x - 12) * 1.12, y) for x, y in _DOUBLE]      # a little longer on the diagonal
+
+POINTERS = {
+    "arrow": ((3.5, 2.0), [("poly", [(3.5, 2.0), (3.5, 18.6), (7.5, 14.9), (10.4, 21.4), (13.2, 20.1),
+                                     (10.4, 13.8), (15.9, 13.8)])]),
+    "hand": ((9.8, 2.6), [
+        ("bar", (9.8, 4.4), (9.8, 13.0), 1.55), ("bar", (12.9, 9.6), (12.9, 13.0), 1.55),
+        ("bar", (16.0, 10.2), (16.0, 13.4), 1.55), ("bar", (18.9, 11.2), (18.9, 14.0), 1.45),
+        ("bar", (5.4, 12.6), (8.4, 16.4), 1.5),
+        ("poly", [(8.25, 11.5), (20.35, 13.0), (20.35, 16.2), (18.4, 21.6), (10.2, 21.6), (6.6, 16.6)]),
+        ("cut", (11.35, 11.0), (11.35, 13.6)), ("cut", (14.45, 11.4), (14.45, 13.8)),
+        ("cut", (17.45, 12.0), (17.45, 14.2))]),
+    "text": ((12, 12), [("poly", [(11.3, 4), (12.7, 4), (12.7, 20), (11.3, 20)]),
+                        ("poly", [(8.6, 3.2), (15.4, 3.2), (15.4, 4.6), (8.6, 4.6)]),
+                        ("poly", [(8.6, 19.4), (15.4, 19.4), (15.4, 20.8), (8.6, 20.8)])]),
+    "ew": ((12, 12), [("poly", _DOUBLE)]),
+    "ns": ((12, 12), [("poly", _rot(_DOUBLE, 2))]),
+    "nwse": ((12, 12), [("poly", _rot(_DIAG, 1))]),
+    "nesw": ((12, 12), [("poly", _rot(_DIAG, 3))]),
+    "move": ((12, 12), [("poly", _CROSS), ("poly", _rot(_CROSS, 2))]),
+}
+
+# Every name a toolkit may ask for, by the shape that answers it. Names not
+# listed here (busy, forbidden, grab, crosshair...) come from Breeze.
+POINTER_NAMES = {
+    "arrow": "default left_ptr arrow top_left_arrow",
+    "hand": "pointer hand1 hand2 pointing_hand e29285e634086352946a0e7090d73106 "
+            "9d800788f1b08800ae810202380a0822",
+    "text": "text xterm ibeam",
+    "ew": "ew-resize size_hor h_double_arrow sb_h_double_arrow e-resize w-resize left_side right_side "
+          "028006030e0e7ebffc7f7070c0600140",
+    "ns": "ns-resize size_ver v_double_arrow sb_v_double_arrow n-resize s-resize top_side bottom_side "
+          "00008160000006810000408080010102",
+    "nwse": "nwse-resize size_fdiag nw-resize se-resize top_left_corner bottom_right_corner "
+            "c7088f0f3e6c8088236ef8e1e3e70000",
+    "nesw": "nesw-resize size_bdiag ne-resize sw-resize top_right_corner bottom_left_corner "
+            "fcf1c3c7cd4491d801f1e1c78f100000",
+    "move": "all-scroll size_all fleur",
+}
+
+
+def _segment(px, py, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - a[0] - t * dx, py - a[1] - t * dy)
 
 
 def _inside(px, py, poly):
@@ -556,34 +614,54 @@ def _inside(px, py, poly):
     return hit
 
 
-def cursor_image(poly, size, fill, line, width=1.5, ss=4):
-    """One pointer picture as premultiplied ARGB rows: the shape filled, with
-    a line of `width` units along the inside of its edge."""
+def _distance(px, py, parts):
+    """(distance to the shape, negative inside it; distance to the nearest cut)."""
+    best, cut = 1e9, 1e9
+    for part in parts:
+        if part[0] == "poly":
+            poly = part[1]
+            d = min(_segment(px, py, a, b) for a, b in zip(poly, poly[1:] + poly[:1]))
+            best = min(best, -d if _inside(px, py, poly) else d)
+        elif part[0] == "bar":
+            best = min(best, _segment(px, py, part[1], part[2]) - part[3])
+        else:
+            cut = min(cut, _segment(px, py, part[1], part[2]))
+    return best, cut
+
+
+def cursor_image(parts, size, fill, line, ss=3):
+    """One pointer picture as premultiplied ARGB rows."""
     scale, out = size / 24, bytearray()
     for y in range(size):
         for x in range(size):
             n_fill = n_line = 0
+            halo = 0.0
             for sy in range(ss):
                 for sx in range(ss):
-                    ux, uy = (x + (sx + 0.5) / ss) / scale, (y + (sy + 0.5) / ss) / scale
-                    if _inside(ux, uy, poly):
-                        if _edge_distance(ux, uy, poly) < width:
+                    d, cut = _distance((x + (sx + 0.5) / ss) / scale, (y + (sy + 0.5) / ss) / scale, parts)
+                    if d < 0:
+                        if cut < 0.28:
                             n_line += 1
                         else:
                             n_fill += 1
+                    elif d < EDGE:
+                        n_line += 1
+                    elif d < EDGE + HALO:
+                        halo += 0.30 * (1 - (d - EDGE) / HALO)
             total = ss * ss
+            alpha = (255 * (n_fill + n_line) + int(255 * halo)) // total
             r, g, b = ((fill[i] * n_fill + line[i] * n_line) // total for i in range(3))
-            out += bytes((b, g, r, 255 * (n_fill + n_line) // total))
+            out += bytes((b, g, r, alpha))
     return bytes(out)
 
 
-def xcursor(poly, hot, fill, line):
+def xcursor(parts, hot, fill, line):
     """An Xcursor file with one image per size in CURSOR_SIZES."""
     images = []
     for size in CURSOR_SIZES:
         hx, hy = (int(v * size / 24) for v in hot)
         images.append((size, struct.pack("<9I", 36, 0xfffd0002, size, 1, size, size, hx, hy, 0)
-                       + cursor_image(poly, size, fill, line)))
+                       + cursor_image(parts, size, fill, line)))
     toc, pos = b"", 16 + 12 * len(images)
     for size, chunk in images:
         toc += struct.pack("<3I", 0xfffd0002, size, pos)
@@ -591,14 +669,21 @@ def xcursor(poly, hot, fill, line):
     return b"Xcur" + struct.pack("<3I", 16, 0x10000, len(images)) + toc + b"".join(c for _, c in images)
 
 
+class Link(str):
+    """A file that is a symbolic link to its neighbour of this name."""
+
+
 def cursor_theme(c):
-    """Photon's pointer: the arrow redrawn, every other shape from Breeze."""
-    arrow = xcursor(ARROW, ARROW[0], rgb(c["bg-0"]), rgb(c["cyan"]))
+    """Photon's pointers; the shapes not drawn here come from Breeze."""
     files = {"index.theme": ini([("Icon Theme", {
-        "Name": "Photon", "Comment": "Nightgrid arrow; the other pointers are Breeze's",
+        "Name": "Photon", "Comment": "Black pointers with a white edge; the rest are Breeze's",
         "Inherits": "breeze_cursors"})])}
-    for name in ("default", "left_ptr", "arrow", "top_left_arrow"):
-        files[f"cursors/{name}"] = arrow
+    for shape, names in POINTER_NAMES.items():
+        hot, parts = POINTERS[shape]
+        first, *rest = names.split()
+        files[f"cursors/{first}"] = xcursor(parts, hot, (0, 0, 0), rgb(c["text-0"]))
+        for name in rest:
+            files[f"cursors/{name}"] = Link(first)
     return files
 
 
@@ -607,7 +692,11 @@ def cursor_theme(c):
 def write(root, rel, data):
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(data, bytes):
+    if isinstance(data, Link):
+        if path.is_symlink() or path.exists():
+            path.unlink()
+        path.symlink_to(str(data))
+    elif isinstance(data, bytes):
         path.write_bytes(data)
     else:
         path.write_text(data if data.endswith("\n") else data + "\n")
@@ -716,14 +805,14 @@ def main():
     write(root, "usr/share/Kvantum/Photon/Photon.kvconfig", kvantum_svg.kvantum_config(c))
     write(root, "etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=Photon\n")
 
-    # Window decoration (Aurorae): cut top left corner, cyan lead line.
+    # Window decoration (Aurorae): cut top left corner, red bracket on the active window.
     deco = f"usr/share/aurorae/themes/{AURORAE}"
     write(root, f"{deco}/decoration.svg", nightgrid_svg.aurorae_decoration(c))
     for kind in nightgrid_svg.AURORAE_BUTTONS:
         write(root, f"{deco}/{kind}.svg", nightgrid_svg.aurorae_button(kind, c))
     write(root, f"{deco}/{AURORAE}rc", nightgrid_svg.aurorae_rc(c))
     write(root, f"{deco}/metadata.desktop", ini([("Desktop Entry", {
-        "Name": "Photon", "Comment": "Nightgrid window frames: cut corner, hairline, cyan lead line",
+        "Name": "Photon", "Comment": "Nightgrid window frames: cut corner, hairline, a red bracket on the active window",
         "X-KDE-PluginInfo-Name": AURORAE, "X-KDE-PluginInfo-Version": args.version,
         "X-KDE-PluginInfo-License": "MIT", "X-KDE-PluginInfo-EnabledByDefault": "true"})]))
 
@@ -752,6 +841,10 @@ def main():
     # Breeze, which follows the colour scheme.
     for rel, data in nightgrid_svg.icon_theme(c).items():
         write(root, f"usr/share/icons/{PLASMA_THEME}/{rel}", data)
+    # The other folder finishes, each an icon theme that inherits the one above.
+    for theme, files in nightgrid_svg.folder_themes(c).items():
+        for rel, data in files.items():
+            write(root, f"usr/share/icons/{theme}/{rel}", data)
 
     write(root, "usr/share/photon/theme/limine.conf", limine(c))
     write(root, "usr/share/photon/theme/boot-wallpaper.png", wallpaper(c, 1920, 1080))

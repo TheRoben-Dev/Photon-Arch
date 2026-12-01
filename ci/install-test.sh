@@ -169,7 +169,7 @@ stop_vm
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
 n=3
-for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh integrations:integrations.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+for spec in theme:theme.sh files:theme.sh launcher:theme.sh gtk:theme.sh icons:theme.sh apps:apps.sh integrations:integrations.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
   phase=${spec%%:*}
   printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
   echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"
@@ -179,10 +179,46 @@ for spec in theme:theme.sh files:theme.sh launcher:theme.sh apps:apps.sh integra
     -smbios "type=11,path=$out/script.cred"
   # The boot splash is only on screen for the first seconds of a boot.
   if [[ $phase == theme ]]; then
-    ( for t in 05 09 13 17 22 28 36; do sleep $(( 10#$t - ${prev:-0} )); prev=$((10#$t)); shot "splash-$t.png"; done ) &
+    ( for t in 03 05 07 09 11 13 15 17 20 24 28 36; do
+        sleep $(( 10#$t - ${prev:-0} )); prev=$((10#$t))
+        echo "screendump $out/splash-$t.ppm" | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true
+      done ) &
+    splash_pid=$!
   fi
   wait_for "$log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${BOOT_TIMEOUT:-600}" "rollback-$phase.png"
   if [[ $result == ok ]] && ! grep -aq "PHOTON_TEST_PASS $phase" "$log"; then result=script-did-not-run; fi
+  if [[ $phase == theme ]]; then
+    # Which colours each early frame holds (reported): the splash is bg-0
+    # almost everywhere, with a little text-0, cyan and magenta.
+    wait "$splash_pid" 2>/dev/null || true
+    for f in "$out"/splash-*.ppm; do
+      [[ -s $f ]] || continue
+      echo "    $(basename "$f" .ppm): $(python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | cut -c1-200)"
+    done
+    # Keep one as a picture: the first frame that is nearly all bg-0 with
+    # some white in it (the name). The active segment pulses, so its colour
+    # is not in every frame.
+    for f in "$out"/splash-*.ppm; do
+      [[ -s $f ]] || continue
+      if python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | grep -q ' bg-0=9[5-9]\..*text-0=0\.0*[1-9]'; then
+        if command -v magick >/dev/null; then magick "$f" "$out/splash.png" 2>/dev/null || true
+        elif command -v convert >/dev/null; then convert "$f" "$out/splash.png" 2>/dev/null || true
+        else python3 - "$f" "$out/splash.png" <<'PY' || true
+import struct, sys, zlib
+d = open(sys.argv[1], "rb").read()
+parts = d.split(None, 4)[:4]
+w, h = int(parts[1]), int(parts[2])
+px = d[len(d) - w * h * 3:]
+def chunk(t, b): return struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+raw = b"".join(b"\x00" + px[y * w * 3:(y + 1) * w * 3] for y in range(h))
+open(sys.argv[2], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+PY
+        fi
+        break
+      fi
+    done
+    rm -f "$out"/splash-*.ppm
+  fi
   shot "rollback-$phase.png"
   # The picture the script asked for wins over one taken while the VM powers off.
   [[ -s $out/rollback-$phase-asked.png ]] && mv -f "$out/rollback-$phase-asked.png" "$out/rollback-$phase.png"

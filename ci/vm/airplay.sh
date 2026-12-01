@@ -40,7 +40,10 @@ done
 # Firewall: added once, to the home zone, and the network of that moment is
 # marked as the home network.
 wait_for 60 test -e /var/lib/photon/airplay-firewall-v2 || { journalctl -b --no-pager -u photon-airplay-firewall -n 8 | dump; fail "the firewall step did not finish"; }
-firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1 || fail "AirPlay is not in the home zone"
+# firewalld answers "active" a moment before it answers queries, and another
+# first-boot step may be reloading it: ask for a while before calling it wrong.
+in_home() { firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1; }
+wait_for 30 in_home || fail "AirPlay is not in the home zone: $(firewall-cmd --permanent --zone=home --query-service=photon-airplay 2>&1 | tr '\n' ' ' | cut -c1-160); state: $(firewall-cmd --state 2>&1 | tr '\n' ' ')"
 firewall-cmd --zone=public --query-service=photon-airplay >/dev/null 2>&1 && fail "AirPlay is open in the public zone"
 # On a later boot the mark is already there, and NetworkManager may not have
 # brought the connection (and with it the zone) up yet: give it time.

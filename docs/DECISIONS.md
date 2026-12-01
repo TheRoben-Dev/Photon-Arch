@@ -172,6 +172,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 **Changed 2026-11-30 (Roben, after booting the ISO):** "too yellow as opposed to cyan & red. and it doesnt feel very deep-going" and "icons etc should also be redesigned to fit the theme, as much as possible should have Nightgrids unique style". So:
 - Colour roles on the desktop: cyan leads, magenta and red second, yellow out of the chrome (Nightgrid's own accent stays yellow inside Nightgrid).
+- **Changed again 2026-12-01 (Roben, on the screenshots):** "The red & cyan is too prevalent to look professional. They're accents, not primaries" and "Cyan is also not a primary accent of Nightgrid, its primarily black, red and white". Roles now: black surfaces, white and grey lines, icons and focus, red (the `magenta` token) as the only accent and used sparingly; cyan and yellow have no desktop role. Details in `packages/photon-theme/README.md`.
 - Pass 1 (built): Aurorae decoration, Plasma style for panel, popups and tooltips, an icon theme with folders and the main applications redrawn, wallpaper, splash, login and lock background. All generated from `tokens.json` by `photon-theme`.
 - Pass 2: a Kvantum theme for the controls inside applications. This reverses "no Kvantum" above; Roben's "as much as possible" outweighs the maintenance risk, which is contained by shipping Breeze as the fallback style. Kvantum 1.1.9 is in Arch `extra` (probe, 2026-11-30).
 
@@ -268,7 +269,7 @@ The CachyOS session already does most of what R4 asks: `steamos-session-select` 
 
 *Choices by Claude, open to change.* (a) A key per ISO build means one enrollment per ISO, and no long-lived signing secret exists anywhere. A fixed key in a GitHub Actions secret would mean one enrollment for all future ISOs, at the price of a secret that can sign boot code for every machine that enrolled it. (b) The shim download is a build-time dependency on Fedora's server; it cannot block OS updates (D-32), only an ISO build. (c) The installed system does not use shim: after the install, `photon-secureboot setup` (part 1) is the path, or Secure Boot stays off.
 
-*Not verified.* Whether Fedora's shim 16.1-7 is signed by Microsoft's 2011 or 2023 third-party CA (the build log prints the signer); a board that trusts only the other one refuses it. MokManager on real firmware.
+*Verified in CI 2026-12-01 (run on 1fea495).* Fedora's shim 16.1-7 carries two signatures, Microsoft's UEFI CA 2011 and UEFI CA 2023, so it suits boards that trust either. The ISO boots to the desktop on firmware that enforces Secure Boot with Microsoft's keys and the build's certificate enrolled as a MOK, and the installed system passes part 1 on enforcing firmware: `photon-secureboot setup` from Setup Mode, a boot with Secure Boot on, and another boot after the boot entries were rewritten. *Not verified:* MokManager's enrollment screen and both parts on real firmware.
 
 ### D-20 · System-level Proton
 

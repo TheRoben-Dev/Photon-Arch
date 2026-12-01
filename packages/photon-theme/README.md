@@ -13,24 +13,27 @@ The Nightgrid look for Plasma, generated from Nightgrid's design tokens (D-09). 
 
 ## The look
 
-Nightgrid's own accent is yellow. On the desktop **cyan leads and magenta and red come second** (Roben, 2026-11-30); yellow stays out of the chrome. The shapes are Nightgrid's: hairline boxes with the top left and bottom right corners cut, a cyan bracket on the first cut and a magenta tick on the second, uppercase Rajdhani labels, the dot grid behind everything.
+**Black, white and red** (Roben, 2026-12-01: "its primarily black, red and white", and colours are "accents, not primaries"). Surfaces are Nightgrid's dark tokens, lines and icons are grey and white, focus and hover are white. Red (the `magenta` token) is the one accent and is used sparingly: the bracket on the active window, the bar beside the selected row, progress, the active segment of the splash, and a tick on three icons. Cyan and yellow have no role on the desktop; cyan only remains as the terminal's ANSI cyan. This replaces the first version, where cyan led and red came second.
+
+The shapes are Nightgrid's: hairline boxes with the top left and bottom right corners cut, uppercase Rajdhani labels, the dot grid behind everything.
 
 ## What is generated
 
 | Target | Path |
 |---|---|
 | KDE colour schemes (Nightgrid, Ice, Bloodline) | `/usr/share/color-schemes/Photon*.colors` |
-| Window decoration (Aurorae): cut corner, cyan lead line, line glyph buttons | `/usr/share/aurorae/themes/Photon/` |
+| Window decoration (Aurorae): cut corner, red bracket on the active window, line glyph buttons | `/usr/share/aurorae/themes/Photon/` |
 | Plasma style: panel, popups, tooltips as Nightgrid panels | `/usr/share/plasma/desktoptheme/Photon/` |
 | Icon theme: folders and the main applications redrawn, the rest from Breeze | `/usr/share/icons/Photon/` |
+| Three more folder finishes (red tab, outline, light) as icon themes that inherit `Photon`; chosen in System Settings, Colours & Themes, Icons | `/usr/share/icons/Photon-{RedTab,Outline,Light}/` |
 | Konsole colour schemes and the default profile | `/usr/share/konsole/Photon*.colorscheme`, `Photon.profile` |
-| Wallpapers, 3840x2160: grid, glow, corner brackets | `/usr/share/wallpapers/Photon*/` |
+| Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets | `/usr/share/wallpapers/Photon*/` |
 | Look-and-feel package with the splash screen | `/usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/` |
 | System defaults | `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`, `kscreenlockerrc`, `konsolerc`, `ksplashrc` |
 | Login screen wallpaper | `/usr/lib/plasmalogin/plasmalogin.conf.d/50-photon-theme.conf` |
 | Boot menu options and wallpaper, applied to `limine.conf` by `photon-limine-theme` | `/usr/share/photon/theme/limine.conf`, `boot-wallpaper.png` |
 | Boot splash (Plymouth, script theme): the name, a hairline, six segments that fill, as in the session splash | `/usr/share/plymouth/themes/photon/` |
-| Mouse pointer: the arrow redrawn (dark, cyan edge), every other shape inherited from Breeze | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
+| Mouse pointers in the macOS manner, drawn for Photon: black with a white edge. Arrow, pointing hand, text, the four resize directions and move; the rest inherited from Breeze | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
 | The tokens, for tests and other packages | `/usr/share/photon/theme/` |
 
 `nightgrid_svg.py` holds the shapes (frames, title bar buttons, icon glyphs). To add an icon, add a glyph path to `GLYPHS` and a line to `APPS` or `FOLDERS`.
