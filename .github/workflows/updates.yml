@@ -1,0 +1,117 @@
+# Keeps every app Photon builds from someone else's release current: Roben's
+# apps and the third-party packages in packages/aur-vendored (list and rules
+# in ci/check-updates.sh). Every six hours it raises each package that is
+# behind, test-builds it, commits the ones that build to the publishing
+# branch and starts the build that publishes them to dev. Anything it could
+# not do (a broken build, an upstream it could not read, a patched package
+# that needs a person) goes into one issue, closed again when all is current.
+#
+# Scheduled and manual runs need this file on the default branch. A pull
+# request run does everything except commit, publish and touch the issue.
+name: App updates
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['ci/check-updates.sh', '.github/workflows/updates.yml']
+permissions:
+  contents: write
+  issues: write
+  actions: write
+concurrency:
+  group: app-updates
+  cancel-in-progress: false
+env:
+  # The branch that publishes to dev. Change to main once main publishes.
+  BRANCH: claude/project-thread-sbgrva
+defaults:
+  run:
+    shell: bash
+jobs:
+  update:
+    name: Raise, test-build and publish
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      GNUPGHOME: /root/photon-gnupg
+      DRY: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed git jq namcap pacman-contrib github-cli libarchive >/dev/null
+          useradd -m builder
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name != 'pull_request' && env.BRANCH || '' }}
+          fetch-depth: 0
+      - name: Trust the checkout
+        run: |
+          git config --global --add safe.directory '*'
+          git config --global user.name 'Photon app updates'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Throwaway signing key (test builds only)
+        env:
+          PHOTON_GPG_PRIVATE_KEY: ''
+        run: ci/setup-signing.sh
+      - name: Compare with upstream and raise
+        id: check
+        run: |
+          rc=0; UPDATED=updated.txt bash ci/check-updates.sh --apply > updates.md || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          cat updates.md
+      - name: Test-build what was raised
+        id: build
+        run: |
+          : > built.txt; : > failed.md
+          while read -r dir; do
+            [[ -n $dir ]] || continue
+            pkg=${dir##*/}
+            echo "::group::$pkg"
+            if PHOTON_VENDORED=$pkg bash ci/build-vendored.sh /tmp/cache /tmp/out > "build-$pkg.log" 2>&1; then
+              echo "$dir" >> built.txt; tail -n 5 "build-$pkg.log"
+            else
+              tail -n 60 "build-$pkg.log"
+              git checkout -q -- "packages/$dir"
+              { echo "### \`$pkg\` did not build after raising it; left at the old version"; echo; echo '```'; tail -n 25 "build-$pkg.log" | cut -c1-200; echo '```'; echo; } >> failed.md
+            fi
+            echo "::endgroup::"
+          done < updated.txt
+          { cat updates.md; echo; [[ -s failed.md ]] && cat failed.md; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit and publish to dev
+        if: env.DRY == '0'
+        run: |
+          [[ -s built.txt ]] || { echo 'Nothing raised.'; exit 0; }
+          msg="Apps: raise $(while read -r d; do n=${d##*/}; printf '%s %s, ' "$n" "$(sed -n 's/^pkgver=//p' "packages/$d/PKGBUILD")"; done < built.txt | sed 's/, $//')"
+          git add -A packages
+          git commit -q -m "$msg" -m 'Raised automatically by .github/workflows/updates.yml after a test build.'
+          for i in 1 2 3 4; do
+            git push origin "HEAD:$BRANCH" && break
+            sleep $((i * 10)); git pull -q --rebase origin "$BRANCH"
+          done
+          git log -1 --oneline
+          # A push made with the workflow token starts no workflows, so start
+          # the build (and its publish to dev) explicitly.
+          gh workflow run build.yml --ref "$BRANCH" -f publish=dev
+          echo "Committed and started the dev build: $msg" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the issue current
+        if: env.DRY == '0' && always()
+        env:
+          RC: ${{ steps.check.outputs.rc }}
+        run: |
+          title='App updates need attention'
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          attention=0
+          [[ -s failed.md ]] && attention=1
+          [[ $RC == 1 ]] && attention=1
+          grep -q 'raise by hand\|could not be fetched' updates.md && attention=1
+          if (( ! attention )); then
+            [[ -z $n ]] || gh issue close "$n" --comment 'Every tracked app is current or was raised automatically.'
+            exit 0
+          fi
+          { echo 'Kept by `.github/workflows/updates.yml`, which raises the other packages on its own. These need a person: raise the version and checksums in the package'"'"'s `PKGBUILD` (after reading the upstream change for a patched one), and CI publishes it.'
+            echo; cat updates.md; echo; cat failed.md; } > body.md
+          if [[ -n $n ]]; then gh issue edit "$n" --body-file body.md
+          else gh issue create --title "$title" --body-file body.md; fi

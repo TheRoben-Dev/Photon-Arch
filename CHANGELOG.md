@@ -4,6 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### App updates (2026-12-01)
+
+- Every app Photon builds from someone else's release now updates on its own (Roben): every six hours `.github/workflows/updates.yml` compares Nightgrid, Lightcone, Luma ModMan, Savefile, Scanline, Screening, Sidra, OpenLogi, Zen, Decky Loader, GE-Proton, UxPlay, LibrePods and Fluxer with their upstream releases (`ci/check-updates.sh`), raises the ones that are behind, test-builds them and commits the ones that build, which publishes them to dev. Gamescope's session, the two Limine tools and opendrop-rs carry Photon's patches or a commit pin, so they are reported, not raised. A failed build, an unreadable upstream or a package that needs a person goes into one issue. Replaces the daily pin check (`pins.yml`), which only reported.
+
 ### Control Center and Welcome (2026-11-30)
 
 - Welcome offers to install a missing Photon package (for example `photon-apple` for the Apple Music step) instead of only saying it is missing. `photon-apple` now comes with the desktop (through `photon-kcms`).
@@ -40,7 +44,6 @@ All notable changes to this project. Newest first.
 - Theme: boot splash (Plymouth theme `photon`: the name and six segments, matching the session splash), on for new installs, `photon-boot-splash on|off` for existing ones. Mouse pointer theme `Photon` (the arrow redrawn; other shapes from Breeze). Neither seen on hardware yet.
 - The live ISO can start with Secure Boot on (D-19, part 2): Fedora's Microsoft-signed shim in front of systemd-boot, unified kernel images, and a key per ISO build whose certificate (`EFI/BOOT/PHOTON-MOK.cer`) is enrolled once in shim's MokManager screen. The shim is signed for both Microsoft CAs (2011 and 2023). Boots in CI with Secure Boot enforced; unconfirmed on hardware.
 - Secure Boot with the computer's own keys (D-19, part 1): `photon-secureboot status|setup|disable` in `photon-boot`. Off until `setup` is run with the firmware in Setup Mode. Tested in CI on firmware that enforces Secure Boot, not yet on hardware.
-- A daily check (`.github/workflows/pins.yml`, `ci/check-pins.sh`) compares the pinned Zen, Decky Loader, GE-Proton, UxPlay and Fluxer versions with upstream and keeps one issue listing what is behind.
 - Idle Node (D-34, Roben): new package `photon-idle`. `photon-idle on` freezes the desktop or Game Mode, switches the screen off and sets the power-saver profile while SSH and the network stay up; any key, mouse button or controller button brings everything back as it was. Wake-on-LAN is on by default for wired networks (`photon-idle wol on|off`), `photon-idle sleep` suspends, `photon-idle measure` reads CPU and graphics card power.
 - Decky Loader is part of Game Mode, on by default (D-33, Roben): new package `decky-loader` (upstream 3.3.1, from `[photon]`), started with Game Mode for its user. `photon-gamemode decky on|off`; when it is off, the desktop offers to turn it back on.
 - Rule: no third-party repositories in `pacman.conf` (D-32, Roben: "we never want anyone elses outage to prevent OS updates"). The install test fails if any repository besides Arch's and Photon's is configured.

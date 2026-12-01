@@ -20,6 +20,8 @@ Each directory holds the `PKGBUILD` (unmodified unless `VENDOR` says otherwise) 
 
 ## Updating one
 
+Most of these are raised automatically: `.github/workflows/updates.yml` checks every six hours, raises the version and checksums, test-builds and commits (rules and the list in `ci/check-updates.sh`). The ones marked `report` there (Photon's patches or a commit pin) are raised by hand:
+
 ```sh
 git clone --depth 1 --single-branch --branch <pkg> https://github.com/archlinux/aur aur-<pkg>
 diff aur-<pkg>/PKGBUILD packages/aur-vendored/<pkg>/PKGBUILD     # read the change
