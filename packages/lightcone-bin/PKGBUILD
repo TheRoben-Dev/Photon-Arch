@@ -5,8 +5,8 @@
 # the release's SHA256SUMS. Tags starting with web- or server- are other
 # products in the same repo.
 pkgname=lightcone-bin
-_tag=v0.12.0-test.83
-pkgver=0.12.0.test83
+_tag=v0.13.0-test.96
+pkgver=0.13.0.test96
 pkgrel=1
 pkgdesc='Controller-first media hub for local files, Jellyfin and Plex'
 arch=('x86_64')
@@ -22,8 +22,11 @@ conflicts=('lightcone')
 options=('!strip' '!debug')
 source=("Lightcone-$pkgver-linux-x86_64.tar.gz::$url/releases/download/$_tag/Lightcone-linux-x86_64.tar.gz"
         'lightcone' 'lightcone-app' 'lightcone.desktop' 'io.github.theroben_dev.Lightcone.metainfo.xml')
-sha256sums=('5b182b18424a4689f7376f8a572e3d03f9450e4d9867bdbcdf1965da4aeb6069'
-            'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('fd529fbcf425050978ebe01d22c97567f7a568d268c6b2620031d282a2f64960'
+            'cd76b918e644fbb0f1043e5989770f01b1c4f6ab03bb1a98055ce816be64f2c6'
+            '8559c7d097b8cbeeb4edc258872927d6684eca372b650ca6455e0f59593095b0'
+            'f2d96a50f21bb0e9d52623744f2399c2b82a27260cc955b5fd10581c109188e2'
+            '69fae52607cc5b43840cb39591914b5679d6cbf0dffd3b27258e6be1358cb1e7')
 
 package() {
   install -d "$pkgdir/opt"
