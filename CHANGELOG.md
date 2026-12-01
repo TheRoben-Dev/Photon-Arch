@@ -15,6 +15,20 @@ All notable changes to this project. Newest first.
 - Spectacle's shortcut stopgap (`/etc/xdg/kglobalshortcutsrc`) is gone: the desktop no longer installs Spectacle, so Print is Screening's alone.
 - Fix: the panel's Nightgrid pin, its AppStream entry and the VM test pointed at `Nightgrid.desktop`, which 1.28.0's package no longer ships.
 
+### Apple devices, part 1 (2026-11-30, D-25)
+
+- Apple key symbols now reach every KDE app (menus, tooltips, shortcut settings) after the next login, through two small Qt catalogues; English UI only.
+- AirDrop: MediaTek MT7922 (`mt7921e`) tested and marked as unable to AirDrop (it hears Apple devices but they never see it); `filin --check` passing no longer counts as "works". The page points to a carl9170 USB adapter and LocalSend when no adapter qualifies.
+- `photon-apple`: Apple keyboards, trackpads and mice. Finds them over USB and Bluetooth with their battery level, sets the top row (media keys or F1 to F12), swaps ⌥ and ⌘, and fixes the § and < keys on ISO (Swedish) keyboards, now and at boot (`hid_apple` options, through polkit).
+- Mac-style shortcuts (Roben's choice, off by default): ⌘C, ⌘V, ⌘Tab, ⌘Space, ⌘⇧4 and the rest through keyd, on every keyboard. ⌃C still stops a program in a terminal.
+- Apple key symbols (off by default): `org.photon.ui`'s new `Prefs` shows shortcuts as ⌘ ⌥ ⌃ ⇧ in Photon's own apps, matching whether Mac-style shortcuts are on.
+- iCloud (part 2): iCloud in KDE's calendar and contacts setup, installed on first use; iCloud Drive and Photos in `~/iCloud` through rclone, with one 2FA code and a reminder when Apple's 30-day sign-in runs out. Control Center page "iCloud".
+- AirPods (part 3): LibrePods built for Photon; one switch on the "AirPods" page turns on battery per bud and case, ear detection and noise control (BlueZ and WirePlumber set up, undone when switched off).
+- iPad as a second screen (part 4): KDE's virtual monitor at the iPad's resolution over VNC, home network only, with the address and password on the "iPad as a Display" page.
+- AirDrop & File Sharing (part 5): LocalSend in one click for sharing both ways; experimental AirDrop receiving through opendrop-rs (built for Photon) on a Wi-Fi adapter that can do it and is not the one the PC is online with.
+- Apple Music: the "Apple Music" page installs Cider (paid, recommended, from Flathub; Photon does not ship it) or Sidra (free, `sidra-bin` in Photon's repository) in one click.
+- Control Center page "Magic Keyboard & Trackpad" (`kcm_photon_apple_keyboard`, section "Apple devices"), with Mac-style trackpad defaults in one click.
+
 ### M8: NVIDIA and real hardware (started 2026-11-30)
 
 - Game Mode output mode is a setting: `photon-gamemode output auto|native|WIDTHxHEIGHT`. With the NVIDIA driver, 4K screens default to 1920x1080: at 4K gamescope shows bands of garbage whenever Steam animates once the desktop has used the GPU (scattered scanout buffers, CachyOS/gamescope-session#29). Confirmed clean at 1080p by Roben, RTX 4070 Super.

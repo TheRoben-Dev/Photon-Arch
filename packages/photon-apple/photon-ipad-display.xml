@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>Photon iPad display</short>
+  <description>An iPad used as an extra screen over VNC (krfb-virtualmonitor). Photon opens it on home networks only (D-25).</description>
+  <port protocol="tcp" port="5901"/>
+</service>

@@ -73,7 +73,7 @@ fi
 # libraries), which migration 0004 switched on.
 check "multilib enabled by migration 0004" grep -qx '\[multilib\]' /etc/pacman.conf
 pacman -Sy >/dev/null 2>&1 || true
-for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-kcms photon-peripherals photon-control-center photon-welcome; do
+for a in photon-desktop photon-airplay photon-gaming photon-gamemode photon-winapps photon-nvidia photon-integrations photon-apple photon-kcms sidra-bin photon-peripherals photon-control-center photon-welcome; do
   check "$a: dependencies resolve" bash -c "pacman -Sp --noconfirm '$a' 2>&1 >/dev/null | tail -n 5 >&2; exit \${PIPESTATUS[0]}"
 done
 # Apps photon-peripherals offers: each must install from the repos Photon uses.
@@ -83,6 +83,75 @@ for p in $(tr -d '\n ' < "$here/../packages/photon-peripherals/peripherals.json"
   pacman -Sp --noconfirm "$p" >/dev/null 2>&1 || missing+=("$p")
 done
 echo "  info peripheral apps not installable from the repos: ${missing[*]:-none}"
+
+echo "==> photon-apple against a fake /sys (D-25)"
+pacman -S --noconfirm --needed photon-apple >/dev/null
+f=$(mktemp -d)
+mkdir -p "$f/bus/hid/drivers/apple" "$f/bus/hid/drivers/magicmouse" "$f/class/power_supply/hid-aa-battery" "$f/module/hid_apple/parameters"
+fake_hid() { # dir name uniq driver
+  mkdir -p "$f/bus/hid/devices/$1"
+  printf 'HID_NAME=%s\nHID_UNIQ=%s\n' "$2" "$3" > "$f/bus/hid/devices/$1/uevent"
+  ln -s "../../drivers/$4" "$f/bus/hid/devices/$1/driver"
+}
+fake_hid 0005:004C:029C.0001 'Magic Keyboard' aa apple
+fake_hid 0003:05AC:0265.0002 'Apple Inc. Magic Trackpad' bb magicmouse
+echo 64 > "$f/class/power_supply/hid-aa-battery/capacity"; ln -s "$f/bus/hid/devices/0005:004C:029C.0001" "$f/class/power_supply/hid-aa-battery/device"
+echo 3 > "$f/module/hid_apple/parameters/fnmode"
+check "photon-apple finds the keyboard and trackpad" bash -c "PHOTON_APPLE_SYS=$f photon-apple devices | grep -q 'keyboard  Magic Keyboard (bluetooth, battery 64%)' && PHOTON_APPLE_SYS=$f photon-apple detect trackpad"
+check "photon-apple status is JSON" bash -c "PHOTON_APPLE_SYS=$f photon-apple status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"keyboard\"][\"fnmode\"]==\"3\" and len(d[\"devices\"])==2'"
+check "root helper refuses bad values" bash -c "! PHOTON_APPLE_MODPROBE=$f/m.conf /usr/lib/photon/photon-apple-root keyboard 'fnmode=1;x' 2>/dev/null"
+check "root helper writes the boot options" bash -c "PHOTON_APPLE_SYS=$f PHOTON_APPLE_MODPROBE=$f/m.conf /usr/lib/photon/photon-apple-root keyboard fnmode=2 iso_layout=1 && grep -qx 'options hid_apple fnmode=2 iso_layout=1' $f/m.conf && grep -qx 2 $f/module/hid_apple/parameters/fnmode"
+if keyd help 2>&1 | grep -qw check; then
+  check "keyd accepts the Mac-style shortcuts config" keyd check /usr/share/photon/apple/keyd-mac.conf
+else
+  echo "  skip keyd has no 'check' command in this version"
+fi
+check "iCloud is in KDE's DAV provider list" grep -qx 'X-DavGroupware-CalDavHost=caldav.icloud.com' /usr/share/akonadi/davgroupware-providers/icloud.desktop
+check "photon-apple icloud status is JSON" bash -c "photon-apple icloud status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"connected\"] is False'"
+check "photon-apple icloud refuses a bad code" bash -c "! photon-apple icloud code 12 2>/dev/null"
+check "AirPods: BlueZ DeviceID goes in under [General] and comes out again" bash -c "printf '[General]\\n#Name = x\\n[Policy]\\n' > $f/bt.conf && cp $f/bt.conf $f/bt.orig && PHOTON_APPLE_BT_CONF=$f/bt.conf PHOTON_APPLE_SYSTEMCTL=true /usr/lib/photon/photon-apple-root airpods on && grep -qx 'DeviceID = bluetooth:004C:0000:0000' $f/bt.conf && PHOTON_APPLE_BT_CONF=$f/bt.conf PHOTON_APPLE_SYSTEMCTL=true /usr/lib/photon/photon-apple-root airpods off && [[ \"\$(<$f/bt.conf)\" == \"\$(<$f/bt.orig)\" ]]"
+pacman -S --noconfirm --needed krfb >/dev/null 2>&1 || true
+# A Qt GUI program: give it the offscreen platform, there is no display here.
+(QT_QPA_PLATFORM=offscreen krfb-virtualmonitor --help 2>&1 || true) | sed 's/^/  krfb-virtualmonitor: /' | head -n 30
+check "krfb-virtualmonitor takes the options photon-apple uses" bash -c 'h=$(QT_QPA_PLATFORM=offscreen krfb-virtualmonitor --help 2>&1); for o in --name --resolution --scale --password --port; do grep -q -- "$o" <<<"$h" || { echo "missing $o" >&2; exit 1; }; done'
+check "AirDrop refuses an adapter that does not exist" bash -c "! /usr/lib/photon/photon-apple-root airdrop start nosuchwifi 2>/dev/null"
+check "photon-apple airdrop status is JSON" bash -c "photon-apple airdrop status --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"running\"] is False'"
+check "Control Center section file installed" python3 -c "import json; assert json.load(open('/usr/share/photon/control-center/sections/apple-devices.json'))['title']"
+
+echo "==> Apple symbols in KDE apps (D-25): KI18n loads qt_<LANGUAGE tag>.qm"
+check "symbol catalogues installed" test -s /usr/share/qt6/translations/qt_en_Psym.qm -a -s /usr/share/qt6/translations/qt_en_Pmac.qm
+pacman -S --noconfirm --needed ki18n qt6-base gcc >/dev/null 2>&1 || true
+q=$(mktemp -d)
+cat > "$q/t.cpp" <<'CPP'
+#include <QGuiApplication>
+#include <QKeySequence>
+#include <QLocale>
+#include <cstdio>
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    QCoreApplication::processEvents();
+    std::printf("uiLanguages=%s\n", qPrintable(QLocale::system().uiLanguages().join(QLatin1Char(','))));
+    for (const char *s : {"Ctrl+Shift+C", "Meta+Return", "Alt+Backspace", "Ctrl+Alt+Left"})
+        std::printf("%s => %s\n", s, qPrintable(QKeySequence(QString::fromLatin1(s)).toString(QKeySequence::NativeText)));
+}
+CPP
+# Linked against KF6I18n only for its startup function, as every KDE app is.
+if g++ -std=c++17 -fPIC "$q/t.cpp" -o "$q/t" -I/usr/include/qt6 -I/usr/include/qt6/QtCore -I/usr/include/qt6/QtGui \
+     -Wl,--no-as-needed -lKF6I18n -lQt6Gui -lQt6Core 2>"$q/cc.log"; then
+  for lang in en_US en_Psym:en_US en_Pmac:en_US en_Psym:sv_SE; do
+    QT_QPA_PLATFORM=offscreen LANG=en_US.UTF-8 LANGUAGE=$lang "$q/t" > "$q/out-${lang//:/-}" 2>/dev/null || true
+    sed "s/^/  [$lang] /" "$q/out-${lang//:/-}"
+  done
+  check "plain English keeps Ctrl+Shift+C" grep -qx 'Ctrl+Shift+C => Ctrl+Shift+C' "$q/out-en_US"
+  check "en_Psym shows ⌃ and ⇧, Meta as ⌘" bash -c "grep -q '^Ctrl+Shift+C => ⌃.⇧.C$' $q/out-en_Psym-en_US && grep -q '^Meta+Return => ⌘.↩$' $q/out-en_Psym-en_US"
+  check "en_Pmac shows Control as ⌘" grep -q '^Ctrl+Shift+C => ⌘.⇧.C$' "$q/out-en_Pmac-en_US"
+else
+  sed 's/^/  cc: /' "$q/cc.log" | head -n 20; fail "could not build the KI18n test program"
+fi
+h=$(mktemp -d)
+check "symbols on puts en_Psym first in Plasma's language list" bash -c "XDG_CONFIG_HOME=$h LANG=en_US.UTF-8 photon-apple symbols on >/dev/null && [[ \$(XDG_CONFIG_HOME=$h kreadconfig6 --file plasma-localerc --group Translations --key LANGUAGE) == en_Psym:en_US ]]"
+check "symbols off takes it out again" bash -c "XDG_CONFIG_HOME=$h LANG=en_US.UTF-8 photon-apple symbols off >/dev/null && [[ -z \$(XDG_CONFIG_HOME=$h kreadconfig6 --file plasma-localerc --group Translations --key LANGUAGE) ]]"
+check "symbols on keeps a non-English list untouched" bash -c "XDG_CONFIG_HOME=$h kwriteconfig6 --file plasma-localerc --group Translations --key LANGUAGE sv && XDG_CONFIG_HOME=$h photon-apple symbols on >/dev/null; [[ \$(XDG_CONFIG_HOME=$h kreadconfig6 --file plasma-localerc --group Translations --key LANGUAGE) == sv ]]"
 
 echo "==> Per-user migrations"
 id photon-ci >/dev/null 2>&1 || useradd -m photon-ci

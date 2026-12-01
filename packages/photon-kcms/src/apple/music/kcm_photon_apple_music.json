@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Apple Music",
+        "Description": "Listen to Apple Music with Cider",
+        "Icon": "applications-multimedia",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "Apple Music,Cider,music,streaming,iTunes",
+    "X-KDE-System-Settings-Parent-Category": "audio",
+    "X-KDE-Weight": 61,
+    "X-Photon-Section": "apple-devices",
+    "X-Photon-Order": 35
+}

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=iCloud
+Comment=Apple iCloud calendars and contacts. Use an app-specific password from account.apple.com.
+Type=Service
+Icon=folder-cloud
+X-DavGroupware-Provider=icloud
+X-DavGroupware-SupportedProtocols=CalDav,CardDav
+X-DavGroupware-ProviderUsesSSL=1
+X-DavGroupware-CalDavHost=caldav.icloud.com
+X-DavGroupware-CardDavHost=contacts.icloud.com

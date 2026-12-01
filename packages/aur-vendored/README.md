@@ -8,6 +8,8 @@ AUR packages (and app PKGBUILDs from their own repositories) the distro depends 
 | `limine-snapper-sync` | Adds snapper snapshots to the Limine boot menu and restores them (D-04) | <https://gitlab.com/Zesko/limine-snapper-sync> |
 | `gamescope-session-cachyos` | The Game Mode session (D-06). From CachyOS's package repository, not the AUR, and **modified**: see its `PKGBUILD` header and `photon.patch` | <https://github.com/CachyOS/gamescope-session> |
 | `uxplay` | AirPlay screen mirroring receiver (D-08). Not in the Arch repositories (checked 2026-11-29). **Modified**: epoch removed | <https://github.com/FDH2/UxPlay> |
+| `librepods` | AirPods features: battery, ear detection, noise control (D-25). Not in Arch or the AUR, so **written for Photon** from upstream's build notes | <https://github.com/librepods-org/librepods> |
+| `opendrop-rs` | AirDrop receiving over AWDL, experimental, only with a compatible Wi-Fi adapter (D-25). **Written for Photon**; built from `main` until upstream tags a release | <https://github.com/minios-linux/opendrop-rs> |
 | `proton-ge-custom-bin` | The system Proton (D-20): GE-Proton's release archive, installed where Steam and umu find it. **Modified**: see its `PKGBUILD` header | <https://github.com/GloriousEggroll/proton-ge-custom> |
 | `screening` | The system screenshot app, Roben's own (not in Arch or the AUR). Screening's own `linux/packaging/arch/PKGBUILD`, unmodified | <https://github.com/TheRoben-Dev/Screening> |
 | `zen-browser-bin` | The web browser (D-29): Zen's official release archive. Unmodified | <https://github.com/zen-browser/desktop> |

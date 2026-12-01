@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LibrePods
+GenericName=AirPods
+Comment=Battery, ear detection and noise control for AirPods
+Exec=librepods
+Icon=audio-headphones
+Categories=Settings;HardwareSettings;
+Keywords=AirPods;Apple;headphones;noise cancellation;transparency;
