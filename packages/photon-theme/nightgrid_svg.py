@@ -408,25 +408,48 @@ _SIZES = ["DesktopDefault=48", "DesktopSizes=16,22,32,48,64,128,256",
 _PLACES = ["[places/scalable]", "Size=64", "Context=Places", "Type=Scalable", "MinSize=16", "MaxSize=512", ""]
 
 
+# Everything but folders comes in two drawings: one for 25 pixels and up, one
+# for the small sizes of lists, menus and the panel. Each directory is listed
+# again at 2x and 3x (links to the same files) for scaled screens.
+_ICON_DIRS = (("apps", "Applications"), ("preferences", "Applications"), ("categories", "Categories"),
+              ("devices", "Devices"), ("mimetypes", "MimeTypes"), ("status", "Status"))
+
+
 def icon_theme(c):
-    """Every icon as {relative path: svg}, plus index.theme."""
-    files = {}
+    """Every icon as {relative path: svg or the name of the directory a link
+    points to}, plus index.theme."""
+    import nightgrid_icons          # it builds on this module
+    files, links = {}, {}
     for name, glyph in FOLDERS.items():
         files[f"places/scalable/{name}.svg"] = icon_folder(c, glyph)
-    files["places/scalable/user-trash.svg"] = icon_app(c, "trash")
-    files["places/scalable/user-trash-full.svg"] = icon_app(c, "trash", "magenta")
+    pairs = nightgrid_icons.icons(c)
+    elsewhere = {name for ctx, name in pairs if ctx != "apps"}
+    pairs["apps", "user-trash"] = (icon_app(c, "trash"), nightgrid_icons.bare("trash"))
+    pairs["apps", "user-trash-full"] = (icon_app(c, "trash", "magenta"), nightgrid_icons.bare("trash"))
     for glyph, names in APPS.items():
-        svg = icon_app(c, glyph, "magenta" if glyph in MARKED_APPS else None)
+        pair = (icon_app(c, glyph, "magenta" if glyph in MARKED_APPS else None), nightgrid_icons.bare(glyph))
         for name in names:
-            files[f"apps/scalable/{name}.svg"] = svg
+            if name not in elsewhere:
+                pairs["apps", name] = pair
+    for (ctx, name), (large, small) in pairs.items():
+        files[f"{ctx}/scalable/{name}.svg"] = large
+        files[f"{ctx}/small/{name}.svg"] = small
+    dirs, sections = ["places/scalable"], list(_PLACES)
+    for ctx, context in _ICON_DIRS:
+        for sub, size, low, high in (("scalable", 64, 25, 512), ("small", 22, 8, 24)):
+            for scale in (1, 2, 3):
+                d = f"{ctx}/{sub}" + (f"@{scale}x" if scale > 1 else "")
+                dirs.append(d)
+                sections += [f"[{d}]", f"Size={size}", f"Context={context}", "Type=Scalable",
+                             f"MinSize={low}", f"MaxSize={high}"] + ([f"Scale={scale}"] if scale > 1 else []) + [""]
+                if scale > 1:
+                    links[d] = sub
     _, shown, comment = FOLDER_STYLES["graphite"]
     files["index.theme"] = "\n".join([
         "[Icon Theme]", f"Name={shown}", f"Comment={comment}",
         "Inherits=breeze-dark,breeze,hicolor", "Example=folder", "FollowsColorScheme=true", *_SIZES,
-        "Directories=places/scalable,apps/scalable", "", *_PLACES,
-        "[apps/scalable]", "Size=64", "Context=Applications", "Type=Scalable", "MinSize=16", "MaxSize=512", "",
-    ])
-    return files
+        "Directories=" + ",".join(dirs), "", *sections])
+    return files, links
 
 
 def folder_themes(c):

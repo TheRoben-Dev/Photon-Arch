@@ -35,6 +35,19 @@ if [[ $phase == theme ]]; then
            /usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.kwin.aurorae.so; do
     [[ -e $f ]] || fail "missing $f"
   done
+  # The icon theme beyond folders, and the sound theme.
+  for f in apps/scalable/org.photon.Welcome.svg apps/small/systemsettings.svg preferences/scalable/preferences-desktop-color.svg \
+           devices/scalable/computer.svg mimetypes/scalable/text-plain.svg status/small/audio-volume-high.svg status/small@2x; do
+    [[ -e /usr/share/icons/Photon/$f ]] || fail "missing icon $f"
+  done
+  [[ -s /usr/share/icons/hicolor/scalable/apps/org.photon.Welcome.svg ]] || fail "Welcome has no icon outside the Photon icon theme"
+  [[ -s /usr/share/sounds/Photon/index.theme && -s /usr/share/sounds/Photon/stereo/dialog-information.wav ]] || fail "the Photon sound theme is missing"
+  [[ -d /usr/share/sounds/ocean ]] || fail "the sound theme Photon inherits (ocean) is missing"
+  sound=$(as_user kreadconfig6 --file kdeglobals --group Sounds --key Theme)
+  [[ $sound == Photon ]] || fail "the sound theme is '$sound', not Photon"
+  if command -v canberra-gtk-play >/dev/null; then
+    say "INFO theme: canberra-gtk-play dialog-information: $(as_user env CANBERRA_DRIVER=null canberra-gtk-play -i dialog-information 2>&1 | head -n1; echo "exit ${PIPESTATUS[0]}")"
+  fi
   icons=$(as_user kreadconfig6 --file kdeglobals --group Icons --key Theme)
   style=$(as_user kreadconfig6 --file plasmarc --group Theme --key name)
   deco=$(as_user kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)

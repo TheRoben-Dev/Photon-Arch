@@ -587,3 +587,17 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Open for Roben.** Idle Node does not lock the session (fast return was the requirement). No automatic entry after a time without input yet.
 
+### D-35 · Own icons and sounds everywhere
+
+**Asked (Roben, 2026-12-01):** "welcome doesnt have an icon, lots of system icons are still stock. i want everything to look & sound custom and suitable to Nightgrid".
+
+**How (Claude).** One glyph set (about 140 line glyphs on a 64 grid, straight edges, square caps) shown three ways: a black tile for applications, settings pages and dialogs; a graphite sheet for file types; the bare glyph for devices, the panel and every size up to 24 px. Names are mapped to glyphs by rule, so each of Breeze's names in a context is covered instead of a hand-picked few: 242 settings pages, 36 categories, 194 devices, 522 file types, 369 status names, about 110 applications. Red stays an accent: the tick on Photon's own apps and on the error dialog. Sounds are synthesised in Python at build time (no samples, so no licence question): one glassy voice in D minor pentatonic, a low thump for events with weight, a dry tick for the smallest; rising for arrival and success, falling for removal and failure. WAV, which libcanberra accepts next to Ogg.
+
+| What was checked | Result | How |
+|---|---|---|
+| Names the desktop asks for, and Breeze's names per context | Listed | `ci/probe.sh`, "Package facts" run of 2026-12-01 |
+| libcanberra reads `.wav` from a sound theme | Yes: suffixes `.disabled .oga .ogg .wav` | same run |
+| Stock sound theme and its names | `ocean`, 40-odd names, all present in Photon | same run |
+| Files installed, defaults set | Install test | `ci/vm/theme.sh` |
+
+**Not verified:** how any of it sounds (no audio in CI; Roben rates the samples), and the small icons on a scaled 4K screen. **Not replaced:** Breeze's 4,350 action icons (one-colour line glyphs that already follow the colour scheme), third-party application icons (Steam, Zen, Fluxer keep their own), and Plasma's applet artwork. Plasma 6 does not play a login sound unless the user turns that notification on.
