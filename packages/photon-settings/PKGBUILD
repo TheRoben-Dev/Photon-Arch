@@ -6,11 +6,11 @@ pkgdesc='Photon Orchestrator system defaults'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed')
+depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed' 'polkit')
 source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults'
         'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'photon-ssh' 'photon-ssh-firewall.service'
-        'sshd-photon.conf' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'sshd-photon.conf' '50-photon-firewalld-read.rules' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -31,6 +31,10 @@ package() {
   install -Dm755 photon-ssh "$pkgdir/usr/bin/photon-ssh"
   install -Dm644 sshd-photon.conf "$pkgdir/etc/ssh/sshd_config.d/10-photon.conf"
   install -Dm644 photon-ssh-firewall.service "$pkgdir/usr/lib/systemd/system/photon-ssh-firewall.service"
+  # Reading firewalld's state needs no password for wheel at the computer;
+  # changes still ask. Directory owner and mode as the polkit package has them.
+  install -d -o root -g 102 -m 750 "$pkgdir/usr/share/polkit-1/rules.d"
+  install -m644 50-photon-firewalld-read.rules "$pkgdir/usr/share/polkit-1/rules.d/50-photon-firewalld-read.rules"
   # Boot marker for the automated VM tests. Inert outside a VM, and on an
   # installed system unless the VM passes the credential "photon.smoke".
   install -Dm755 photon-smoke "$pkgdir/usr/lib/photon/photon-smoke"

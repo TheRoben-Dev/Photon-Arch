@@ -43,9 +43,11 @@ cmd_status() {
   local n=0 f=${HOME:-/nonexistent}/.ssh/authorized_keys
   [[ -r $f ]] && n=$(grep -c -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$f")
   printf 'keys:       %s for %s\n' "$n" "$(id -un)"
-  # Asking firewalld needs polkit's "info" right, which prompts for a password
-  # on Arch's policy; Control Center runs this every 30 s, so only root asks it.
-  if [[ $EUID -eq 0 ]] && command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+  # Asking firewalld needs polkit's "info" right. Photon grants it without a
+  # password to wheel at the computer (50-photon-firewalld-read.rules); anyone
+  # else would get a prompt every time Control Center refreshes, so they get
+  # the recorded state instead.
+  if { [[ $EUID -eq 0 ]] || id -nG | grep -qw wheel; } && command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
     printf 'firewall:   home network %s, other networks %s\n' \
       "$(firewall-cmd --zone=home --query-service=ssh 2>/dev/null || echo no)" \
       "$(firewall-cmd --zone=public --query-service=ssh 2>/dev/null || echo no)"
