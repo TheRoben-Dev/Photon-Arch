@@ -196,10 +196,11 @@ for spec in theme:theme.sh files:theme.sh launcher:theme.sh gtk:theme.sh apps:ap
       echo "    $(basename "$f" .ppm): $(python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | cut -c1-200)"
     done
     # Keep one as a picture: the first frame that is nearly all bg-0 with
-    # magenta in it (the boot menu has magenta too, on a wallpaper).
+    # some white in it (the name). The active segment pulses, so its colour
+    # is not in every frame.
     for f in "$out"/splash-*.ppm; do
       [[ -s $f ]] || continue
-      if python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | grep -q ' bg-0=9[5-9]\..*magenta=0\.0*[1-9]'; then
+      if python3 "$here/check-theme.py" "$f" "$here/../packages/photon-theme/tokens.json" 2>/dev/null | head -n1 | grep -q ' bg-0=9[5-9]\..*text-0=0\.0*[1-9]'; then
         if command -v magick >/dev/null; then magick "$f" "$out/splash.png" 2>/dev/null || true
         elif command -v convert >/dev/null; then convert "$f" "$out/splash.png" 2>/dev/null || true
         else python3 - "$f" "$out/splash.png" <<'PY' || true
