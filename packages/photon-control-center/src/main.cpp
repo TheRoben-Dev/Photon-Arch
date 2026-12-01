@@ -6,6 +6,8 @@
 #include "catalog.h"
 #include "window.h"
 
+#include <QElapsedTimer>
+#include <QTextStream>
 #include <KCModule>
 #include <KCModuleLoader>
 #include <KDBusService>
@@ -58,8 +60,9 @@ int check(const Catalog &catalog, const QStringList &only)
             out << "ok " << p.id << '\n';
         }
         out.flush();
-        delete kcm;
+        // The widget first: a QML page's widget reads its module (see Window::dropPage).
         delete host;
+        delete kcm;
     }
     out << failed << " page(s) failed\n";
     return failed ? 1 : 0;
@@ -81,6 +84,7 @@ int main(int argc, char **argv)
     parser.addHelpOption();
     parser.addOption({u"list"_s, i18n("Print every page with its section and exit.")});
     parser.addOption({u"check"_s, i18n("Load every page (or the given ones) and report the ones that fail.")});
+    parser.addOption({u"cycle"_s, i18n("Open every page (or the given ones) in the window one after another, twice, then exit. A test.")});
     parser.addPositionalArgument(u"page"_s, i18n("A page (for example kcm_photon_airplay) or a section (for example updates)."), u"[page]"_s);
     parser.process(app);
 
@@ -94,11 +98,37 @@ int main(int argc, char **argv)
         return check(catalog, parser.positionalArguments());
     }
 
-    // One window per session: a second start hands its page to the first.
-    KDBusService service(KDBusService::Unique);
-
     Window window(&catalog);
     const QStringList args = parser.positionalArguments();
+    if (parser.isSet(u"cycle"_s)) {
+        // Switches pages the way clicks do, with the event loop running in
+        // between, so a page that is dropped is really deleted.
+        QStringList ids = args;
+        if (ids.isEmpty()) {
+            for (const CcPage &p : catalog.pages()) {
+                ids << p.id;
+            }
+        }
+        const QStringList once = ids;
+        ids << once << u"overview"_s;
+        window.show();
+        QTextStream out(stdout);
+        for (const QString &id : std::as_const(ids)) {
+            window.open(id);
+            QElapsedTimer t;
+            t.start();
+            while (t.elapsed() < 300) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+            }
+            out << "opened " << id << '\n';
+            out.flush();
+        }
+        out << "cycle done\n";
+        return 0;
+    }
+
+    // One window per session: a second start hands its page to the first.
+    KDBusService service(KDBusService::Unique);
     if (!args.isEmpty()) {
         window.open(args.first());
     }
