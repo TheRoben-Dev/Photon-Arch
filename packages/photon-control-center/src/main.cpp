@@ -60,9 +60,9 @@ int check(const Catalog &catalog, const QStringList &only)
             out << "ok " << p.id << '\n';
         }
         out.flush();
-        // The widget first: a QML page's widget reads its module (see Window::dropPage).
-        delete host;
+        // Module, then its widget at once (see Window::dropPage).
         delete kcm;
+        delete host;
     }
     out << failed << " page(s) failed\n";
     return failed ? 1 : 0;

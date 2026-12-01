@@ -111,29 +111,27 @@ Window::Window(Catalog *catalog, QWidget *parent)
 
 Window::~Window()
 {
-    delete m_scroll;
-    delete m_module.data();
+    dropPage();
 }
 
-// Drop the page that was open. The page's widget must go before its module:
-// a QML page's widget asks its module for its size, and KCModule does not
-// delete its widget. Deleting the module first left the widget (in a scroll
-// area waiting for deleteLater) pointing at freed memory, and the next layout
-// pass crashed in KCMUtils (Roben, 2026-12-01: "Users", AirPlay and others).
+// Drop the page that was open: module first, then its widget, both now.
+// The order is forced both ways. A QML module deletes its page (mainUi),
+// which lives inside the widget's QML scene, so the widget must still exist
+// then. And the widget asks its module for its size, so it must not outlive
+// the module into another layout pass: it used to wait for deleteLater
+// while the next page was laid out, and that crashed in KCMUtils (Roben,
+// 2026-12-01: "Users", AirPlay and others). Hidden and out of the layout
+// first, so nothing lays it out in between.
 void Window::dropPage()
 {
     if (m_scroll) {
         m_scroll->hide();
         m_pageHost->layout()->removeWidget(m_scroll);
-        // Later, not now: this can run from a click inside the page itself.
-        // Both are deleted in this order when control returns to the loop.
-        m_scroll->deleteLater();
-        m_scroll = nullptr;
     }
-    if (m_module) {
-        m_module->deleteLater();
-        m_module = nullptr;
-    }
+    delete m_module.data();
+    m_module = nullptr;
+    delete m_scroll;
+    m_scroll = nullptr;
 }
 
 QQuickWidget *Window::makeQuick(const QString &qml)
