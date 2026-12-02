@@ -10,20 +10,26 @@
 # set in /etc/conf.d/wireless-regdom (wireless-regdb's file, which its udev
 # rule applies whenever cfg80211 loads). To choose another country, set
 # WIRELESS_REGDOM there yourself; this never overwrites one.
-set -euo pipefail
+set -u
 conf=${PHOTON_REGDOM_CONF:-/etc/conf.d/wireless-regdom}
 tz=${PHOTON_REGDOM_LOCALTIME:-/etc/localtime}
 tab=${PHOTON_REGDOM_ZONETAB:-/usr/share/zoneinfo/zone.tab}
+log() { echo "photon-wifi-region: $*"; }
 
-grep -Eq '^[[:space:]]*WIRELESS_REGDOM="?[A-Z]{2}' "$conf" 2>/dev/null && exit 0
+# A boot without a country to set is not a failure: say why and stop.
+if grep -Eq '^[[:space:]]*WIRELESS_REGDOM="?[A-Z]{2}' "$conf" 2>/dev/null; then exit 0; fi
 # One level only: the name chosen at install (Europe/Stockholm), not the zone
 # tzdata links it to (Europe/Berlin).
-zone=$(readlink "$tz" 2>/dev/null | sed -n 's|.*/zoneinfo/||p')
-[[ -n $zone ]] || exit 0
+target=$(readlink "$tz" 2>/dev/null) || { log "$tz is not a link to a zone; nothing to do"; exit 0; }
+zone=${target#*/zoneinfo/}
+[[ $zone != "$target" && -n $zone ]] || { log "cannot tell the zone from $target"; exit 0; }
 # zone.tab: country code, coordinates, zone name.
-cc=$(awk -F'\t' -v z="$zone" '$3 == z { print $1; exit }' "$tab" 2>/dev/null)
-[[ $cc =~ ^[A-Z]{2}$ ]] || exit 0
-mkdir -p "$(dirname "$conf")"
-echo "WIRELESS_REGDOM=\"$cc\"   # set by photon-wifi-region from the time zone $zone" >> "$conf"
-command -v iw >/dev/null && iw reg set "$cc" 2>/dev/null || true
-echo "Wi-Fi country set to $cc (time zone $zone)"
+cc=$(awk -F'\t' -v z="$zone" '$3 == z { print $1; exit }' "$tab" 2>/dev/null) || cc=
+[[ $cc =~ ^[A-Z]{2}$ ]] || { log "no country for the time zone $zone"; exit 0; }
+mkdir -p "$(dirname "$conf")" || { log "cannot create $(dirname "$conf")"; exit 0; }
+if ! echo "WIRELESS_REGDOM=\"$cc\"   # set by photon-wifi-region from the time zone $zone" >> "$conf"; then
+  log "cannot write $conf"; exit 0
+fi
+if command -v iw >/dev/null; then iw reg set "$cc" 2>/dev/null || true; fi
+log "Wi-Fi country set to $cc (time zone $zone)"
+exit 0
