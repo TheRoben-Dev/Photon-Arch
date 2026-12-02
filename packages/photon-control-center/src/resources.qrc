@@ -3,6 +3,5 @@
   <qresource prefix="/cc">
     <file>qml/Sidebar.qml</file>
     <file>qml/Overview.qml</file>
-    <file>qml/Tile.qml</file>
   </qresource>
 </RCC>
