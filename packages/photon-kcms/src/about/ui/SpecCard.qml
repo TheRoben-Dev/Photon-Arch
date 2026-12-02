@@ -37,7 +37,11 @@ Item {
     readonly property bool holo: tier !== "common"
     readonly property bool prism: tier === "prism" || tier === "ultra"
     readonly property bool ultra: tier === "ultra"
-    readonly property real light: pointer >= 0 ? pointer : 0.5 + 0.42 * Math.sin(time * 0.45)
+    // Like the logo, every motion here repeats in exactly `cycle` seconds,
+    // which is what makes the exported GIF loop seamlessly.
+    readonly property real cycle: 8
+    readonly property real w: 2 * Math.PI / cycle
+    readonly property real light: pointer >= 0 ? pointer : 0.5 + 0.42 * Math.sin(time * w)
     readonly property string mark: ({ common: "●", holo: "◆", prism: "★", ultra: "★★" })[tier] || "●"
     readonly property string rarityName: ({ common: i18n("Common"), holo: i18n("Holo"), prism: i18n("Prism holo"), ultra: i18n("Ultra rare") })[tier] || ""
 
@@ -412,7 +416,7 @@ Item {
                 readonly property real phase: index * 2.39
                 x: 30 + ((index * 137) % 400)
                 y: 30 + ((index * 241) % 580)
-                opacity: Math.max(0, Math.sin(card.time * 1.3 + phase)) ** 6
+                opacity: Math.max(0, Math.sin(card.time * 2 * card.w + phase)) ** 6
                 Rectangle { x: -5; y: -0.5; width: 10; height: 1; color: "white" }
                 Rectangle { x: -0.5; y: -5; width: 1; height: 10; color: "white" }
                 Rectangle { x: -1; y: -1; width: 2; height: 2; color: "white" }
@@ -425,7 +429,7 @@ Item {
         id: edge
         anchors.fill: parent
         visible: card.ultra
-        property real progress: (card.time * 0.12) % 1
+        property real progress: (card.time / card.cycle) % 1
         onProgressChanged: if (visible) requestPaint()
         onPaint: {
             const g = getContext("2d")

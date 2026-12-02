@@ -14,7 +14,7 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami' 'systemsettings'
          'photon-ui' 'photon-airplay' 'photon-apple' 'libpulse' 'gcc-libs' 'glibc'
-         'python' 'hwdata' 'util-linux')
+         'python' 'hwdata' 'util-linux' 'ffmpeg')
 optdepends=('photon-control-center: photon-update, for the Updates page'
             'photon-settings: photon-ssh, for the Remote access page'
             'photon-gamemode: the Game Mode page'

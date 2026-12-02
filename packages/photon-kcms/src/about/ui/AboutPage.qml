@@ -19,6 +19,38 @@ Item {
     property string reportText: ""
     property string saved: ""
 
+    // GIF export: one full animation cycle, frame by frame at fixed times,
+    // so the last frame leads straight back into the first.
+    readonly property int gifFps: 20
+    readonly property real gifStart: 2.0          // the logo has decoded by then
+    property bool exporting: false
+    property int exportFrame: 0
+    property string exportDir: ""
+    property string exportOut: ""
+    readonly property int gifFrames: Math.round(cardItem.cycle * gifFps)
+    readonly property real exportTime: gifStart + exportFrame / gifFps
+
+    function picturesDir() {
+        return StandardPaths.writableLocation(StandardPaths.PicturesLocation).toString().replace("file://", "")
+    }
+    function exportGif() {
+        if (exporting || !s) return
+        exportDir = StandardPaths.writableLocation(StandardPaths.CacheLocation).toString().replace("file://", "") + "/photon-card-frames"
+        exportOut = picturesDir() + "/" + (sys.host || "photon") + "-card.gif"
+        exportFrame = 0
+        exporting = true
+        kcm.run("gif-dir", ["mkdir", "-p", exportDir])       // continues in onFinished
+    }
+    function grabFrame() {
+        // The grab renders the card with exportTime already applied
+        cardItem.grabToImage(r => {
+            const name = exportDir + "/f" + ("00" + exportFrame).slice(-3) + ".png"
+            if (!r.saveToFile(name)) { exporting = false; saved = i18n("Couldn't write the frames"); savedTimer.restart(); return }
+            if (exportFrame + 1 < gifFrames) { exportFrame++; grabFrame() }
+            else kcm.run("gif", ["photon-card-gif", exportDir, exportOut, String(gifFps)])
+        })
+    }
+
     implicitHeight: layout.implicitHeight
 
     function out(key) { const r = kcm.results[key]; return r && r.ok ? r.out.trim() : "" }
@@ -36,6 +68,12 @@ Item {
                 page.channel = page.out("channel")
             } else if (key === "report") {
                 page.reportText = page.out("report")
+            } else if (key === "gif-dir") {
+                if (ok) page.grabFrame(); else page.exporting = false
+            } else if (key === "gif") {
+                page.exporting = false
+                page.saved = ok ? i18n("GIF saved to Pictures") : i18n("GIF export failed")
+                savedTimer.restart()
             }
         }
     }
@@ -127,16 +165,27 @@ Item {
             subtitle: page.s ? i18n("%1 %2, on the %3 channel.", page.sys.name, page.sys.version, page.channel || "?")
                              : i18n("Reading the hardware…")
             trailing: [
+                Text {
+                    text: page.saved
+                    visible: page.saved.length > 0
+                    color: P.Tokens.text_1
+                    font.pixelSize: P.Tokens.fsSm
+                    Timer { id: savedTimer; interval: 4000; onTriggered: page.saved = "" }
+                },
                 P.PhotonButton {
-                    text: page.saved ? i18n("Saved to Pictures") : i18n("Save card")
-                    enabled: page.s !== null
+                    text: i18n("Save image")
+                    enabled: page.s !== null && !page.exporting
                     onClicked: {
-                        const dir = StandardPaths.writableLocation(StandardPaths.PicturesLocation).toString().replace("file://", "")
-                        const file = dir + "/" + (page.sys.host || "photon") + "-card.png"
-                        cardItem.grabToImage(r => { if (r.saveToFile(file)) { page.saved = file; savedTimer.restart() } },
+                        const file = page.picturesDir() + "/" + (page.sys.host || "photon") + "-card.png"
+                        cardItem.grabToImage(r => { page.saved = r.saveToFile(file) ? i18n("Image saved to Pictures") : i18n("Couldn't save the image"); savedTimer.restart() },
                                              Qt.size(cardItem.width * 2, cardItem.height * 2))
                     }
-                    Timer { id: savedTimer; interval: 3000; onTriggered: page.saved = "" }
+                },
+                P.PhotonButton {
+                    text: page.exporting ? (page.exportFrame + 1 < page.gifFrames ? i18n("Recording %1%", Math.round(page.exportFrame * 100 / page.gifFrames)) : i18n("Encoding…"))
+                                         : i18n("Save GIF")
+                    enabled: page.s !== null && !page.exporting && kcm.have("photon-card-gif")
+                    onClicked: page.exportGif()
                 },
                 P.PhotonButton {
                     text: copied.running ? i18n("Copied") : i18n("Copy report")
@@ -176,8 +225,8 @@ Item {
                     id: holder
                     Layout.preferredWidth: 460
                     Layout.preferredHeight: 644
-                    readonly property real tiltX: hover.containsMouse ? (hover.mouseY / height - 0.5) * -7 : 0
-                    readonly property real tiltY: hover.containsMouse ? (hover.mouseX / width - 0.5) * 9 : 0
+                    readonly property real tiltX: hover.containsMouse && !page.exporting ? (hover.mouseY / height - 0.5) * -7 : 0
+                    readonly property real tiltY: hover.containsMouse && !page.exporting ? (hover.mouseX / width - 0.5) * 9 : 0
 
                     SpecCard {
                         id: cardItem
@@ -197,8 +246,8 @@ Item {
                                 + (page.channel ? " · " + page.channel.toUpperCase() : "")
                         header: (page.sys.user || "you") + "@" + (page.sys.host || "photon")
                         info: page.info
-                        time: page.clock
-                        pointer: hover.containsMouse ? hover.mouseX / width : -1
+                        time: page.exporting ? page.exportTime : page.clock
+                        pointer: hover.containsMouse && !page.exporting ? hover.mouseX / width : -1
                         transform: [
                             Rotation { origin.x: 230; origin.y: 322; axis { x: 1; y: 0; z: 0 } angle: holder.tiltX
                                        Behavior on angle { NumberAnimation { duration: 180 } } },

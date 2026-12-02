@@ -20,6 +20,10 @@ Item {
     property color dim: P.Tokens.text_1
     property color lit: P.Tokens.text_0
     property color accent: P.Tokens.secondary
+    // Every motion repeats in exactly `cycle` seconds (once the logo has
+    // decoded), so a GIF of one cycle loops without a seam.
+    readonly property real cycle: 8
+    readonly property real w: 2 * Math.PI / cycle
 
     readonly property var art: [
         "            .-+#@@@@#+-.",
@@ -78,8 +82,8 @@ Item {
 
     // One row as styled text, runs of one colour grouped.
     function rowText(r, t) {
-        const head = (t * 1.7) % (Math.PI * 2) - Math.PI
-        const breath = 0.35 + 0.35 * Math.sin(t * 1.9)
+        const head = (t * 2 * w) % (Math.PI * 2) - Math.PI           // two laps a cycle
+        const breath = 0.35 + 0.35 * Math.sin(t * 2 * w)
         let html = "", run = "", runColor = ""
         const flush = () => { if (run) html += "<font color=\"" + runColor + "\">" + run + "</font>"; run = "" }
         for (let c = 0; c < cols; c++) {
@@ -197,7 +201,7 @@ Item {
                 // the cursor
                 width: root.fontSize * 0.7; height: root.fontSize * 1.1
                 color: root.lit
-                visible: Math.floor(root.time * 1.6) % 2 === 0
+                visible: Math.floor(root.time * 12 / root.cycle) % 2 === 0   // six blinks a cycle
                 x: 4
             }
         }
