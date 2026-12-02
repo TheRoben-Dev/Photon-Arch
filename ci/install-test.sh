@@ -159,13 +159,9 @@ wait_for "$out/boot-serial.log" 'PHOTON_SMOKE_DONE' 'PHOTON_SMOKE_FAIL_END' "${B
 boot_took=$took
 [[ $result == ok ]] && sleep 20
 shot boot.png
-# Switch it off like a person would (the power button), not by pulling the
-# plug: a kill here once left files written at first boot empty (D-39).
-if [[ $result == ok ]]; then
-  echo system_powerdown | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true
-  for _ in $(seq 45); do kill -0 "$qpid" 2>/dev/null || break; sleep 2; done
-  kill -0 "$qpid" 2>/dev/null && echo "    the VM did not power off by itself within 90s; stopping it"
-fi
+# Stopping the VM here is a power cut, about 20 seconds after the desktop
+# came up, and it is meant to be one: what the first boot wrote has to
+# survive it (D-39). The power button is no use here; Plasma takes it and asks.
 stop_vm
 [[ $result == ok ]] || { finish first-boot "$out/boot-serial.log"; exit 1; }
 
