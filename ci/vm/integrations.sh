@@ -230,7 +230,7 @@ say "INFO integrations: wallet service: ksecretd isOpen: $(as_user timeout 10 bu
 say "INFO integrations: photon-wallet: $(as_user photon-wallet status 2>&1 | tr '\n' '|' | cut -c1-200) ; unit: $(as_user systemctl --user is-active photon-wallet.service 2>&1) ; log: $(journalctl -b --no-pager -o cat _UID="$(id -u "$user")" -g 'photon-wallet' 2>/dev/null | tail -n 4 | tr '\n' '|' | cut -c1-300)"
 home=$(getent passwd "$user" | cut -d: -f6)
 if [[ -s $home/.local/share/photon/wallet.password ]]; then
-  as_user photon-wallet forget > /dev/null 2>&1
+  as_user timeout 20 photon-wallet forget > /dev/null 2>&1
   say "INFO integrations: photon-wallet remember: $(as_user timeout 40 photon-wallet remember --password-stdin < "$home/.local/share/photon/wallet.password" 2>&1 | tr '\n' '|' | cut -c1-200) ; then: $(as_user photon-wallet status 2>&1 | tr '\n' '|' | cut -c1-200)"
   say "INFO integrations: photon-wallet wrong password: $(echo nope | as_user timeout 40 photon-wallet remember --password-stdin 2>&1 | tr '\n' '|' | cut -c1-200)"
 fi

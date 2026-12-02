@@ -14,6 +14,7 @@ ci/probe.sh), so nothing in these contexts falls through to a stock picture.
 Breeze's action icons (4350 one-colour line glyphs for menus and toolbars)
 are left as they are: they already take the scheme's text colour.
 """
+import json
 import pathlib
 import re
 
@@ -283,7 +284,7 @@ APP_ICONS = {
     "bug": ["tools-report-bug", "drkonqi", "org.kde.drkonqi"], "heart": ["help-donate"], "book": ["help-contents", "help-browser", "khelpcenter", "org.kde.khelpcenter"],
     "info": ["help-about", "hwinfo", "ktip", "kinfocenter", "org.kde.kinfocenter", "dialog-information"],
     "exe": ["system-run", "application-x-executable"], "logout": ["system-log-out"], "lock": ["system-lock-screen"],
-    "user": ["system-user-prompt", "system-users", "user-identity"], "power": ["system-shutdown", "system-reboot", "system-suspend", "system-suspend-hibernate"],
+    "user": ["system-user-prompt", "system-users", "user-identity"], "power": ["system-shutdown"], "update": ["system-reboot"], "moon": ["system-suspend", "system-suspend-hibernate"],
     "share": ["document-share", "knetattach"], "server": ["network-server"], "calendar": ["office-calendar", "korganizer", "org.kde.korganizer"],
     "clock": ["chronometer", "kclock", "org.kde.kclock", "ktimer", "preferences-system-time"],
     "printer": ["printer", "print-manager", "document-print"], "pictures": ["lighttable", "applications-graphics"],
@@ -293,7 +294,12 @@ APP_ICONS = {
     "keyboard": ["input-keyboard-virtual", "input-keyboard"], "check": ["tools-check-spelling"], "question": ["unknown"],
     "folder": ["org.kde.plasma.folder"], "cast": ["org.photon.AirPlay"], "mesh": ["photon-tailscale", "tailscale"], "games": ["org.photon.GameMode"],
     "install": ["org.photon.Installer"], "window": ["org.photon.WinApps"],
+    # Photon Launcher's own controls (launcher/org.photon.launcher).
+    "pin": ["photon-launcher-pinned"], "search": ["photon-launcher-search"], "home": ["photon-launcher-home"],
 }
+APP_ICONS["clock"].append("photon-launcher-recent")
+APP_ICONS["grid"].append("photon-launcher-all")
+APP_ICONS["games"].append("photon-launcher-gamemode")
 BATTERY_ALIASES = {"battery-empty": 0, "battery-caution": 10, "battery-low": 20, "battery-good": 60,
                    "battery-full": 100, "battery-missing": 0, "battery": 100}
 
@@ -347,6 +353,10 @@ def icons(c):
             out["status", name] = (battery(int(m.group(1)), bool(m.group(2))),) * 2
         elif base in BATTERY_ALIASES and not name.startswith("battery-profile") and name != "battery-ups":
             out["status", name] = (battery(BATTERY_ALIASES[base], "charging" in name),) * 2
+    for mark in brand_marks().values():
+        pair = brand(c, mark)
+        for name in mark["names"]:
+            out["apps", name] = pair
     for key, group in APP_ICONS.items():
         glyph, mark = key.rstrip("*"), ("magenta" if key.endswith("*") else None)
         for name in group:
@@ -358,3 +368,48 @@ def hicolor(c):
     """Photon's own applications for any other icon theme: {name: svg}."""
     return {name: icon_app(c, key.rstrip("*"), "magenta" if key.endswith("*") else None)
             for key, group in APP_ICONS.items() for name in group if name.startswith("org.photon.")}
+
+
+# --- Outside apps in their own colours ------------------------------------------
+# Roben, 2026-12-02: "add icons for as many common apps as possible, but
+# maintain their color and identity for easy recognition". Each app's own mark
+# (brand-icons.json, from Simple Icons via make-brand-icons.py) in its brand
+# colour on the Nightgrid tile. A colour too dark to read on the tile is
+# lightened until it reads; black marks are drawn white.
+
+def _luma(h):
+    r, g, b = (int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    lin = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (r, g, b)]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def readable(color, ground, text):
+    """`color`, lightened towards `text` until it has 3:1 contrast on `ground`."""
+    def contrast(a, b):
+        la, lb = sorted((_luma(a), _luma(b)), reverse=True)
+        return (la + 0.05) / (lb + 0.05)
+    if _luma(color) < 0.012:          # black marks (Steam, JetBrains, Notion...)
+        return text
+    out, t = color, 0.0
+    while contrast(out, ground) < 3.0 and t < 1.0:
+        t += 0.05
+        out = _blend(color, "#FFFFFF", t)
+    return out
+
+
+def brand_marks():
+    path = pathlib.Path(__file__).parent / "brand-icons.json"
+    return json.loads(path.read_text())["icons"] if path.exists() else {}
+
+
+def brand(c, mark):
+    """(tile, small): the mark in its colour on the tile; bare below 25 px."""
+    ground = _blend(c["bg-2"], c["text-1"], 0.08)
+    col = readable(mark["hex"], ground, c["text-0"])
+    edge = _blend(c["line"], c["text-1"], 0.60)
+    tile = "M16,5 H59 V48 L48,59 H5 V16 Z"
+    shape = f'<path d="{mark["path"]}" fill="{col}" transform="translate({{x}},{{y}}) scale({{k}})"/>'
+    big = _svg(64, 64, [f'<path d="{tile}" fill="{ground}"/>', _stroke(tile, edge, 2),
+                        shape.format(x=17, y=17, k=1.25)])
+    small = _svg(64, 64, [shape.format(x=5, y=5, k=54 / 24)])
+    return big, small

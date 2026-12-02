@@ -1,6 +1,7 @@
 {
   "policies": {
     "DisableAppUpdate": true,
-    "DefaultSerialGuardSetting": 3
+    "DefaultSerialGuardSetting": 3,
+    "DontCheckDefaultBrowser": true
   }
 }

@@ -2,4 +2,4 @@ source: https://aur.archlinux.org/packages/zen-browser-bin
 aur_commit: 5c3a0873b226dbeff1d3603a0e646c4fddef8bf9
 aur_commit_date: 2026-11-29
 vendored: 2026-11-30
-modified: no
+modified: yes (policies.json: DontCheckDefaultBrowser, see the PKGBUILD header)
