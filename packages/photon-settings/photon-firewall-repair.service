@@ -1,0 +1,9 @@
+[Unit]
+Description=Put the Photon firewall rules back after a repair
+After=firewalld.service
+Before=photon-airplay-firewall.service photon-ssh-firewall.service
+ConditionPathExists=/var/lib/photon/firewall-repair
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/photon/photon-firewall-heal reapply

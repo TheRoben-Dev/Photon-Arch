@@ -322,6 +322,10 @@ cmd_firewall() {
   [[ -e $mark && ${1:-} != --force ]] && exit 0
   command -v firewall-cmd >/dev/null || exit 0
   firewall-cmd --state >/dev/null 2>&1 || die 'firewalld is not running; will retry at the next boot'
+  # One writer at a time: firewalld rewrites a zone file in place, and two
+  # of Photon's first-boot steps changing the home zone at once left an
+  # empty home.xml, after which firewalld could not start (D-39).
+  exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
   # The first version of this step accepted every private source address.
   for src in "${old_sources[@]}"; do
     fam=ipv4; [[ $src == *:* ]] && fam=ipv6
@@ -330,6 +334,8 @@ cmd_firewall() {
   firewall-cmd --permanent --zone=home --add-service=photon-airplay >/dev/null \
     || die 'could not add AirPlay to the home zone'
   firewall-cmd --reload >/dev/null
+  flock -u 9
+  firewall-cmd --state >/dev/null 2>&1 || die 'firewalld stopped working after the change; will retry at the next boot'
   local dev
   while read -r uuid dev; do
     [[ -n $uuid ]] || continue

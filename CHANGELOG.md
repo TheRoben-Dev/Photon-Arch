@@ -4,6 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Firewall (2026-12-02)
+
+- Fix: the firewall could be left broken after the first boot (D-39). Two first-boot steps (AirPlay and SSH) changed the home zone at the same moment and left an empty `home.xml`, which firewalld refuses to load. They now take turns (one lock for every Photon tool that changes the firewall), write "done" only when the firewall still works, and `photon-firewall-heal` removes an empty zone file before firewalld starts and puts Photon's rules back after it, so a computer already hit repairs itself at the next boot. Found by the install test.
+
 ### App updates (2026-12-01)
 
 - Every app Photon builds from someone else's release now updates on its own (Roben): every six hours `.github/workflows/updates.yml` compares Nightgrid, Lightcone, Luma ModMan, Savefile, Scanline, Screening, Sidra, OpenLogi, Zen, Decky Loader, GE-Proton, UxPlay, LibrePods and Fluxer with their upstream releases (`ci/check-updates.sh`), raises the ones that are behind, test-builds them and commits the ones that build, which publishes them to dev. Gamescope's session, the two Limine tools and opendrop-rs carry Photon's patches or a commit pin, so they are reported, not raised. A failed build, an unreadable upstream or a package that needs a person goes into one issue. Replaces the daily pin check (`pins.yml`), which only reported.

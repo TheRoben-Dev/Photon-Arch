@@ -645,3 +645,18 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 **Decided (Roben, decision card):** add a classic mode as a setting, off by default. `AIRPLAY_AUDIO_MODE=classic` ("Classic AirPlay" on the AirPlay page) runs `shairport-sync-classic`, a classic-only build of the same version (new package, written for Photon), with a patch that sets MPRIS `Position` and `Rate` from the progress metadata and emits `Seeked`. It gives up AirPlay 2 grouping with HomePods, the Home app and buffered lossless audio.
 
 **Not verified:** all of it on Roben's iPhone (needs the hardware).
+
+### D-39 · One firewall writer at a time, and a repair for an unreadable zone
+
+**Seen (install test, run on a4eecff, 2026-12-01):** firewalld in its failed state with `ERROR: INVALID_ZONE: not a valid zone file: no element found`; `/etc/firewalld/zones/home.xml` was 0 bytes, written at first boot. Every later boot would have had no working firewall, and both first-boot marks were already written, so nothing would have tried again.
+
+**Most likely cause (not reproduced on purpose):** `photon-airplay-firewall.service` and `photon-ssh-firewall.service` both start after firewalld at first boot with no order between them, and both change the permanent home zone and reload. Two changes at once to a file firewalld rewrites in place.
+
+**Decided.**
+- Everything of Photon's that changes the permanent firewall (`photon-airplay firewall`, `photon-ssh firewall`, `photon-apple-root ipad-firewall`) takes the lock `/run/photon-firewall.lock` around its changes and the reload.
+- A first-boot step writes its mark only when firewalld still runs after the reload (and, for SSH, the rule is really there).
+- `photon-firewall-heal.service` runs before firewalld each time it starts and removes `.xml` files of size zero under `/etc/firewalld`; firewalld then uses its own default for that zone. Only empty files: a file with content is the user's, readable or not. `photon-firewall-repair.service` then puts back the rules whose first-boot step had already run. It marks no network as home: that lives in NetworkManager and is not lost.
+
+**Limit:** the iPad display's port is not put back by the repair; it returns the next time the iPad display is switched on. Rules a user added to the lost zone by hand are gone with the file (there was nothing left in it to keep).
+
+**Verified:** the install test empties `home.xml`, starts firewalld and checks that it runs, that AirPlay and SSH are back in the home zone, SSH stays out of public and the network is in the home zone again (`ci/vm/airplay.sh`).

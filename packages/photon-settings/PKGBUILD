@@ -6,11 +6,12 @@ pkgdesc='Photon Orchestrator system defaults'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed' 'polkit')
+depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed' 'polkit' 'findutils' 'coreutils')
 source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults'
         'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'photon-ssh' 'photon-ssh-firewall.service'
-        'sshd-photon.conf' '50-photon-firewalld-read.rules' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'sshd-photon.conf' '50-photon-firewalld-read.rules' 'photon-firewall-heal'
+        'photon-firewall-heal.service' 'photon-firewall-repair.service' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -35,6 +36,15 @@ package() {
   # changes still ask. Directory owner and mode as the polkit package has them.
   install -d -o root -g 102 -m 750 "$pkgdir/usr/share/polkit-1/rules.d"
   install -m644 50-photon-firewalld-read.rules "$pkgdir/usr/share/polkit-1/rules.d/50-photon-firewalld-read.rules"
+  # Firewall repair (D-39): empty zone files are removed before firewalld
+  # starts, and Photon's rules are put back after it. Both hang on
+  # firewalld.service, so they run whenever it starts.
+  install -Dm755 photon-firewall-heal "$pkgdir/usr/lib/photon/photon-firewall-heal"
+  install -Dm644 photon-firewall-heal.service "$pkgdir/usr/lib/systemd/system/photon-firewall-heal.service"
+  install -Dm644 photon-firewall-repair.service "$pkgdir/usr/lib/systemd/system/photon-firewall-repair.service"
+  install -d "$pkgdir/usr/lib/systemd/system/firewalld.service.wants"
+  ln -s ../photon-firewall-heal.service "$pkgdir/usr/lib/systemd/system/firewalld.service.wants/photon-firewall-heal.service"
+  ln -s ../photon-firewall-repair.service "$pkgdir/usr/lib/systemd/system/firewalld.service.wants/photon-firewall-repair.service"
   # Boot marker for the automated VM tests. Inert outside a VM, and on an
   # installed system unless the VM passes the credential "photon.smoke".
   install -Dm755 photon-smoke "$pkgdir/usr/lib/photon/photon-smoke"

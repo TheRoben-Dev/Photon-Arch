@@ -121,12 +121,15 @@ airpods() {
 # The iPad display's VNC port, on the home network only (like AirPlay, D-08).
 ipad_firewall() {
   command -v firewall-cmd >/dev/null || return 0
+  # One writer at a time, shared with photon-airplay and photon-ssh (D-39).
+  exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
   case ${1:-} in
     on) firewall-cmd --permanent --zone=home --add-service=photon-ipad-display >/dev/null ;;
     off) firewall-cmd --permanent --zone=home --remove-service=photon-ipad-display >/dev/null 2>&1 || true ;;
     *) die 'ipad-firewall on|off' ;;
   esac
   firewall-cmd --reload >/dev/null 2>&1 || true
+  flock -u 9
 }
 
 # AirDrop's link on a Wi-Fi adapter that is not the one the PC is online with.

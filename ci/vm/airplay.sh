@@ -119,4 +119,27 @@ done
 grep -q 'Photon.*Test' <<<"$found" || fail "the new name is not advertised (found: $found)"
 say "INFO airplay: off/on and rename work; advertised as: $found; screen=$screen"
 as_user photon-airplay status 2>&1 | dump
+
+# Firewall repair (D-39): an empty home.xml, as two first-boot steps writing
+# at once once left it, must not leave the computer without a firewall.
+[[ -s /etc/firewalld/zones/home.xml ]] || fail "home.xml is empty or missing before the repair check"
+systemctl stop firewalld.service
+: > /etc/firewalld/zones/home.xml
+systemctl start firewalld.service
+wait_for 30 systemctl -q is-active firewalld.service || { journalctl -b --no-pager -u firewalld -u photon-firewall-heal -n 15 2>&1 | dump; fail "firewalld did not start with an empty home.xml"; }
+repaired() {
+  [[ ! -e /var/lib/photon/firewall-repair ]] \
+    && firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1 \
+    && firewall-cmd --permanent --zone=home --query-service=ssh >/dev/null 2>&1 \
+    && firewall-cmd --zone=home --query-service=photon-airplay >/dev/null 2>&1
+}
+wait_for 60 repaired || {
+  journalctl -b --no-pager -u firewalld -u photon-firewall-heal -u photon-firewall-repair -n 20 2>&1 | dump
+  ls -la /etc/firewalld/zones /var/lib/photon 2>&1 | dump
+  fail "the Photon rules did not come back after the repair: $(firewall-cmd --state 2>&1 | tr '\n' ' ')"
+}
+firewall-cmd --permanent --zone=public --query-service=ssh >/dev/null 2>&1 && fail "SSH is open in the public zone after the repair"
+wait_for 45 home_active || fail "no network is in the home zone after the repair: $(firewall-cmd --get-active-zones 2>/dev/null | tr '\n' ' ')"
+wait_for 20 listening 7000 || fail "the audio receiver does not listen after the repair"
+say "INFO airplay: firewall repair works (empty home.xml removed, rules back, home zone active)"
 say "PASS $phase"

@@ -10,7 +10,7 @@ pkgdesc='Photon Orchestrator AirPlay: receive audio and screen mirroring, send t
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
-depends=('bash' 'coreutils' 'grep' 'systemd' 'shairport-sync' 'shairport-sync-classic' 'nqptp' 'uxplay' 'avahi'
+depends=('bash' 'coreutils' 'grep' 'systemd' 'util-linux' 'shairport-sync' 'shairport-sync-classic' 'nqptp' 'uxplay' 'avahi'
          'pipewire' 'pipewire-pulse' 'pipewire-zeroconf' 'firewalld' 'kdialog' 'python' 'libpulse')
 source=('airplay.conf' 'photon-airplay' 'photon-airplay-audio.service' 'photon-airplay-screen.service'
         'photon-airplay-send.service' 'photon-airplay-firewall.service' 'photon-airplay.xml'
