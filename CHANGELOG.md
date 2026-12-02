@@ -4,6 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### README (2026-12-02)
+
+- README rewritten (Roben): banner art, screenshots from the CI install test, what Photon is, its features, how to install, update channels and rollback. Images in `docs/readme/`.
+
 ### Firewall (2026-12-02)
 
 - Fix: a power cut soon after the first boot could leave the firewall broken for good, or AirPlay blocked for good (D-39). The first-boot firewall steps had not forced their files to disk, so `home.xml` (which firewalld then refuses to load) or the step's own "done" mark came back empty. The steps now write to disk before they finish, an empty mark means "do it again", and `photon-firewall-heal` removes an empty zone file before firewalld starts and puts Photon's rules back after it, so a computer already hit repairs itself at the next boot. Found by the install test, which cuts the power 20 seconds after the first boot.
