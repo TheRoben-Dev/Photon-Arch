@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Photon Orchestrator</vendor>
+  <vendor_url>https://github.com/TheRoben-Dev/Photon-Arch</vendor_url>
+
+  <!-- Turning Tailscale on or off, and offering this computer as an exit
+       node, change the system: an administrator's password, remembered for a
+       few minutes. Everything else on the Tailscale page needs no password
+       once Tailscale is on, because "on" makes that user its operator. -->
+  <action id="org.photon.tailscale.manage">
+    <description>Turn Tailscale on or off, or offer this computer as an exit node</description>
+    <message>Authentication is needed to change Tailscale</message>
+    <icon_name>photon-tailscale</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/photon-tailscale</annotate>
+  </action>
+</policyconfig>

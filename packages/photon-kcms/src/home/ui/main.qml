@@ -103,6 +103,14 @@ KCM.SimpleKCM {
                 }
             }
             P.SettingRow {
+                label: i18n("Tailscale")
+                hint: i18n("Reach this computer from your own devices anywhere, over your private network.")
+                P.PhotonButton {
+                    text: i18n("Open")
+                    onClicked: kcm.start(["photon-control-center", "kcm_photon_tailscale"])
+                }
+            }
+            P.SettingRow {
                 label: i18n("Remote access")
                 hint: page.sshOn ? i18n("Remote login is on.") : i18n("Remote login is off.")
                 P.PhotonButton {
