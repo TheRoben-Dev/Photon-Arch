@@ -13,6 +13,14 @@ All notable changes to this project. Newest first.
 - Icons for 76 common outside apps (Steam, Discord, Spotify, OBS, VLC, GIMP, Blender, browsers, LibreOffice, JetBrains IDEs and more): each keeps its own mark and colour, on the Nightgrid tile (Roben).
 - Search by meaning (D-43, Roben: "is it also possible to have natural language search?"). The launcher and KRunner understand plain questions: "make the screen warmer" finds Night Light, "pair my headphones" finds Bluetooth, "lock the computer" locks it. Results show under Suggested. It runs on this computer in milliseconds, and nothing is sent anywhere. English only for now.
 
+### Control Center sidebar (2026-12-02)
+
+- Fix: pages from KDE showed dimmer text in the sidebar than Photon's own pages, so the list looked uneven (Roben). Every entry now uses the same text colour; the selection bar and highlight still mark the open page.
+
+### App restart notice (2026-12-02)
+
+- When an app update lands while the old version is still open, the "Nightgrid updated" notification now says "Restart Nightgrid to use it" and has a "Restart now" button (Roben: Nightgrid kept showing 1.28.0 until it was restarted). It matches the user's running processes against the package's files and their start time against the update's. The button stops the old processes and starts the app again.
+
 ### README (2026-12-02)
 
 - README rewritten (Roben): banner art, screenshots from the CI install test, what Photon is, its features, how to install, update channels and rollback. Images in `docs/readme/`.
