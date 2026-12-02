@@ -209,6 +209,16 @@ else
   rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
   grep -q '^plugin=org.photon.launcher$' "$rc" || fail "the panel has no Photon launcher: $(grep -m3 '^plugin=org.kde.plasma.kick' "$rc" | tr '\n' ' ')"
   grep -q '^plugin=org.kde.plasma.kickoff$' "$rc" && fail "Kickoff is still on the panel"
+  # Search by meaning (D-42): the KRunner service answers, and a plain
+  # question finds the right settings page first.
+  [[ -s /usr/share/krunner/dbusplugins/org.photon.search.desktop && -s /usr/share/photon-search/wordllama.safetensors ]] \
+    || fail "photon-search is not installed"
+  reply=$(as_user timeout 90 busctl --user call org.photon.search /runner org.kde.krunner1 Match s "make the screen warmer" 2>&1)
+  say "INFO launcher: search 'make the screen warmer': $(cut -c1-300 <<< "$reply")"
+  grep -qE '^a\(sssida\{sv\}\) [1-9][0-9]* "page:kcm_nightlight"' <<< "$reply" || fail "search by meaning did not put Night Light first"
+  for q in "connect my headphones" "check for updates" "take a screenshot" "lock the computer"; do
+    say "INFO launcher: search '$q': $(as_user timeout 30 photon-search --json "$q" 2>&1 | cut -c1-200)"
+  done
   as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
     || say "INFO launcher: could not open the application launcher"
   sleep 8

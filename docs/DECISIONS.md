@@ -662,7 +662,7 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Verified (run on 9386ba4, all phases passed):** the first boot's files survive the power cut; the install test also empties `home.xml` and the AirPlay mark, starts firewalld and checks that it runs, that AirPlay and SSH are back in the home zone, SSH stays out of public and the network is in the home zone again (`ci/vm/airplay.sh`).
 
-### D-40 · Photon Launcher replaces Kickoff
+### D-41 · Photon Launcher replaces Kickoff
 
 **Asked (Roben, 2026-12-02, photo of the menu on his TV):** Zen had no icon in the menu since the day before, and "the start menu could also see some sprucing up in style & features".
 
@@ -675,3 +675,14 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 **Also found:** Plasma copies a colour scheme's colours into `~/.config/kdeglobals` when it applies it, so desktops set up before the palette changed (2026-12-01) kept the cyan-led colours. User migration 0005 copies the current Photon scheme's colours over that copy, for users on a Photon scheme only.
 
 **Not verified:** the launcher on Roben's PC (VM screenshot only); drag and drop to reorder pins (not built; the menu has Move earlier/later).
+
+### D-42 · Search by meaning, on this computer
+
+**Asked (Roben, 2026-12-02):** "is it also possible to have natural language search?" Offered three ways (a local meaning-match, a small local language model, or a cloud model); Roben chose the local meaning-match: fast, on the CPU, nothing leaves the computer.
+
+**Decided:** `photon-search`, a KRunner D-Bus runner, so the launcher and KRunner both get its results under "Suggested". The model is WordLlama's static word vectors (MIT, 16 MB, from its PyPI wheel, pinned): a sentence's vector is the average of its tokens' vectors, so a query costs milliseconds and needs only numpy. The tokenizer and pooling are reimplemented in Python (`photon_embed.py`); CI checks them against the real `wordllama` package. Indexed: installed apps, Control Center's pages (new `photon-control-center --list-json` with descriptions and keywords), and `intents.json`, plain phrases for pages and apps plus a few actions (Game Mode, lock, sleep, restart, shut down, log out, trash). Rejected: a language model on the CPU (seconds per query and hundreds of MB, for a menu); sending queries to a cloud model (Roben's choice, and a menu should work offline).
+
+**Verified:** 38 of 39 test questions, worded differently from the phrases, find the right entry first on a miniature Photon desktop (`packages/photon-search/queries.json`); nonsense finds nothing. The install test asks the running service "make the screen warmer" and requires Night Light first.
+
+**Limits:** English only (the vectors are English). Word vectors miss idioms ("touch up a photo" does not find GIMP). Results appear only for what is installed.
+

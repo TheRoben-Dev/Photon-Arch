@@ -1,0 +1,481 @@
+#!/usr/bin/python3
+"""photon-search: find apps, settings pages and actions by what you mean.
+
+    photon-search [--json] [--all] QUERY...   print what a search finds
+    photon-search --serve                     the KRunner service (D-Bus activated)
+    photon-search --rebuild                   index everything again
+
+Search in the launcher and in KRunner already finds things by name. This adds
+matches by meaning ("make the screen warmer" finds Night Light) with WordLlama
+word vectors (photon_embed.py): everything runs on this computer, on the CPU,
+in a few milliseconds per query, and nothing is sent anywhere.
+
+What gets indexed: installed apps (.desktop files: name, generic name,
+comment, keywords), Control Center's pages (photon-control-center --list-json:
+name, description, keywords) and intents.json (plain phrases for pages and
+apps, and a few actions). The index is cached in ~/.cache/photon-search and
+built again when any of those change.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+LIB = os.environ.get("PHOTON_SEARCH_LIB", "/usr/lib/photon-search")
+DATA = os.environ.get("PHOTON_SEARCH_DATA", "/usr/share/photon-search")
+sys.path.insert(0, LIB)
+
+import numpy as np  # noqa: E402
+
+from photon_embed import Embedder  # noqa: E402
+
+INDEX_VERSION = 1
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "photon-search")
+CATEGORY = "Suggested"
+
+# A match must reach FLOOR, and stay within SPREAD of the best one; at most
+# LIMIT are shown. Tuned on queries.json (see test_search.py).
+FLOOR = 0.42
+SPREAD = 0.10
+LIMIT = 3
+
+# How much each kind of text counts: a name says more than a comment.
+W_NAME, W_GENERIC, W_COMMENT, W_KEYWORDS, W_PHRASE = 1.0, 0.97, 0.92, 0.9, 1.0
+W_WHOLE = 1.0
+
+
+# --- What to index ----------------------------------------------------------
+
+def data_dirs():
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    rest = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    seen, out = set(), []
+    for d in [home] + rest.split(":"):
+        if d and d not in seen:
+            seen.add(d)
+            out.append(d)
+    return out
+
+
+def locale_keys():
+    lang = os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    lang = lang.split(".")[0].split("@")[0]
+    keys = []
+    if lang and lang not in ("C", "POSIX"):
+        keys.append(lang)
+        if "_" in lang:
+            keys.append(lang.split("_")[0])
+    return keys
+
+
+def read_desktop(path):
+    entry, group = {}, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if line.startswith("["):
+                    group = line.strip()
+                    if entry and group != "[Desktop Entry]":
+                        break
+                    continue
+                if group != "[Desktop Entry]" or "=" not in line or line.startswith("#"):
+                    continue
+                k, v = line.split("=", 1)
+                entry[k.strip()] = v.strip()
+    except OSError:
+        return None
+    return entry
+
+
+def desktop_files():
+    """{desktop id: path}, the first data dir winning, as the menu does."""
+    found = {}
+    for d in data_dirs():
+        apps = os.path.join(d, "applications")
+        if not os.path.isdir(apps):
+            continue
+        for root, _dirs, files in os.walk(apps):
+            for name in files:
+                if name.endswith(".desktop"):
+                    path = os.path.join(root, name)
+                    did = os.path.relpath(path, apps).replace("/", "-")
+                    found.setdefault(did, path)
+    return found
+
+
+def shown(e):
+    if not e or e.get("Type", "Application") != "Application":
+        return False
+    if e.get("NoDisplay", "").lower() == "true" or e.get("Hidden", "").lower() == "true":
+        return False
+    desktops = {"KDE", "Plasma"}
+    only = [x for x in e.get("OnlyShowIn", "").split(";") if x]
+    if only and not desktops & set(only):
+        return False
+    if desktops & set(x for x in e.get("NotShowIn", "").split(";") if x):
+        return False
+    return True
+
+
+def split_list(v):
+    return [x.strip() for x in v.replace(",", ";").split(";") if x.strip()]
+
+
+def app_docs():
+    docs = []
+    loc = locale_keys()
+    for did, path in sorted(desktop_files().items()):
+        e = read_desktop(path)
+        if not shown(e) or "Name" not in e:
+            continue
+
+        def local(key):
+            for lk in loc:
+                if f"{key}[{lk}]" in e:
+                    return e[f"{key}[{lk}]"]
+            return e.get(key, "")
+
+        fields = [(e["Name"], W_NAME)]
+        if local("Name") != e["Name"]:
+            fields.append((local("Name"), W_NAME))
+        for key, w in (("GenericName", W_GENERIC), ("Comment", W_COMMENT)):
+            for v in {e.get(key, ""), local(key)}:
+                if v:
+                    fields.append((v, w))
+        kw = split_list(e.get("Keywords", "")) + split_list(local("Keywords"))
+        if kw:
+            fields.append((" ".join(dict.fromkeys(kw)), W_KEYWORDS))
+        docs.append({
+            "id": "app:" + did, "kind": "app", "target": did,
+            "title": local("Name"),
+            "subtitle": local("GenericName") or local("Comment"),
+            "icon": e.get("Icon", "application-x-executable"),
+            "fields": fields,
+        })
+    return docs
+
+
+def control_center_pages():
+    exe = shutil.which("photon-control-center")
+    if not exe:
+        return []
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    try:
+        out = subprocess.run([exe, "--list-json"], capture_output=True, text=True, timeout=60, env=env).stdout
+        pages = json.loads(out.strip().splitlines()[-1]) if out.strip() else []
+    except (OSError, ValueError, subprocess.SubprocessError, IndexError):
+        return []
+    return pages
+
+
+def page_docs():
+    docs = []
+    for p in control_center_pages():
+        fields = [(p["name"], W_NAME)]
+        if p.get("description"):
+            fields.append((p["description"], W_COMMENT))
+        kw = [k for k in p.get("keywords", []) if k]
+        if kw:
+            fields.append((" ".join(dict.fromkeys(kw)), W_KEYWORDS))
+        section = p.get("sectionTitle") or p.get("section") or ""
+        docs.append({
+            "id": "page:" + p["id"], "kind": "page", "target": p["id"],
+            "title": p["name"],
+            "subtitle": f"Settings · {section}" if section else "Settings",
+            "icon": p.get("icon") or "preferences-system",
+            "fields": fields,
+        })
+    return docs
+
+
+def load_intents():
+    try:
+        return json.load(open(os.path.join(DATA, "intents.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def build_docs():
+    docs = page_docs() + app_docs()
+    intents = load_intents()
+    by_id = {d["id"]: d for d in docs}
+    for kind, key in (("page", "pages"), ("app", "apps")):
+        for target, phrases in intents.get(key, {}).items():
+            d = by_id.get(f"{kind}:{target}")
+            if d:  # only for what is installed
+                d["fields"] += [(p, W_PHRASE) for p in phrases]
+    for a in intents.get("actions", []):
+        if a.get("needs") and not shutil.which(a["needs"]):
+            continue
+        if not shutil.which(a["run"][0]):
+            continue
+        docs.append({
+            "id": "run:" + a["id"], "kind": "run", "target": a["run"],
+            "title": a["title"], "subtitle": a.get("subtitle", ""),
+            "icon": a.get("icon", "system-run"),
+            "fields": [(a["title"], W_NAME)] + [(p, W_PHRASE) for p in a.get("phrases", [])],
+        })
+    return docs
+
+
+def fingerprint():
+    """Changes whenever something the index is built from changes."""
+    h = hashlib.sha256(f"v{INDEX_VERSION} {locale_keys()} {data_dirs()}".encode())
+    for path in sorted(desktop_files().values()):
+        try:
+            h.update(f"{path} {os.stat(path).st_mtime_ns}\n".encode())
+        except OSError:
+            pass
+    extra = [os.path.join(DATA, n) for n in ("intents.json", "wordllama.safetensors")]
+    exe = shutil.which("photon-control-center")
+    if exe:
+        extra.append(exe)
+    for d in ("/usr/lib/qt6/plugins/plasma/kcms", "/usr/lib/qt6/plugins/plasma/kcms/systemsettings",
+              "/usr/lib/qt6/plugins/plasma/kcms/systemsettings_qwidgets"):
+        extra.append(d)
+    for p in extra:
+        try:
+            h.update(f"{p} {os.stat(p).st_mtime_ns}\n".encode())
+        except OSError:
+            pass
+    return h.hexdigest()
+
+
+# --- The index --------------------------------------------------------------
+
+class Index:
+    def __init__(self):
+        self.embedder = None
+        self.docs, self.vectors, self.owner, self.weight = [], None, None, None
+        self.stamp = None
+        self.checked = 0.0
+        self.lock = threading.Lock()
+
+    def model(self):
+        if self.embedder is None:
+            self.embedder = Embedder(os.path.join(DATA, "wordllama.safetensors"),
+                                     os.path.join(DATA, "tokenizer.json"))
+        return self.embedder
+
+    def _cache_paths(self):
+        return os.path.join(CACHE, "index.json"), os.path.join(CACHE, "index.npy")
+
+    def _load_cache(self, stamp):
+        meta_path, vec_path = self._cache_paths()
+        try:
+            meta = json.load(open(meta_path, encoding="utf-8"))
+            if meta.get("stamp") != stamp:
+                return False
+            vectors = np.load(vec_path)
+        except (OSError, ValueError):
+            return False
+        self.docs, self.vectors = meta["docs"], vectors
+        self.owner = np.asarray(meta["owner"], dtype=np.int32)
+        self.weight = np.asarray(meta["weight"], dtype=np.float32)
+        return len(self.owner) == len(self.vectors)
+
+    def build(self, stamp):
+        docs = build_docs()
+        texts, owner, weight = [], [], []
+        for i, d in enumerate(docs):
+            fields = d.pop("fields")
+            # Each text on its own, and all of them together: the whole
+            # catches a question that touches several of them.
+            whole = " ".join(dict.fromkeys(t for t, _ in fields))
+            for text, w in fields + [(whole, W_WHOLE)]:
+                texts.append(text)
+                owner.append(i)
+                weight.append(w)
+        self.docs = docs
+        self.vectors = self.model().embed(texts) if texts else np.zeros((0, 256), np.float32)
+        self.owner = np.asarray(owner, dtype=np.int32)
+        self.weight = np.asarray(weight, dtype=np.float32)
+        try:
+            os.makedirs(CACHE, exist_ok=True)
+            meta_path, vec_path = self._cache_paths()
+            np.save(vec_path + ".tmp.npy", self.vectors)
+            os.replace(vec_path + ".tmp.npy", vec_path)
+            with open(meta_path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({"stamp": stamp, "docs": docs, "owner": owner, "weight": weight}, f)
+            os.replace(meta_path + ".tmp", meta_path)
+        except OSError:
+            pass
+
+    def refresh(self, force=False):
+        """Make sure the index is current; checks at most every 30 s."""
+        with self.lock:
+            now = time.monotonic()
+            if not force and self.stamp and now - self.checked < 30:
+                return
+            self.checked = now
+            stamp = fingerprint()
+            if not force and stamp == self.stamp:
+                return
+            if force or not self._load_cache(stamp):
+                self.build(stamp)
+            self.stamp = stamp
+
+    def search(self, query, limit=LIMIT, skip_named=False, everything=False):
+        """[(score, doc)], best first."""
+        query = query.strip()
+        if len(query) < 3:
+            return []
+        self.refresh()
+        if self.vectors is None or not len(self.vectors):
+            return []
+        q = self.model().embed([query])[0]
+        if not q.any():
+            return []
+        scores = (self.vectors @ q) * self.weight
+        best = np.full(len(self.docs), -1.0, dtype=np.float32)
+        np.maximum.at(best, self.owner, scores)
+        order = np.argsort(-best)
+        out = []
+        top = float(best[order[0]])
+        needle = query.casefold()
+        for i in order:
+            s = float(best[i])
+            if not everything and (s < FLOOR or s < top - SPREAD):
+                break
+            d = self.docs[i]
+            # The name runners find these already; don't show them twice.
+            if skip_named and needle in d["title"].casefold():
+                continue
+            out.append((s, d))
+            if len(out) >= (limit if not everything else 15):
+                break
+        return out
+
+
+# --- Doing what a match says ------------------------------------------------
+
+def run(doc, token=None):
+    env = dict(os.environ)
+    env.pop("XDG_ACTIVATION_TOKEN", None)
+    if token:
+        env["XDG_ACTIVATION_TOKEN"] = token
+    kind, target = doc["kind"], doc["target"]
+    if kind == "app":
+        if shutil.which("kstart"):
+            argv = ["kstart", "--application", target]
+        else:
+            argv = ["gtk-launch", target]
+    elif kind == "page":
+        argv = ["photon-control-center", target]
+    else:
+        argv = list(target)
+    try:
+        subprocess.Popen(argv, env=env, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as err:
+        print(f"photon-search: could not run {argv}: {err}", file=sys.stderr)
+
+
+# --- KRunner ----------------------------------------------------------------
+
+def serve():
+    import dbus
+    import dbus.service
+    from dbus.mainloop.glib import DBusGMainLoop
+    from gi.repository import GLib
+
+    DBusGMainLoop(set_as_default=True)
+    index = Index()
+    loop = GLib.MainLoop()
+    state = {"token": None, "last": time.monotonic(), "matches": {}}
+    iface = "org.kde.krunner1"
+
+    class Runner(dbus.service.Object):
+        def __init__(self):
+            name = dbus.service.BusName("org.photon.search", dbus.SessionBus())
+            super().__init__(name, "/runner")
+
+        @dbus.service.method(iface, in_signature="s", out_signature="a(sssida{sv})")
+        def Match(self, query):
+            state["last"] = time.monotonic()
+            out = []
+            try:
+                found = index.search(str(query), skip_named=True)
+            except Exception as err:  # never take KRunner down with us
+                print(f"photon-search: {err!r}", file=sys.stderr)
+                return out
+            for score, d in found:
+                state["matches"][d["id"]] = d
+                # Moderate (50) for a strong match, Low (30) otherwise: name
+                # matches from the app runner stay first.
+                cat = 50 if score >= 0.6 else 30
+                props = {"subtext": d.get("subtitle", ""), "category": CATEGORY}
+                out.append((d["id"], d["title"], d["icon"], cat, min(score, 0.99),
+                            dbus.Dictionary(props, signature="sv")))
+            return out
+
+        @dbus.service.method(iface, out_signature="a(sss)")
+        def Actions(self):
+            return dbus.Array([], signature="(sss)")
+
+        @dbus.service.method(iface, in_signature="s")
+        def SetActivationToken(self, token):
+            state["token"] = str(token)
+
+        @dbus.service.method(iface, in_signature="ss")
+        def Run(self, match_id, action_id):
+            d = state["matches"].get(str(match_id))
+            if d is None:
+                d = next((x for x in index.docs if x["id"] == str(match_id)), None)
+            if d is not None:
+                run(d, state["token"])
+            state["token"] = None
+
+        @dbus.service.method(iface)
+        def Teardown(self):
+            state["matches"].clear()
+
+    Runner()
+    # Warm up off the bus thread, so the first query of a session is quick.
+    threading.Thread(target=index.refresh, daemon=True).start()
+
+    def idle():
+        # D-Bus starts it again on the next query.
+        if time.monotonic() - state["last"] > 15 * 60:
+            loop.quit()
+            return False
+        return True
+
+    GLib.timeout_add_seconds(60, idle)
+    loop.run()
+
+
+# --- Command line -----------------------------------------------------------
+
+def main(argv):
+    if argv[:1] == ["--serve"]:
+        serve()
+        return 0
+    index = Index()
+    if argv[:1] == ["--rebuild"]:
+        index.refresh(force=True)
+        print(f"{len(index.docs)} entries, {len(index.vectors)} texts")
+        return 0
+    as_json = "--json" in argv
+    everything = "--all" in argv
+    words = [a for a in argv if a not in ("--json", "--all")]
+    if not words or words[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if words else 2
+    found = index.search(" ".join(words), everything=everything)
+    if as_json:
+        print(json.dumps([{"id": d["id"], "title": d["title"], "subtitle": d.get("subtitle", ""),
+                           "score": round(s, 3)} for s, d in found]))
+    else:
+        for s, d in found:
+            print(f"{s:.2f}  {d['title']}  ({d['id']})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

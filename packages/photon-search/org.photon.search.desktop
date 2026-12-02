@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Photon Search
+Comment=Finds apps, settings and actions by what you mean, on this computer
+Type=Service
+Icon=photon-launcher-search
+X-KDE-PluginInfo-Author=Photon Orchestrator
+X-KDE-PluginInfo-Name=org.photon.search
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=MIT
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=org.photon.search
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Runner-Min-Letter-Count=3

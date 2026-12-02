@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.photon.search
+Exec=/usr/bin/photon-search --serve
