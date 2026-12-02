@@ -211,7 +211,7 @@ elif [[ $phase == launcher ]]; then
   rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
   grep -q '^plugin=org.photon.launcher$' "$rc" || fail "the panel has no Photon launcher: $(grep -m3 '^plugin=org.kde.plasma.kick' "$rc" | tr '\n' ' ')"
   grep -q '^plugin=org.kde.plasma.kickoff$' "$rc" && fail "Kickoff is still on the panel"
-  # Search by meaning (D-42): the KRunner service answers, and a plain
+  # Search by meaning (D-43): the KRunner service answers, and a plain
   # question finds the right settings page first.
   [[ -s /usr/share/krunner/dbusplugins/org.photon.search.desktop && -s /usr/share/photon-search/wordllama.safetensors ]] \
     || fail "photon-search is not installed"

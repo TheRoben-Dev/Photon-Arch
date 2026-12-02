@@ -678,7 +678,7 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Verified:** the install test (phase `curtain`) checks that the service runs and holds its delay lock, that the wake scene plays to its end, and takes a screenshot of the login scene stopped at 1.0 s.
 
-### D-41 · Photon Launcher replaces Kickoff
+### D-42 · Photon Launcher replaces Kickoff
 
 **Asked (Roben, 2026-12-02, photo of the menu on his TV):** Zen had no icon in the menu since the day before, and "the start menu could also see some sprucing up in style & features".
 
@@ -692,7 +692,7 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Not verified:** the launcher on Roben's PC (VM screenshot only); drag and drop to reorder pins (not built; the menu has Move earlier/later).
 
-### D-42 · Search by meaning, on this computer
+### D-43 · Search by meaning, on this computer
 
 **Asked (Roben, 2026-12-02):** "is it also possible to have natural language search?" Offered three ways (a local meaning-match, a small local language model, or a cloud model); Roben chose the local meaning-match: fast, on the CPU, nothing leaves the computer.
 

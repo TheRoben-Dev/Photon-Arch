@@ -1,4 +1,4 @@
-# photon-search: search by meaning (D-42)
+# photon-search: search by meaning (D-43)
 
 The launcher and KRunner (Alt+Space) find things by name. photon-search adds
 matches by meaning: "make the screen warmer" finds Night Light, "pair my

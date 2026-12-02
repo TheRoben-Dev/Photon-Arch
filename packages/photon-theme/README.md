@@ -34,7 +34,7 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets, the name in grey | `/usr/share/wallpapers/Photon*/` |
 | Wallpaper type `Photon Grid` (D-36, `grid_wallpaper.py`): that picture with glow pulses along the grid lines and a band of light over the name. Rests behind maximised and fullscreen windows, on battery, and with animations off. Default for new users | `/usr/share/plasma/wallpapers/org.photon.grid/` |
 | Login sound at desktop start (`photon-login-sound on|off`) | `/usr/bin/photon-login-sound`, `/etc/xdg/autostart/photon-login-sound.desktop` |
-| Application launcher `Photon Launcher` (D-41, `launcher/org.photon.launcher`): search, pinned and recent apps, every app by category, Game Mode and the session. On the default panel in Kickoff's place; colours from `tokens.js`, written from `tokens.json` | `/usr/share/plasma/plasmoids/org.photon.launcher/` |
+| Application launcher `Photon Launcher` (D-42, `launcher/org.photon.launcher`): search, pinned and recent apps, every app by category, Game Mode and the session. On the default panel in Kickoff's place; colours from `tokens.js`, written from `tokens.json` | `/usr/share/plasma/plasmoids/org.photon.launcher/` |
 | Look-and-feel package with the splash screen | `/usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/` |
 | System defaults | `/etc/xdg/kdeglobals`, `kwinrc`, `plasmarc`, `kscreenlockerrc`, `konsolerc`, `ksplashrc` |
 | Login screen wallpaper | `/usr/lib/plasmalogin/plasmalogin.conf.d/50-photon-theme.conf` |

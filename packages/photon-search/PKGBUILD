@@ -1,6 +1,6 @@
 # Maintainer: Roben <https://github.com/TheRoben-Dev>
 #
-# Search by meaning (D-42): the launcher and KRunner find apps, settings pages
+# Search by meaning (D-43): the launcher and KRunner find apps, settings pages
 # and actions from plain questions ("make the screen warmer" finds Night
 # Light). WordLlama word vectors, on this computer, nothing sent anywhere.
 # See README.md.
