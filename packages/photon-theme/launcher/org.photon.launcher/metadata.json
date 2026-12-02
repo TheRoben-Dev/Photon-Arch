@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Photon Orchestrator" }],
+        "Category": "Application Launchers",
+        "Description": "Photon's application launcher: search, pinned and recent apps, every app by category, Game Mode and power",
+        "EnabledByDefault": true,
+        "Icon": "start-here-kde",
+        "Id": "org.photon.launcher",
+        "License": "GPL-2.0-or-later",
+        "Name": "Photon Launcher",
+        "Website": "https://github.com/TheRoben-Dev/Photon-Arch"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

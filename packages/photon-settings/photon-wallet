@@ -71,14 +71,26 @@ def running():
     return None
 
 
-def bus_call(*args):
-    r = subprocess.run(["busctl", "--user", "--timeout=5", "call", "org.kde.kwalletd6", "/modules/kwalletd6",
-                        "org.kde.KWallet", *args], capture_output=True, text=True)
+def bus(*args):
+    r = subprocess.run(["busctl", "--user", "--timeout=5", *args], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
 
 
 def is_open():
-    return bus_call("isOpen", "s", "kdewallet") == "b true"
+    """Whether the wallet service itself holds the wallet open.
+
+    Not org.kde.kwalletd6: on a current kwallet that name is a thin layer
+    over the Secret Service, and its isOpen only knows the wallets programs
+    opened through it, so it says no for a wallet that will not ask.
+    """
+    if bus("call", "org.kde.ksecretd", "/ksecretd", "org.kde.KWallet", "isOpen", "s", "kdewallet") == "b true":
+        return True
+    if bus("get-property", "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/kdewallet",
+           "org.freedesktop.Secret.Collection", "Locked") == "b false":
+        return True
+    if not os.access("/usr/bin/ksecretd", os.X_OK):     # an older kwallet: kwalletd6 is the service
+        return bus("call", "org.kde.kwalletd6", "/modules/kwalletd6", "org.kde.KWallet", "isOpen", "s", "kdewallet") == "b true"
+    return False
 
 
 def session_environment():
@@ -122,7 +134,8 @@ def hand_over(key):
         os.set_inheritable(r, True)
         os.set_inheritable(listener.fileno(), True)
         null = os.open(os.devnull, os.O_RDWR)
-        os.dup2(null, 0)
+        for fd in (0, 1, 2):     # the service outlives us: it must not hold our caller's pipes open
+            os.dup2(null, fd)
         try:
             os.execve(binary, [binary, "--pam-login", str(r), str(listener.fileno())], env)
         finally:

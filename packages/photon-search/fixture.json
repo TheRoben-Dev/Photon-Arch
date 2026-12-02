@@ -1,0 +1,482 @@
+{
+ "_comment": "A Photon desktop in miniature for test_search.py: apps as their .desktop files describe them, and Control Center pages as --list-json prints them.",
+ "apps": {
+  "org.kde.dolphin.desktop": {
+   "Name": "Dolphin",
+   "GenericName": "File Manager",
+   "Comment": "",
+   "Keywords": "files;file management;file browsing;samba;network shares;Explorer;Finder;"
+  },
+  "org.kde.konsole.desktop": {
+   "Name": "Konsole",
+   "GenericName": "Terminal",
+   "Comment": "",
+   "Keywords": "terminal;console;script;run;execute;command;command-line;commandline;cli;bash;sh;shell;zsh;cmd;command prompt"
+  },
+  "org.kde.kate.desktop": {
+   "Name": "Kate",
+   "GenericName": "Advanced Text Editor",
+   "Comment": "",
+   "Keywords": "text;editor;"
+  },
+  "org.kde.ark.desktop": {
+   "Name": "Ark",
+   "GenericName": "Archiving Tool",
+   "Comment": "Work with file archives",
+   "Keywords": "archive;zip;compress;extract;rar;7z;tar"
+  },
+  "org.kde.gwenview.desktop": {
+   "Name": "Gwenview",
+   "GenericName": "Image Viewer",
+   "Comment": "A simple image viewer",
+   "Keywords": "image;viewer;photos;pictures"
+  },
+  "org.kde.okular.desktop": {
+   "Name": "Okular",
+   "GenericName": "Document Viewer",
+   "Comment": "Universal document viewer",
+   "Keywords": "PDF;ePub;document;viewer"
+  },
+  "org.kde.kcalc.desktop": {
+   "Name": "KCalc",
+   "GenericName": "Scientific Calculator",
+   "Comment": "",
+   "Keywords": "calc;calculator;math;"
+  },
+  "org.kde.plasma-systemmonitor.desktop": {
+   "Name": "System Monitor",
+   "GenericName": "System Monitor",
+   "Comment": "Monitor system sensors, process information and other system resources",
+   "Keywords": "process;performance;sensors;task manager"
+  },
+  "org.kde.discover.desktop": {
+   "Name": "Discover",
+   "GenericName": "Software Center",
+   "Comment": "Install and remove apps and add-ons",
+   "Keywords": "software;store;install;apps;flatpak"
+  },
+  "org.kde.haruna.desktop": {
+   "Name": "Haruna",
+   "GenericName": "Media Player",
+   "Comment": "Video player built with Qt/QML on top of libmpv",
+   "Keywords": "video;movie;player;mpv"
+  },
+  "zen.desktop": {
+   "Name": "Zen Browser",
+   "GenericName": "Web Browser",
+   "Comment": "Experience tranquillity while browsing the web without people tracking you!",
+   "Keywords": "internet;web;browser;"
+  },
+  "steam.desktop": {
+   "Name": "Steam",
+   "GenericName": "",
+   "Comment": "Application for managing and playing games on Steam",
+   "Keywords": "games;"
+  },
+  "dev.nightgrid.Nightgrid.desktop": {
+   "Name": "Nightgrid",
+   "GenericName": "Game Launcher",
+   "Comment": "All your games in one place",
+   "Keywords": "games;launcher;library"
+  },
+  "lightcone.desktop": {
+   "Name": "Lightcone",
+   "GenericName": "Stream Overlay",
+   "Comment": "Overlays and alerts for streaming",
+   "Keywords": "stream;overlay;obs"
+  },
+  "com.obsproject.Studio.desktop": {
+   "Name": "OBS Studio",
+   "GenericName": "Streaming/Recording Software",
+   "Comment": "Free and Open Source Streaming/Recording Software",
+   "Keywords": "streaming;recording;"
+  },
+  "discord.desktop": {
+   "Name": "Discord",
+   "GenericName": "All-in-one cross-platform voice and text chat for gamers",
+   "Comment": "",
+   "Keywords": ""
+  },
+  "gimp.desktop": {
+   "Name": "GNU Image Manipulation Program",
+   "GenericName": "Image Editor",
+   "Comment": "Create images and edit photographs",
+   "Keywords": "GIMP;graphic;design;illustration;painting;"
+  },
+  "org.photon.ControlCenter.desktop": {
+   "Name": "Control Center",
+   "GenericName": "Settings",
+   "Comment": "Every setting of Photon Orchestrator in one place",
+   "Keywords": "settings;preferences;configuration"
+  },
+  "io.github.theroben.Screening.desktop": {
+   "Name": "Screening",
+   "GenericName": "Screenshot Tool",
+   "Comment": "Capture, annotate and share screenshots",
+   "Keywords": "screenshot;capture;screen;snip;"
+  }
+ },
+ "pages": [
+  {
+   "id": "kcm_nightlight",
+   "name": "Night Light",
+   "description": "Adjust screen color temperature",
+   "section": "appearance",
+   "sectionTitle": "Appearance",
+   "keywords": [
+    "night",
+    "light",
+    "color",
+    "temperature",
+    "redshift",
+    "blue light"
+   ],
+   "icon": "preferences-desktop-display-nightcolor"
+  },
+  {
+   "id": "kcm_kscreen",
+   "name": "Display Configuration",
+   "description": "Manage and configure monitors and displays",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "display",
+    "monitor",
+    "screen",
+    "resolution",
+    "refresh rate",
+    "scale",
+    "HDR"
+   ],
+   "icon": "preferences-desktop-display"
+  },
+  {
+   "id": "kcm_fonts",
+   "name": "Fonts",
+   "description": "Configure user interface fonts",
+   "section": "appearance",
+   "sectionTitle": "Appearance",
+   "keywords": [
+    "font",
+    "anti-aliasing",
+    "size",
+    "hinting"
+   ],
+   "icon": "preferences-desktop-font"
+  },
+  {
+   "id": "kcm_lookandfeel",
+   "name": "Global Theme",
+   "description": "Choose the overall theme for your workspace",
+   "section": "appearance",
+   "sectionTitle": "Appearance",
+   "keywords": [
+    "theme",
+    "look and feel",
+    "dark",
+    "light"
+   ],
+   "icon": "preferences-desktop-theme-global"
+  },
+  {
+   "id": "kcm_wallpaper",
+   "name": "Wallpaper",
+   "description": "Change the wallpaper for the current screen",
+   "section": "appearance",
+   "sectionTitle": "Appearance",
+   "keywords": [
+    "wallpaper",
+    "background",
+    "image"
+   ],
+   "icon": "preferences-desktop-wallpaper"
+  },
+  {
+   "id": "kcm_bluetooth",
+   "name": "Bluetooth",
+   "description": "Manage Bluetooth devices",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "bluetooth",
+    "devices",
+    "pair",
+    "headset"
+   ],
+   "icon": "preferences-system-bluetooth"
+  },
+  {
+   "id": "kcm_pulseaudio",
+   "name": "Sound",
+   "description": "Configure sound devices and volume levels",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "audio",
+    "sound",
+    "volume",
+    "speakers",
+    "microphone"
+   ],
+   "icon": "preferences-desktop-sound"
+  },
+  {
+   "id": "kcm_users",
+   "name": "Users",
+   "description": "Manage user accounts",
+   "section": "system",
+   "sectionTitle": "System",
+   "keywords": [
+    "user",
+    "account",
+    "password",
+    "avatar"
+   ],
+   "icon": "system-users"
+  },
+  {
+   "id": "kcm_networkmanagement",
+   "name": "Wi-Fi & Networking",
+   "description": "Configure network connections",
+   "section": "network",
+   "sectionTitle": "Network",
+   "keywords": [
+    "network",
+    "wifi",
+    "wireless",
+    "ethernet",
+    "vpn"
+   ],
+   "icon": "preferences-system-network"
+  },
+  {
+   "id": "kcm_mouse",
+   "name": "Mouse",
+   "description": "Configure mouse settings",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "mouse",
+    "pointer",
+    "acceleration",
+    "speed"
+   ],
+   "icon": "preferences-desktop-mouse"
+  },
+  {
+   "id": "kcm_keyboard",
+   "name": "Keyboard",
+   "description": "Keyboard layouts and key repeat",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "keyboard",
+    "layout",
+    "repeat",
+    "numlock"
+   ],
+   "icon": "preferences-desktop-keyboard"
+  },
+  {
+   "id": "kcm_notifications",
+   "name": "Notifications",
+   "description": "Configure notifications and do not disturb",
+   "section": "system",
+   "sectionTitle": "System",
+   "keywords": [
+    "notifications",
+    "popups",
+    "do not disturb"
+   ],
+   "icon": "preferences-desktop-notification"
+  },
+  {
+   "id": "kcm_regionandlang",
+   "name": "Region & Language",
+   "description": "Language, numeric, currency and time settings",
+   "section": "system",
+   "sectionTitle": "System",
+   "keywords": [
+    "language",
+    "region",
+    "locale",
+    "date",
+    "currency"
+   ]
+  },
+  {
+   "id": "kcm_componentchooser",
+   "name": "Default Applications",
+   "description": "Choose default applications",
+   "section": "apps",
+   "sectionTitle": "Apps and windows",
+   "keywords": [
+    "default",
+    "browser",
+    "email",
+    "file manager"
+   ]
+  },
+  {
+   "id": "kcm_photon_updates",
+   "name": "Updates and channel",
+   "description": "Install updates, switch the update channel and see what changed",
+   "section": "updates",
+   "sectionTitle": "Updates",
+   "keywords": [
+    "update",
+    "upgrade",
+    "pacman",
+    "channel",
+    "stable",
+    "testing",
+    "dev",
+    "snapshot",
+    "flatpak"
+   ]
+  },
+  {
+   "id": "kcm_photon_gaming",
+   "name": "Game Mode",
+   "description": "Start in Game Mode, HDR, resolution and Decky Loader",
+   "section": "gaming",
+   "sectionTitle": "Gaming",
+   "keywords": [
+    "game mode",
+    "steam",
+    "gamescope",
+    "hdr",
+    "decky",
+    "plugins",
+    "resolution",
+    "boot"
+   ]
+  },
+  {
+   "id": "kcm_photon_power",
+   "name": "Idle Node",
+   "description": "Wake-on-LAN, low-power standby and sleep",
+   "section": "power",
+   "sectionTitle": "Power",
+   "keywords": [
+    "idle",
+    "wake on lan",
+    "wol",
+    "sleep",
+    "suspend",
+    "power",
+    "standby",
+    "magic packet"
+   ]
+  },
+  {
+   "id": "kcm_photon_remote",
+   "name": "Remote access (SSH)",
+   "description": "Log in to this computer from your other devices over SSH",
+   "section": "remote",
+   "sectionTitle": "Remote access",
+   "keywords": [
+    "ssh",
+    "openssh",
+    "remote",
+    "login",
+    "key",
+    "terminal",
+    "sshd"
+   ]
+  },
+  {
+   "id": "kcm_photon_airplay",
+   "name": "AirPlay",
+   "description": "Use this computer as an AirPlay speaker and screen, and play to AirPlay speakers",
+   "section": "airplay",
+   "sectionTitle": "AirPlay",
+   "keywords": [
+    "AirPlay",
+    "Apple",
+    "iPhone",
+    "iPad",
+    "Mac",
+    "speaker",
+    "screen mirroring",
+    "shairport",
+    "UxPlay",
+    "stream"
+   ]
+  },
+  {
+   "id": "kcm_photon_apple_airpods",
+   "name": "AirPods",
+   "description": "Battery for each AirPod and the case, ear detection and noise control",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "AirPods",
+    "Beats",
+    "Apple",
+    "headphones",
+    "battery",
+    "noise cancellation",
+    "transparency",
+    "adaptive",
+    "LibrePods",
+    "Bluetooth"
+   ],
+   "icon": "audio-headphones"
+  },
+  {
+   "id": "kcm_photon_about",
+   "name": "About this computer",
+   "description": "Photon version, update channel and hardware, with a report to copy",
+   "section": "about",
+   "sectionTitle": "About",
+   "keywords": [
+    "about",
+    "version",
+    "system",
+    "hardware",
+    "report",
+    "kernel",
+    "cpu",
+    "gpu",
+    "memory"
+   ]
+  },
+  {
+   "id": "kcm_photon_graphics",
+   "name": "Graphics and drivers",
+   "description": "Graphics cards, the driver in use, and Secure Boot",
+   "section": "system",
+   "sectionTitle": "System",
+   "keywords": [
+    "gpu",
+    "graphics",
+    "driver",
+    "nvidia",
+    "amd",
+    "intel",
+    "nouveau",
+    "secure boot",
+    "vulkan"
+   ]
+  },
+  {
+   "id": "kcm_photon_apple_airdrop",
+   "name": "AirDrop & File Sharing",
+   "description": "Send files to and from iPhone, iPad and Mac",
+   "section": "devices",
+   "sectionTitle": "Devices and sound",
+   "keywords": [
+    "AirDrop",
+    "LocalSend",
+    "share",
+    "send files",
+    "iPhone",
+    "iPad",
+    "Mac",
+    "AWDL",
+    "OpenDrop"
+   ]
+  }
+ ]
+}
