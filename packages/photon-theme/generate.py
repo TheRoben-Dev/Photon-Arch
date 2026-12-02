@@ -19,6 +19,7 @@ import zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import grid_wallpaper  # noqa: E402
+import curtain  # noqa: E402
 import kvantum_svg  # noqa: E402
 import nightgrid_icons  # noqa: E402
 import nightgrid_svg  # noqa: E402
@@ -839,6 +840,11 @@ def main():
     for rel, data in grid_wallpaper.files(c, picture, width, height, args.version, wordmark_place(width, height)).items():
         write(root, f"usr/share/plasma/wallpapers/{grid_wallpaper.PLUGIN}/{rel}", data)
     write(root, f"usr/share/plasma/wallpapers/{grid_wallpaper.PLUGIN}/contents/images/wordmark.png", wordmark(c))
+
+    # The power animations (D-40): the same picture's measures, and the name.
+    write(root, "usr/share/photon/curtain/Curtain.qml",
+          curtain.qml(c, width, height, wordmark_place(width, height), "wordmark.png"))
+    write(root, "usr/share/photon/curtain/wordmark.png", wordmark(c))
 
     write(root, "usr/share/konsole/Photon.profile", konsole_profile(scheme, c, mono))
     write(root, "etc/xdg/konsolerc", ini([("Desktop Entry", {"DefaultProfile": "Photon.profile"})]))

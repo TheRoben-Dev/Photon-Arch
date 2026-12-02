@@ -662,6 +662,22 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Verified (run on 9386ba4, all phases passed):** the first boot's files survive the power cut; the install test also empties `home.xml` and the AirPlay mark, starts firewalld and checks that it runs, that AirPlay and SSH are back in the home zone, SSH stays out of public and the network is in the home zone again (`ci/vm/airplay.sh`).
 
+### D-40 · Power animations: login, wake, sleep, power off
+
+**Asked (Roben, 2026-12-02):** "the startup sound is missing an appropriate and on-beat animation", then "one for when the computer wakes up, goes to sleep and powers down too", with "unique fitting sounds along with it, building on the same theme as the startup". He approved four previews ("these animations are good, push them to the next update").
+
+**Decided.**
+- One scene for all four (`packages/photon-theme/curtain.py`, generated to `/usr/share/photon/curtain/Curtain.qml`): two black shutters open from, or close to, one white line across the middle, moving with the sound's mechanism noise and resting on its clicks; the Photon name lights on each knock where the wallpaper has it, and a line of light runs along the grid. Red is in the name's `//` and in one line only. It is drawn over everything (layer shell, overlay layer), on every screen.
+- Three new sounds in the login sound's family (`sounds.py`): `suspend-resume` (1.7 s, two rising knocks), `suspend-start` (1.8 s, two falling knocks), `system-shutdown` (3.1 s, the four knocks, a wind-down and a heavier last thunk). The scene's times are the sounds' event times, kept side by side in `curtain.py`.
+- Sound and picture start together: `photon-curtain` brings the scene up in its first state, then starts the sound and tells the scene to go in the same moment.
+- `photon-curtain.service` (user, with the Plasma session): the login scene at start, black until the desktop behind it is there; a delay lock at logind so sleep waits the 1.8 s of its scene; the wake scene on resume; the power-off scene as the session ends (the unit is ordered after the compositor, so it stops first). It replaces the autostart entry of `photon-login-sound`.
+- Off with `photon-curtain off`; no pictures when the desktop's animations are switched off; the sounds follow the sound settings. Changing to Game Mode skips the power-off scene.
+- A closing scene that is still black ends by itself (sleep after 8 s, power off after 20 s) if the computer did not go down, so a failed sleep cannot leave a black screen.
+
+**Limits, not verified on hardware:** the power-off scene plays on logout and restart too (the session cannot tell them apart at that point). With "lock the screen after sleep" on, the lock screen is above everything and hides the wake scene; its sound still plays. The start of the login scene against the end of Plasma's own splash, and how tight sound and picture are on real audio hardware, need Roben's eyes and ears.
+
+**Verified:** the install test (phase `curtain`) checks that the service runs and holds its delay lock, that the wake scene plays to its end, and takes a screenshot of the login scene stopped at 1.0 s.
+
 ### D-41 · Photon Launcher replaces Kickoff
 
 **Asked (Roben, 2026-12-02, photo of the menu on his TV):** Zen had no icon in the menu since the day before, and "the start menu could also see some sprucing up in style & features".

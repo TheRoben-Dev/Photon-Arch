@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Photon login sound
-Comment=Plays the sound theme's login sound when the desktop starts
-Exec=/usr/bin/photon-login-sound
-Icon=preferences-desktop-sound
-OnlyShowIn=KDE;
-NoDisplay=true
-X-KDE-autostart-phase=2
