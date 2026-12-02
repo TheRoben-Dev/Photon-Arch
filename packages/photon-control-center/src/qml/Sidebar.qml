@@ -195,7 +195,7 @@ Rectangle {
                 text: item.text
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                color: item.selected ? P.Tokens.text_0 : (item.photon ? P.Tokens.text_0 : P.Tokens.text_1)
+                color: P.Tokens.text_0 // one tone for every page, Photon's or KDE's
                 font.pixelSize: P.Tokens.fsMd + 1
             }
         }
