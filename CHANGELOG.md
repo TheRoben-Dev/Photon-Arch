@@ -4,11 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
-<<<<<<< HEAD
 ### Tailscale (2026-12-02)
 
 - Tailscale built in (Roben, D-44): Control Center has a Tailscale page under Network. Turn it on with one password; it opens the sign-in page, then shows the connection, this computer's address, your devices with online state, the exit node (use one, allow local network access, or offer this computer), Tailscale DNS, subnet routes and Tailscale SSH, all without further passwords. Opening the page never asks for one. Tailscale itself is Arch's package and updates with the system; new package `photon-tailscale` sets it up: `tailscaled` off until turned on, DNS through systemd-resolved so device names keep working, and the tailnet in the firewall's home zone. New icon `photon-tailscale` in the Photon icon theme.
-=======
+
 ### Control Center sidebar (2026-12-02)
 
 - Fix: pages from KDE showed dimmer text in the sidebar than Photon's own pages, so the list looked uneven (Roben). Every entry now uses the same text colour; the selection bar and highlight still mark the open page.
@@ -16,7 +15,6 @@ All notable changes to this project. Newest first.
 ### App restart notice (2026-12-02)
 
 - When an app update lands while the old version is still open, the "Nightgrid updated" notification now says "Restart Nightgrid to use it" and has a "Restart now" button (Roben: Nightgrid kept showing 1.28.0 until it was restarted). It matches the user's running processes against the package's files and their start time against the update's. The button stops the old processes and starts the app again.
->>>>>>> origin/claude/project-thread-sbgrva
 
 ### README (2026-12-02)
 
