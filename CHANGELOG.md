@@ -10,6 +10,7 @@ All notable changes to this project. Newest first.
 - Fix: Zen showed no icon in the menu and the panel (Roben). Zen's own "make default browser" prompt had made an icon-less copy of Zen the default browser. The prompt is off now, and a migration points the default back at Zen and removes the copy. Zen has a Photon icon.
 - Fix: desktops set up before 2026-12-01 kept the old cyan colours, because Plasma copies a scheme's colours into the user's settings. A migration refreshes them for Photon's schemes.
 - Restart and sleep have their own icons instead of the power symbol.
+- Icons for 76 common outside apps (Steam, Discord, Spotify, OBS, VLC, GIMP, Blender, browsers, LibreOffice, JetBrains IDEs and more): each keeps its own mark and colour, on the Nightgrid tile (Roben).
 
 ### README (2026-12-02)
 
