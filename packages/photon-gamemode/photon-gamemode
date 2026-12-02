@@ -150,6 +150,8 @@ case ${1:-status} in
         in_game_mode && die "already in Game Mode"
         helper to-game
         hdr_off
+        # No power-off animation for this logout (photon-curtain, D-40).
+        : > "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/photon-curtain.skip" 2>/dev/null || true
         # Ask Plasma to log out; applications with unsaved work can still object.
         qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout >/dev/null 2>&1 \
           || loginctl terminate-session "${XDG_SESSION_ID:-}" \

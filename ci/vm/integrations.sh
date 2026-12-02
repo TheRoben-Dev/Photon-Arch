@@ -165,7 +165,7 @@ c=$(as_user timeout 20 firewall-cmd --permanent --zone=home --add-service=http 2
 info "firewall: read as user: $q; change as user refused: $(cut -c1-120 <<<"$c" | tr '\n' ' ')"
 info "photon-ssh status firewall line: $(as_user photon-ssh status 2>&1 | grep '^firewall' | cut -c1-160)"
 
-# Tailscale (D-40): off by default; reading its state as the user needs no
+# Tailscale (D-43): off by default; reading its state as the user needs no
 # password before or after it is on; "on" (as if through pkexec) starts it,
 # makes the user the operator, moves DNS to systemd-resolved with names still
 # resolving, and puts the tailnet in the home zone; the user then changes
@@ -213,4 +213,10 @@ if pgrep -u "$user" -f '^photon-control-center' >/dev/null; then info "Control C
 grep -a -i -m5 'qml\|error\|warning' /run/photon-test-kcm.log | cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true
 grep -aqi 'photon/ui.*error\|is not a type\|module "org.photon.ui" is not installed\|kcm_photon_airplay.*fail' /run/photon-test-kcm.log && fail "the AirPlay page did not load (see PHOTON_TEST_LOG lines)"
 say "SHOT"; sleep 8   # Control Center on the AirPlay page, for the phase screenshot
+# The wallet (reported only, for now): Roben is asked for its password at
+# every boot. What the login manager's PAM files do with it, whether a wallet
+# exists after an automatic login, and whether it is open.
+say "INFO integrations: wallet pam: $(grep -rsH kwallet /etc/pam.d /usr/lib/pam.d 2>/dev/null | sed 's|^/[a-z/]*pam.d/||' | tr -s ' \t' ' ' | tr '\n' '|' | cut -c1-600)"
+say "INFO integrations: wallet files: $(ls "$(getent passwd "$user" | cut -d: -f6)/.local/share/kwalletd" 2>&1 | tr '\n' ' ') ; kwalletd: $(pgrep -u "$user" -a 'kwalletd|ksecretd' | tr '\n' '|' | cut -c1-200)"
+say "INFO integrations: wallet open: $(as_user timeout 10 busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet isOpen s kdewallet 2>&1 | cut -c1-120) ; enabled: $(as_user timeout 10 busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet isEnabled 2>&1 | cut -c1-80) ; secrets owner: $(as_user timeout 10 busctl --user status org.freedesktop.secrets 2>&1 | grep -m1 -i 'comm\|exe\|fail' | cut -c1-100)"
 say "PASS $phase"

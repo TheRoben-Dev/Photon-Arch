@@ -6,11 +6,15 @@ All notable changes to this project. Newest first.
 
 ### Tailscale (2026-12-02)
 
-- Tailscale built in (Roben, D-40): Control Center has a Tailscale page under Network. Turn it on with one password; it opens the sign-in page, then shows the connection, this computer's address, your devices with online state, the exit node (use one, allow local network access, or offer this computer), Tailscale DNS, subnet routes and Tailscale SSH, all without further passwords. Opening the page never asks for one. Tailscale itself is Arch's package and updates with the system; new package `photon-tailscale` sets it up: `tailscaled` off until turned on, DNS through systemd-resolved so device names keep working, and the tailnet in the firewall's home zone. New icon `photon-tailscale` in the Photon icon theme.
+- Tailscale built in (Roben, D-43): Control Center has a Tailscale page under Network. Turn it on with one password; it opens the sign-in page, then shows the connection, this computer's address, your devices with online state, the exit node (use one, allow local network access, or offer this computer), Tailscale DNS, subnet routes and Tailscale SSH, all without further passwords. Opening the page never asks for one. Tailscale itself is Arch's package and updates with the system; new package `photon-tailscale` sets it up: `tailscaled` off until turned on, DNS through systemd-resolved so device names keep working, and the tailnet in the firewall's home zone. New icon `photon-tailscale` in the Photon icon theme.
 
 ### README (2026-12-02)
 
 - README rewritten (Roben): banner art, screenshots from the CI install test, what Photon is, its features, how to install, update channels and rollback. Images in `docs/readme/`.
+
+### Power animations (2026-12-02)
+
+- Login, wake, sleep and power off each have an animation on the beat of their own sound (D-40, Roben). Two black shutters open from, or close to, one white line; the Photon name lights on every knock and sends a line of light along the grid. New sounds for wake, sleep and power off, in the login sound's family. `photon-curtain on|off` switches the pictures; `photon-curtain login|wake|sleep|shutdown` plays one. Sleep waits 1.8 s for its scene, power off about 3 s.
 
 ### Firewall (2026-12-02)
 

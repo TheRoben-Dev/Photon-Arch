@@ -48,8 +48,10 @@ if [[ $phase == theme ]]; then
   if command -v canberra-gtk-play >/dev/null; then
     say "INFO theme: canberra-gtk-play dialog-information: $(as_user env CANBERRA_DRIVER=null canberra-gtk-play -i dialog-information 2>&1 | head -n1; echo "exit ${PIPESTATUS[0]}")"
   fi
-  # The login sound plays by default (D-35) and can be switched off.
-  [[ -x /usr/bin/photon-login-sound && -s /etc/xdg/autostart/photon-login-sound.desktop ]] || fail "the login sound player is missing"
+  # The login sound plays by default (D-35) and can be switched off. Since
+  # D-40 the power animations' service plays it, with its picture.
+  [[ -x /usr/bin/photon-login-sound && -x /usr/bin/photon-curtain ]] || fail "the login sound player is missing"
+  [[ ! -e /etc/xdg/autostart/photon-login-sound.desktop ]] || fail "the old login sound autostart entry is still there (it would play twice)"
   [[ -s /usr/share/sounds/Photon/stereo/desktop-login.wav ]] || fail "the Photon sound theme has no login sound"
   command -v pw-play >/dev/null || fail "pw-play, which plays the login sound, is missing"
   [[ $(as_user photon-login-sound status) == true ]] || fail "the login sound is not on by default"
@@ -202,10 +204,38 @@ PY
     say "INFO gtk: no PyGObject with GTK 3 on this system, no picture"
   fi
   say "SHOT"; sleep 8
-else
+elif [[ $phase == launcher ]]; then
   as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
     || say "INFO launcher: could not open the application launcher"
   sleep 8
   say "SHOT"; sleep 8
+fi
+if [[ $phase == curtain ]]; then
+  # The power animations (D-40): installed, the service runs and holds its
+  # place before sleep, one scene plays to its end without QML errors, and a
+  # stopped frame of the login scene is on the screenshot.
+  for f in /usr/share/photon/curtain/Curtain.qml /usr/share/photon/curtain/wordmark.png \
+           /usr/share/sounds/Photon/stereo/suspend-start.wav /usr/share/sounds/Photon/stereo/suspend-resume.wav \
+           /usr/share/sounds/Photon/stereo/system-shutdown.wav; do
+    [[ -s $f ]] || fail "missing $f"
+  done
+  [[ $(as_user photon-curtain status) == true ]] || fail "the power animations are not on by default"
+  active=no
+  for _ in $(seq 20); do as_user systemctl --user -q is-active photon-curtain.service && { active=yes; break; }; sleep 1; done
+  [[ $active == yes ]] || { as_user systemctl --user status photon-curtain.service 2>&1 | tail -n 12 | dump; fail "photon-curtain.service is not running"; }
+  held=no
+  for _ in $(seq 10); do systemd-inhibit --list 2>/dev/null | grep -q 'Photon Orchestrator' && { held=yes; break; }; sleep 1; done
+  [[ $held == yes ]] || { systemd-inhibit --list 2>&1 | dump; fail "the service does not hold its place before sleep"; }
+  played=$(as_user timeout 25 photon-curtain wake 2>&1)
+  grep -q 'played wake' <<< "$played" || { dump <<< "$played"; fail "the wake scene did not play"; }
+  qmlbin=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
+  as_user env QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell "$qmlbin" /usr/share/photon/curtain/Curtain.qml -- scene=login freeze=1.0 > /run/photon-curtain-test.log 2>&1 &
+  sleep 6
+  grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log || { dump < /run/photon-curtain-test.log; fail "the stopped login scene did not start"; }
+  bad=$(grep -v 'PHOTON_CURTAIN_' /run/photon-curtain-test.log | grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign' || true)
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the login scene logged QML errors"; }
+  say "INFO curtain: wake played; stopped login scene up: $(grep -c PHOTON_CURTAIN_ /run/photon-curtain-test.log) marks; log: $(grep -v PHOTON_CURTAIN_ /run/photon-curtain-test.log | head -n 4 | tr '\n' '|' | cut -c1-300)"
+  say "SHOT"; sleep 9
+  pkill -u "$user" -f Curtain.qml || true
 fi
 say "PASS $phase"
