@@ -1,0 +1,499 @@
+#!/usr/bin/python3
+"""Describe this computer's hardware as JSON, for the About page.
+
+    photon-specs            # JSON on stdout
+    photon-specs --report   # the same as plain text, for a bug report
+
+Runs as the signed-in user and never asks for a password (Control Center
+rule: viewing a page must never bring up a polkit prompt). Everything here
+comes from files any user may read (/proc, /sys, os-release, pacman's log)
+and from tools that need no root: lsblk, udevadm (memory modules, which
+systemd's udev reads from the firmware tables at boot), nvidia-smi and
+kscreen-doctor. Anything that can't be read is left out, never guessed.
+
+It also rates the hardware for the card's rarity (Roben, 2026-12-02):
+common, holo, high end ("prism") or ultra rare. See rate() for the scale.
+"""
+import glob
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+SYS = ""   # prefix for every /proc and /sys path (a fake tree in tests)
+
+
+def rd(path, default=""):
+    try:
+        with open(SYS + path, "rb") as f:
+            return f.read(1 << 20).decode("utf-8", "replace").strip()
+    except OSError:
+        return default
+
+
+def run(argv, timeout=4):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def num(s, default=0):
+    try:
+        return int(str(s).strip().split()[0])
+    except (ValueError, IndexError):
+        return default
+
+
+# --- PCI and USB names, from hwdata ----------------------------------------
+_ids = {}
+
+
+def ids(kind):
+    if kind not in _ids:
+        table = {}
+        for path in (f"/usr/share/hwdata/{kind}.ids", f"/usr/share/misc/{kind}.ids"):
+            try:
+                f = open(path, encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            vendor = None
+            with f:
+                for line in f:
+                    if line.startswith("#") or not line.strip():
+                        continue
+                    if line.startswith("C "):     # device classes: the end of the list
+                        break
+                    if not line.startswith("\t"):
+                        vendor = line[:4].lower()
+                        table[vendor] = line[6:].strip()
+                    elif not line.startswith("\t\t") and vendor:
+                        table[vendor + ":" + line[1:5].lower()] = line[7:].strip()
+            break
+        _ids[kind] = table
+    return _ids[kind]
+
+
+VENDOR_SHORT = {"10de": "NVIDIA", "1002": "AMD", "1022": "AMD", "8086": "Intel", "10ec": "Realtek",
+                "14c3": "MediaTek", "0e8d": "MediaTek", "168c": "Qualcomm Atheros", "17cb": "Qualcomm",
+                "14e4": "Broadcom", "1af4": "Virtio", "15ad": "VMware", "1234": "QEMU", "80ee": "VirtualBox"}
+
+
+def pci_name(vendor, device):
+    vendor, device = vendor.lower().replace("0x", ""), device.lower().replace("0x", "")
+    name = ids("pci").get(vendor + ":" + device, "")
+    short = VENDOR_SHORT.get(vendor) or ids("pci").get(vendor, "").split(" ")[0]
+    if not name:
+        return f"{short} device {device}".strip()
+    m = re.search(r"\[([^\]]+)\]", name)              # "AD104 [GeForce RTX 4070 SUPER]"
+    if m:
+        name = m.group(1).split("/")[0].strip()
+    return name if name.lower().startswith(short.lower()) else f"{short} {name}"
+
+
+def usb_name(vendor, product):
+    t = ids("usb")
+    name = t.get(f"{vendor}:{product}".lower(), "")
+    short = VENDOR_SHORT.get(vendor.lower()) or t.get(vendor.lower(), "").split(" ")[0]
+    return f"{short} {name}".strip() if name else ""
+
+
+def pcie(dev):
+    speed, width = rd(dev + "/max_link_speed"), rd(dev + "/current_link_width")
+    gen = {"2.5": 1, "5.0": 2, "5": 2, "8.0": 3, "8": 3, "16.0": 4, "16": 4, "32.0": 5, "32": 5, "64.0": 6}
+    m = re.match(r"([\d.]+) GT/s", speed)
+    if not m or m.group(1) not in gen or not width or width == "0":
+        return ""
+    return f"PCIe {gen[m.group(1)]}.0 ×{width}"
+
+
+# --- The parts ------------------------------------------------------------
+def cpu():
+    info = rd("/proc/cpuinfo")
+    model = re.search(r"^model name\s*:\s*(.*)$", info, re.M)
+    model = re.sub(r"\s+", " ", model.group(1)) if model else ""
+    model = re.sub(r"\s*(\d+-Core|\d+ Core) Processor$|\s+Processor$|\(R\)|\(TM\)|\s+CPU @.*$|\s+@ [\d.]+GHz$", "", model).strip()
+    threads = len(re.findall(r"^processor\s*:", info, re.M))
+    cores = set()
+    for block in info.split("\n\n"):
+        p, c = re.search(r"^physical id\s*:\s*(\d+)", block, re.M), re.search(r"^core id\s*:\s*(\d+)", block, re.M)
+        if c:
+            cores.add((p.group(1) if p else "0", c.group(1)))
+    khz = [num(rd(p)) for p in glob.glob(SYS + "/sys/devices/system/cpu/cpu*/cpufreq/cpuinfo_max_freq")]
+    if not khz:   # no cpufreq (a VM): the clock cpuinfo reports
+        khz = [round(float(x) * 1000) for x in re.findall(r"^cpu MHz\s*:\s*([\d.]+)", info, re.M)]
+    l3 = {}
+    for d in glob.glob(SYS + "/sys/devices/system/cpu/cpu*/cache/index3"):
+        d = d[len(SYS):]
+        size = rd(d + "/size")
+        m = re.match(r"(\d+)K", size)
+        if m:
+            l3[rd(d + "/shared_cpu_list") or d] = int(m.group(1))
+    flags = re.search(r"^flags\s*:\s*(.*)$", info, re.M)
+    flags = flags.group(1).split() if flags else []
+    return {
+        "model": model or "Unknown processor",
+        "vendor": "AMD" if "AMD" in model or "AuthenticAMD" in info else "Intel" if "Intel" in model else "",
+        "cores": len(cores) or threads,
+        "threads": threads,
+        "max_mhz": round(max(khz) / 1000) if khz else 0,
+        "l3_mb": round(sum(l3.values()) / 1024) if l3 else 0,
+        "avx512": "avx512f" in flags,
+    }
+
+
+def gpus():
+    out = []
+    smi = {}
+    for line in run(["nvidia-smi", "--query-gpu=pci.bus_id,name,memory.total,driver_version",
+                     "--format=csv,noheader,nounits"]).splitlines():
+        f = [x.strip() for x in line.split(",")]
+        if len(f) == 4:
+            smi[f[0].lower()[-12:]] = {"name": f[1], "vram_mb": num(f[2]), "driver_version": f[3]}
+    seen = set()
+    for card in sorted(glob.glob(SYS + "/sys/class/drm/card[0-9]")):
+        dev = os.path.realpath(card + "/device")[len(SYS):] if SYS else os.path.realpath(card + "/device")
+        if dev in seen or not rd(dev + "/vendor"):
+            continue
+        seen.add(dev)
+        vendor, device = rd(dev + "/vendor")[2:], rd(dev + "/device")[2:]
+        bus = os.path.basename(dev)
+        driver = os.path.basename(os.path.realpath(SYS + dev + "/driver")) if os.path.exists(SYS + dev + "/driver") else ""
+        g = {"name": pci_name(vendor, device), "vendor": VENDOR_SHORT.get(vendor, ""), "driver": driver,
+             "vram_mb": 0, "driver_version": "", "link": pcie(dev), "integrated": False}
+        if bus.lower()[-12:] in smi:
+            g.update(smi[bus.lower()[-12:]])
+        if vendor == "10de" and not g["vram_mb"]:
+            for f in glob.glob(SYS + "/proc/driver/nvidia/gpus/" + bus + "/information"):
+                m = re.search(r"^Model:\s*(.*)$", open(f).read(), re.M)
+                if m:
+                    g["name"] = m.group(1).strip()
+        vram = num(rd(dev + "/mem_info_vram_total"))           # amdgpu
+        if vram:
+            g["vram_mb"] = vram // 1048576
+        if vendor == "10de" and not g["driver_version"]:
+            g["driver_version"] = rd("/sys/module/nvidia/version")
+        # An APU's or Intel's built-in graphics: small (or no) VRAM of its own
+        g["integrated"] = vendor == "8086" and "Arc" not in g["name"] or (vendor == "1002" and 0 < g["vram_mb"] <= 2048)
+        if vendor in ("1af4", "15ad", "1234", "80ee"):
+            g["virtual"] = True
+        g["name"] = g["name"].replace("NVIDIA NVIDIA", "NVIDIA")
+        out.append(g)
+    # The card that matters most first
+    out.sort(key=lambda g: (g["integrated"], -g["vram_mb"]))
+    return out
+
+
+def memory():
+    total_kb = num(re.search(r"^MemTotal:\s*(\d+)", rd("/proc/meminfo"), re.M).group(1)) if rd("/proc/meminfo") else 0
+    props = {}
+    text = run(["udevadm", "info", "--query=property", "--path=/devices/virtual/dmi/id"])
+    for line in text.splitlines():
+        k, _, v = line.partition("=")
+        props[k] = v
+    modules = []
+    for i in range(num(props.get("MEMORY_ARRAY_NUM_DEVICES", 0))):
+        p = lambda k: props.get(f"MEMORY_DEVICE_{i}_{k}", "")
+        if p("PRESENT") == "0" or not num(p("SIZE")):
+            continue
+        modules.append({
+            "size_mb": num(p("SIZE")) // 1048576,
+            "type": p("TYPE"),
+            "speed": num(p("CONFIGURED_SPEED_MTS")) or num(p("SPEED_MTS")),
+            "rated": num(p("SPEED_MTS")),
+            "maker": p("MANUFACTURER").strip(),
+            "part": p("PART_NUMBER").strip(),
+            "slot": p("LOCATOR"),
+            "form": p("FORM_FACTOR"),
+        })
+    installed = sum(m["size_mb"] for m in modules)
+    return {
+        "total_mb": installed or total_kb // 1024,
+        "usable_mb": total_kb // 1024,
+        "type": modules[0]["type"] if modules else "",
+        "speed": modules[0]["speed"] if modules else 0,
+        "slots_used": len(modules),
+        "slots": num(props.get("MEMORY_ARRAY_NUM_DEVICES", 0)),
+        "modules": modules,
+    }
+
+
+def storage():
+    out = []
+    data = run(["lsblk", "-J", "-b", "-o", "NAME,TYPE,SIZE,MODEL,ROTA,RM,TRAN,MOUNTPOINTS,FSUSED,FSSIZE"])
+    try:
+        devs = json.loads(data).get("blockdevices", [])
+    except ValueError:
+        devs = []
+
+    def mounts(node, acc):
+        for mp, used, size in [(m, node.get("fsused"), node.get("fssize")) for m in (node.get("mountpoints") or []) if m]:
+            if mp.startswith("/") and size and not any(a["mount"] == mp for a in acc):
+                acc.append({"mount": mp, "used": num(used), "size": num(size)})
+        for c in node.get("children") or []:
+            mounts(c, acc)
+        return acc
+
+    for d in devs:
+        if d.get("type") != "disk" or re.match(r"(loop|zram|ram|sr|fd)", d.get("name", "")) or num(d.get("size")) < 1e9:
+            continue
+        tran = (d.get("tran") or "").lower()
+        kind = "NVMe" if tran == "nvme" or d["name"].startswith("nvme") else \
+               "USB" if tran == "usb" else "HDD" if d.get("rota") in (True, "1", 1) else "SSD"
+        out.append({"name": d["name"], "model": (d.get("model") or "").strip() or d["name"], "size": num(d.get("size")),
+                    "kind": kind, "removable": d.get("rm") in (True, "1", 1),
+                    "mounts": sorted(mounts(d, []), key=lambda m: (m["mount"] != "/", m["mount"]))})
+    out.sort(key=lambda s: (s["removable"], not any(m["mount"] == "/" for m in s["mounts"]), -s["size"]))
+    return out
+
+
+def edid_info(raw):
+    if len(raw) < 128 or raw[:8] != b"\x00\xff\xff\xff\xff\xff\xff\x00":
+        return {}
+    m = ((raw[8] << 8) | raw[9])
+    maker = "".join(chr(((m >> s) & 31) + 64) for s in (10, 5, 0))
+    name = ""
+    w = h = 0
+    for o in (54, 72, 90, 108):
+        d = raw[o:o + 18]
+        if d[0] == 0 and d[1] == 0 and d[3] == 0xFC:
+            name = d[5:].split(b"\n")[0].decode("ascii", "replace").strip()
+        elif d[0] or d[1]:
+            if not w:
+                w, h = d[2] | ((d[4] & 0xF0) << 4), d[5] | ((d[7] & 0xF0) << 4)
+    return {"maker": maker, "model": name, "native": [w, h], "size_cm": [raw[21], raw[22]]}
+
+
+def displays():
+    out = {}
+    for c in sorted(glob.glob(SYS + "/sys/class/drm/card*-*")):
+        if rd(c[len(SYS):] + "/status") != "connected":
+            continue
+        conn = os.path.basename(c).split("-", 1)[1]
+        try:
+            raw = open(c + "/edid", "rb").read()
+        except OSError:
+            raw = b""
+        e = edid_info(raw)
+        out[conn] = {"connector": conn, "name": e.get("model") or conn, "maker": e.get("maker", ""),
+                     "width": e.get("native", [0, 0])[0], "height": e.get("native", [0, 0])[1], "refresh": 0,
+                     "scale": 1, "hdr": False, "inches": 0}
+        cm = e.get("size_cm", [0, 0])
+        if cm[0] and cm[1]:
+            out[conn]["inches"] = round((cm[0] ** 2 + cm[1] ** 2) ** 0.5 / 2.54)
+    # What the desktop actually runs at: KScreen knows the current mode and scale
+    try:
+        ks = json.loads(run(["kscreen-doctor", "-j"], timeout=3) or "{}")
+    except ValueError:
+        ks = {}
+    for o in ks.get("outputs", []):
+        if not o.get("connected") or not o.get("enabled", True):
+            continue
+        d = out.setdefault(o["name"], {"connector": o["name"], "name": o["name"], "maker": "", "inches": 0, "hdr": False})
+        for mode in o.get("modes", []):
+            if str(mode.get("id")) == str(o.get("currentModeId")):
+                d["width"], d["height"] = mode["size"]["width"], mode["size"]["height"]
+                d["refresh"] = round(mode.get("refreshRate", 0))
+        d["scale"] = o.get("scale", 1)
+        d["hdr"] = bool(o.get("hdr"))
+        d["primary"] = o.get("priority") == 1
+    return sorted(out.values(), key=lambda d: (not d.get("primary"), -(d.get("width", 0) * d.get("height", 0))))
+
+
+def network():
+    out = []
+    for n in sorted(glob.glob(SYS + "/sys/class/net/*")):
+        p = n[len(SYS):]
+        if not os.path.exists(n + "/device"):
+            continue                                     # lo, bridges, tunnels
+        dev = os.path.realpath(n + "/device")
+        wifi = os.path.exists(n + "/wireless") or os.path.exists(n + "/phy80211")
+        name = ""
+        if os.path.exists(dev + "/vendor") and os.path.exists(dev + "/device"):
+            name = pci_name(rd(dev[len(SYS):] + "/vendor")[2:], rd(dev[len(SYS):] + "/device")[2:])
+        else:
+            usb = os.path.dirname(dev)
+            if os.path.exists(usb + "/idVendor"):
+                name = usb_name(rd(usb[len(SYS):] + "/idVendor"), rd(usb[len(SYS):] + "/idProduct"))
+        driver = os.path.basename(os.path.realpath(n + "/device/driver")) if os.path.exists(n + "/device/driver") else ""
+        speed = num(rd(p + "/speed"), -1)
+        std = ""
+        if wifi:
+            std = "Wi-Fi 7" if "802.11be" in name or re.search(r"\bBE\d{3}", name) else \
+                  "Wi-Fi 6" if "802.11ax" in name or re.search(r"\bAX\d{3}|MT79", name) else \
+                  "Wi-Fi 5" if "802.11ac" in name else "Wi-Fi"
+            if std == "Wi-Fi 6" and re.search(r"\b59\d\d(\.\d)? MHz", run(["iw", "phy"])):
+                std = "Wi-Fi 6E"
+        else:
+            top = re.search(r"(\d+(\.\d+)?)\s*G(b|bE|igabit)\b", name)
+            std = (top.group(1) + " GbE") if top else "Gigabit" if "Gigabit" in name else "Ethernet"
+        name = re.sub(r"\s+(PCI Express|PCIe)\s+", " ", name)
+        name = re.sub(r"\s*(Wireless Network Adapter|Network Adapter|Ethernet Controller|Controller)$", "", name).strip()
+        out.append({"iface": os.path.basename(n), "kind": "wifi" if wifi else "ethernet", "name": name or driver,
+                    "standard": std, "driver": driver, "up": rd(p + "/operstate") == "up",
+                    "speed_mbps": speed if speed > 0 and not wifi else 0})
+    out.sort(key=lambda x: (not x["up"], x["kind"] != "ethernet"))
+    return out
+
+
+def bluetooth():
+    for h in sorted(glob.glob(SYS + "/sys/class/bluetooth/hci*")):
+        usb = os.path.dirname(os.path.realpath(h + "/device"))
+        for d in (os.path.realpath(h + "/device"), usb):
+            if os.path.exists(d + "/idVendor"):
+                n = usb_name(rd(d[len(SYS):] + "/idVendor"), rd(d[len(SYS):] + "/idProduct"))
+                if n:
+                    return n
+        return "Bluetooth"
+    return ""
+
+
+def audio():
+    out = []
+    for line in rd("/proc/asound/cards").splitlines():
+        m = re.match(r"\s*\d+\s+\[[^\]]*\]:\s*\S+\s+-\s+(.*)$", line)
+        if m:
+            out.append(m.group(1).strip())
+    return out
+
+
+def board():
+    d = lambda k: rd("/sys/class/dmi/id/" + k)
+    junk = re.compile(r"^(to be filled.*|default string|system product name|system manufacturer|o\.e\.m\.|none|)$", re.I)
+    clean = lambda s: "" if junk.match(s.strip()) else s.strip()
+    chassis = num(d("chassis_type"))
+    virt = run(["systemd-detect-virt", "--vm"]).strip()
+    form = "Virtual machine" if virt and virt != "none" else \
+           "Laptop" if chassis in (8, 9, 10, 14, 31, 32) else \
+           "Handheld" if chassis == 11 or d("product_name") in ("Jupiter", "Galileo") else \
+           "Mini PC" if chassis in (35, 36) else "Desktop" if chassis in (3, 4, 5, 6, 7, 13, 15, 16, 24) else "Computer"
+    vendor = clean(d("board_vendor")).replace("ASUSTeK COMPUTER INC.", "ASUS").replace("Micro-Star International Co., Ltd.", "MSI") \
+        .replace("Gigabyte Technology Co., Ltd.", "Gigabyte").replace("ASRock Incorporation", "ASRock")
+    return {"vendor": vendor, "name": clean(d("board_name")), "product": clean(d("product_name")),
+            "maker": clean(d("sys_vendor")), "bios": clean(d("bios_version")), "bios_date": d("bios_date"),
+            "form": form, "virtual": form == "Virtual machine"}
+
+
+def system():
+    os_rel = {}
+    for line in rd("/etc/os-release").splitlines():
+        k, _, v = line.partition("=")
+        os_rel[k] = v.strip().strip('"')
+    up = float((rd("/proc/uptime") or "0").split()[0])
+    pkgs = len([x for x in glob.glob(SYS + "/var/lib/pacman/local/*") if os.path.isdir(x)])
+    flat = sum(len(glob.glob(os.path.expanduser(p) + "/*")) for p in ("/var/lib/flatpak/app", "~/.local/share/flatpak/app"))
+    first = re.match(r"\[(\d{4}-\d\d-\d\d)", rd("/var/log/pacman.log")[:64])
+    sb = ""
+    for f in glob.glob(SYS + "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"):
+        try:
+            sb = "on" if open(f, "rb").read()[4:5] == b"\x01" else "off"
+        except OSError:
+            pass
+    plasma = re.search(r"([\d.]+)", run(["plasmashell", "--version"], timeout=3))
+    mid = rd("/etc/machine-id")
+    return {
+        "name": os_rel.get("NAME", "Photon Orchestrator"), "version": os_rel.get("VERSION_ID", ""),
+        "pretty": os_rel.get("PRETTY_NAME", ""),
+        "host": rd("/proc/sys/kernel/hostname"), "user": os.environ.get("USER", ""),
+        "kernel": rd("/proc/sys/kernel/osrelease"), "uptime_s": int(up),
+        "packages": pkgs, "flatpaks": flat, "installed": first.group(1) if first else "",
+        "desktop": ("KDE Plasma " + plasma.group(1)) if plasma else "KDE Plasma",
+        "session": os.environ.get("XDG_SESSION_TYPE", "").capitalize(),
+        "shell": os.path.basename(os.environ.get("SHELL", "")),
+        "uefi": os.path.isdir(SYS + "/sys/firmware/efi"), "secure_boot": sb,
+        "card_no": hashlib.sha256(mid.encode()).hexdigest()[:4].upper() if mid else "0000",
+    }
+
+
+# --- Rarity ------------------------------------------------------------------
+# A rough 0-100 score: processor up to 40 (threads 25, boost clock 10, 3D V-Cache 5), graphics
+# up to 45 (by model class, or by VRAM when the model isn't known), memory up
+# to 15 (64 GB fills it). Tiers: common < 30 <= holo < 55 <= prism < 78 <= ultra.
+# Calibration: a Steam Deck or a laptop on its own graphics is common, a
+# Ryzen 5 with an RTX 4060 is holo, Roben's 7700X + 4070 SUPER is prism, a
+# 9950X3D + RTX 5090 + 64 GB is ultra rare.
+TIERS = [(78, "ultra", "Ultra rare"), (55, "prism", "Prism holo"), (30, "holo", "Holo"), (0, "common", "Common")]
+
+
+def gpu_points(g):
+    if not g or g.get("integrated") or g.get("virtual"):
+        return 0
+    n = g["name"].upper()
+    m = re.search(r"RTX\s*(\d)0(\d)0\b", n)            # RTX 4070 -> gen 4, class 7
+    if m:
+        gen, cls = int(m.group(1)), int(m.group(2))
+        pts = {5: 10, 6: 18, 7: 26, 8: 36, 9: 45}.get(cls, 8)
+        pts += 3 if re.search(r"\bTI\b|SUPER", n) else 0
+        return max(0, min(45, pts - {5: 0, 4: 2, 3: 6, 2: 11}.get(gen, 14)))
+    m = re.search(r"RX\s*(\d)(\d)(\d)0\s*(XTX|XT|GRE)?", n)
+    if m:                                                 # RX 7900 XTX -> 7, 9; RX 9070 XT -> 9, 7
+        gen, cls = int(m.group(1)), int(m.group(2)) or int(m.group(3))
+        pts = {5: 6, 6: 16, 7: 24, 8: 30, 9: 38}.get(cls, 8) + {"XTX": 5, "XT": 3, "GRE": 1}.get(m.group(4) or "", 0)
+        return max(0, min(45, pts - {9: 0, 7: 2, 6: 7, 5: 12}.get(gen, 14)))
+    if "ARC" in n:
+        return 16
+    return round(min(g.get("vram_mb", 0) / 1024, 24) / 24 * 40)
+
+
+def rate(c, gs, mem):
+    cpu_pts = min(c["threads"], 24) / 24 * 25 + max(0, min(1, (c["max_mhz"] / 1000 - 3) / 2.5)) * 10 \
+        + (5 if "X3D" in c.get("model", "") else 0)
+    gpu_pts = max([gpu_points(g) for g in gs] or [0])
+    mem_pts = min(mem["total_mb"] / 1024, 64) / 64 * 15
+    score = round(cpu_pts + gpu_pts + mem_pts)
+    tier = next(t for t in TIERS if score >= t[0])
+    return {"score": score, "tier": tier[1], "label": tier[2],
+            "parts": {"cpu": round(cpu_pts), "gpu": gpu_pts, "memory": round(mem_pts)}}
+
+
+def collect():
+    c, gs, mem = cpu(), gpus(), memory()
+    return {"system": system(), "board": board(), "cpu": c, "gpus": gs, "memory": mem, "storage": storage(),
+            "displays": displays(), "network": network(), "bluetooth": bluetooth(), "audio": audio(),
+            "rarity": rate(c, gs, mem)}
+
+
+def gb(mb):
+    return f"{mb / 1024:.0f} GB" if mb >= 1024 else f"{mb} MB"
+
+
+def size(b):
+    for unit, n in (("TB", 1e12), ("GB", 1e9), ("MB", 1e6)):
+        if b >= n:
+            return f"{b / n:.1f} {unit}".replace(".0 ", " ")
+    return f"{b} B"
+
+
+def report(s):
+    y, b, c, m = s["system"], s["board"], s["cpu"], s["memory"]
+    lines = [f"System: {y['name']} {y['version']}".rstrip(), f"Kernel: {y['kernel']}", f"Desktop: {y['desktop']}" + (f" ({y['session']})" if y["session"] else ""),
+             f"Computer: {b['form']}" + (f", {b['vendor']} {b['name']}" if b["name"] else ""),
+             f"Firmware: {'UEFI' if y['uefi'] else 'BIOS'} {b['bios']} {b['bios_date']}, Secure Boot {y['secure_boot'] or 'unknown'}",
+             f"Processor: {c['model']}, {c['cores']} cores, {c['threads']} threads" + (f", up to {c['max_mhz'] / 1000:.1f} GHz" if c["max_mhz"] else "")]
+    for g in s["gpus"]:
+        lines.append(f"Graphics: {g['name']}" + (f", {gb(g['vram_mb'])}" if g["vram_mb"] else "")
+                     + f", driver {g['driver']} {g['driver_version']}".rstrip())
+    lines.append(f"Memory: {gb(m['total_mb'])}" + (f" {m['type']} at {m['speed']} MT/s, {m['slots_used']} of {m['slots']} slots" if m["type"] else ""))
+    for d in s["storage"]:
+        lines.append(f"Storage: {d['model']} ({d['kind']}, {size(d['size'])})")
+    for d in s["displays"]:
+        lines.append(f"Display: {d['name']} {d.get('width', 0)}×{d.get('height', 0)}" + (f" at {d['refresh']} Hz" if d.get("refresh") else "")
+                     + (f", scale {d['scale']:g}" if d.get("scale", 1) != 1 else ""))
+    for n in s["network"]:
+        lines.append(f"Network: {n['name']} ({n['standard']}, {n['driver']})")
+    if s["bluetooth"]:
+        lines.append(f"Bluetooth: {s['bluetooth']}")
+    lines.append(f"Packages: {y['packages']} (pacman)" + (f", {y['flatpaks']} (flatpak)" if y["flatpaks"] else ""))
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    data = collect()
+    if "--report" in sys.argv:
+        print(report(data))
+    else:
+        json.dump(data, sys.stdout, ensure_ascii=False, indent=1 if sys.stdout.isatty() else None)
+        print()
