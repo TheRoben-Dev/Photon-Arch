@@ -134,7 +134,8 @@ def hand_over(key):
         os.set_inheritable(r, True)
         os.set_inheritable(listener.fileno(), True)
         null = os.open(os.devnull, os.O_RDWR)
-        os.dup2(null, 0)
+        for fd in (0, 1, 2):     # the service outlives us: it must not hold our caller's pipes open
+            os.dup2(null, fd)
         try:
             os.execve(binary, [binary, "--pam-login", str(r), str(listener.fileno())], env)
         finally:
