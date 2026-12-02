@@ -13,13 +13,14 @@ arch=('x86_64')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami' 'systemsettings'
-         'photon-ui' 'photon-airplay' 'photon-apple' 'libpulse' 'gcc-libs' 'glibc')
+         'photon-ui' 'photon-airplay' 'photon-apple' 'libpulse' 'gcc-libs' 'glibc'
+         'python' 'hwdata' 'util-linux' 'ffmpeg')
 optdepends=('photon-control-center: photon-update, for the Updates page'
             'photon-settings: photon-ssh, for the Remote access page'
             'photon-gamemode: the Game Mode page'
             'photon-idle: the Idle Node page'
             'photon-peripherals: the Peripherals page'
-            'pciutils: graphics cards on the About page')
+            'libkscreen: current resolution and refresh rate on the About page')
 makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'kcmutils' 'kcoreaddons' 'ki18n' 'qt6-declarative' 'gcc' 'make')
 source=('src.tar' 'LICENSE')
 sha256sums=('SKIP' 'SKIP')

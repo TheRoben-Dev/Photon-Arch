@@ -123,7 +123,7 @@ QtObject {{
     // the computer did not go to sleep or power off, and a scene that was
     // never started ends too.
     property var giveUp: Timer {{
-        interval: (app.running ? app.sc.secs + (app.sc.hold || 0) : 25) * 1000
+        interval: (app.freeze > 0 ? 40 : app.running ? app.sc.secs + (app.sc.hold || 0) : 25) * 1000
         running: true; onTriggered: Qt.quit()
     }}
     onRunningChanged: giveUp.restart()
