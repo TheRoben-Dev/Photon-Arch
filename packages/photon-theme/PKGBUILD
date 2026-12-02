@@ -11,13 +11,14 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('GPL-3.0-or-later' 'OFL-1.1')
 depends=('bash' 'coreutils' 'gawk' 'breeze' 'breeze-icons' 'hicolor-icon-theme' 'aurorae' 'kvantum' 'ttf-jetbrains-mono' 'noto-fonts' 'qt6-declarative' 'kirigami' 'libplasma' 'plasma-workspace' 'plymouth' 'ocean-sound-theme' 'kconfig' 'pipewire' 'layer-shell-qt' 'glib2' 'systemd' 'procps-ng' 'grep')
 makedepends=('python')
-source=('generate.py' 'nightgrid_svg.py' 'nightgrid_icons.py' 'breeze-names.txt' 'sounds.py' 'grid_wallpaper.py' 'curtain.py' 'kvantum_svg.py' 'tokens.json' 'photon-limine-theme' 'photon-limine-theme.hook' 'photon-boot-splash' 'photon-login-sound' 'photon-curtain' 'photon-curtain.service' 'wordmark.bin'
+source=('generate.py' 'nightgrid_svg.py' 'nightgrid_icons.py' 'breeze-names.txt' 'sounds.py' 'grid_wallpaper.py' 'curtain.py' 'kvantum_svg.py' 'tokens.json' 'dossier.json' 'photon-limine-theme' 'photon-limine-theme.hook' 'photon-boot-splash' 'photon-login-sound' 'photon-curtain' 'photon-curtain.service' 'wordmark.bin'
         'Rajdhani-Regular.ttf' 'Rajdhani-Medium.ttf' 'Rajdhani-SemiBold.ttf' 'Rajdhani-Bold.ttf'
-        'Rajdhani-OFL.txt' 'LICENSE')
+        'Rajdhani-OFL.txt' 'InstrumentSerif-Regular.ttf' 'InstrumentSerif-Italic.ttf' 'InstrumentSerif-OFL.txt' 'LICENSE')
 # The font files are pinned: they come from google/fonts, not from this repo's authors.
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
             '6e1fc228a8318251a6e569502ec57bac1e4656c582f92f59ccecc4688e039b98' '12ff7dcfe4c206e3875ac53b1762eab57de6a2fa7f5a86c26b97b88d6591eac2' '94bbd25a18ca665999feb05a537de9fd2b860dcfb78bbe9ca00270825bf235da' '691470dd3286a14e9677940d0bf75796179841ba5215cbda1a2c8910a3226afd'
-            'f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f' 'SKIP')
+            'f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f'
+            'a99e3db50076202713812ed541feeb23ffeebb61db1fa6b1cf48fe590d37ef18' 'fecf4861d5202405b8bd45c683858b6870642a026784fe0dbf88ff55dedee8a0' 'SKIP' 'SKIP')
 
 build() {
   python generate.py --tokens tokens.json --version "${pkgver%%.r*}" "$srcdir/tree"
@@ -25,7 +26,7 @@ build() {
 
 package() {
   cp -r "$srcdir/tree/." "$pkgdir/"
-  install -Dm644 -t "$pkgdir/usr/share/fonts/photon" Rajdhani-*.ttf
+  install -Dm644 -t "$pkgdir/usr/share/fonts/photon" Rajdhani-*.ttf InstrumentSerif-*.ttf
   install -Dm755 photon-limine-theme "$pkgdir/usr/lib/photon/photon-limine-theme"
   install -Dm755 photon-boot-splash "$pkgdir/usr/bin/photon-boot-splash"
   install -Dm755 photon-login-sound "$pkgdir/usr/bin/photon-login-sound"
@@ -39,4 +40,5 @@ package() {
   install -Dm644 photon-limine-theme.hook "$pkgdir/usr/share/libalpm/hooks/photon-limine-theme.hook"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 Rajdhani-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/Rajdhani-OFL.txt"
+  install -Dm644 InstrumentSerif-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/InstrumentSerif-OFL.txt"
 }

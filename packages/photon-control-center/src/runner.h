@@ -22,6 +22,8 @@ public:
     Q_INVOKABLE bool start(const QStringList &argv);
     Q_INVOKABLE bool have(const QString &program) const;
     Q_INVOKABLE QString readFile(const QString &path) const;
+    // An environment variable of the session (USER, XDG_SESSION_TYPE...).
+    Q_INVOKABLE QString env(const QString &name) const;
 
 Q_SIGNALS:
     void resultsChanged();

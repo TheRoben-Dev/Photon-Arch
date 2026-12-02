@@ -751,17 +751,35 @@ def write(root, rel, data):
         path.write_text(data if data.endswith("\n") else data + "\n")
 
 
+def apply_dossier(tokens, default, path):
+    """Photon's refinement of Nightgrid (the dossier style, Roben 2026-12-02):
+    its palette replaces the default theme's colours everywhere, the extra
+    neutrals join them, and the serif joins the fonts. tokens.json itself
+    stays a plain copy of Nightgrid's tokens."""
+    if not path or not path.exists():
+        return
+    d = json.loads(path.read_text())
+    colors = tokens["themes"][default]["colors"]
+    colors.update(d.get("colors", {}))
+    colors.update(d.get("extra", {}))
+    tokens["on-accent"] = d.get("on-accent", tokens["on-accent"])
+    tokens["fonts"].update(d.get("fonts", {}))
+    tokens["dossier"] = {"rules": d.get("rules", {}), "motion": d.get("motion", {})}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root", type=pathlib.Path)
     ap.add_argument("--tokens", type=pathlib.Path, default=HERE / "tokens.json")
     ap.add_argument("--theme", help="default theme (defaults to the one in tokens.json)")
+    ap.add_argument("--dossier", type=pathlib.Path, default=HERE / "dossier.json")
     ap.add_argument("--version", default="0.1.0")
     ap.add_argument("--wallpaper-size", default="3840x2160")
     args = ap.parse_args()
 
     tokens = json.loads(args.tokens.read_text())
     default = args.theme or tokens["default"]
+    apply_dossier(tokens, default, args.dossier)
     mono, display = tokens["fonts"]["mono"], tokens["fonts"]["display"]
     on_accent = tokens["on-accent"]
     width, height = (int(v) for v in args.wallpaper_size.split("x"))
@@ -849,7 +867,12 @@ def main():
         ("org.kde.kdecoration2", {"library": "org.kde.kwin.aurorae", "theme": f"__aurorae__svg__{AURORAE}",
                                   "ButtonsOnLeft": "", "ButtonsOnRight": "IAX", "BorderSize": "Normal"}),
     ]))
+    # Lock screen: photon-ui's dossier plate (org.photon.dossier) carries the
+    # clock, so Plasma's own clock stays hidden until a key is pressed. The
+    # image stays configured for when that plugin is missing.
     write(root, "etc/xdg/kscreenlockerrc", ini([
+        ("Greeter", {"WallpaperPlugin": "org.photon.dossier"}),
+        ("Greeter][LnF][General", {"alwaysShowClock": "false"}),
         ("Greeter][Wallpaper][org.kde.image][General", {
             "Image": f"/usr/share/wallpapers/{wp}/", "PreviewImage": f"/usr/share/wallpapers/{wp}/"}),
     ]))

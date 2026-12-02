@@ -26,7 +26,7 @@ using namespace Qt::Literals::StringLiterals;
 
 namespace
 {
-const QColor kBackground(0x07, 0x08, 0x0B); // Nightgrid bg-0
+const QColor kBackground(0x05, 0x05, 0x06); // dossier paper (photon-theme/dossier.json bg-0)
 
 // "image://icon/NAME": an icon from the desktop's icon theme (Photon's).
 class IconProvider : public QQuickImageProvider

@@ -2,8 +2,9 @@
 #
 # org.photon.ui: Nightgrid's look as QML components (chamfered panels and
 # buttons, labels, status pills, page header) for Photon's own apps and
-# System Settings pages (D-21). Pure QML, nothing compiled. Tokens.qml is
-# generated from photon-theme's tokens.json at build time.
+# System Settings pages (D-21), in the dossier style that adapts Ryoku's ui kit
+# (photon-meridian, GPL-3.0). Pure QML plus two fragment shaders compiled with
+# qsb. Tokens.qml is generated from photon-theme's tokens.json and dossier.json.
 pkgname=photon-ui
 pkgver=${PHOTON_PKGVER:-0.1.0}
 pkgrel=1
@@ -11,20 +12,28 @@ pkgdesc='Photon Orchestrator: QML components in Nightgrid style'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('GPL-3.0-or-later')
-depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono')
-makedepends=('python')
-_qml=(qmldir Prefs.qml Chamfer.qml SectionLabel.qml Panel.qml StatusPill.qml PhotonButton.qml Hero.qml SettingRow.qml)
+depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono' 'kcoreaddons')
+makedepends=('python' 'qt6-shadertools')
 # makepkg takes sources by file name only, so the qml/ folder comes as a tar
 # that the build script makes (ci/build-packages.sh) and makepkg unpacks.
-source=('qml.tar' 'gen-tokens.py' 'tokens.json' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+source=('qml.tar' 'gen-tokens.py' 'tokens.json' 'dossier.json' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 build() {
-  python3 gen-tokens.py tokens.json Tokens.qml
+  python3 gen-tokens.py tokens.json Tokens.qml dossier.json
+  local f
+  for f in qml/shaders/*.frag; do
+    /usr/lib/qt6/bin/qsb --glsl "100 es,120,150" --hlsl 50 --msl 12 -o "$f.qsb" "$f"
+  done
 }
 
 package() {
   local dir="$pkgdir/usr/lib/qt6/qml/org/photon/ui"
-  install -Dm644 -t "$dir" "${_qml[@]/#/qml/}" Tokens.qml
+  install -Dm644 -t "$dir" qml/qmldir qml/*.qml Tokens.qml
+  install -Dm644 -t "$dir/shaders" qml/shaders/*.qsb
+  # the lock screen's plate, a Plasma wallpaper plugin built on these components
+  local wp="$pkgdir/usr/share/plasma/wallpapers/org.photon.dossier"
+  install -Dm644 -t "$wp" wallpaper/org.photon.dossier/metadata.json
+  install -Dm644 -t "$wp/contents/ui" wallpaper/org.photon.dossier/contents/ui/*.qml
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
