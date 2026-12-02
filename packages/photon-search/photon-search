@@ -469,7 +469,7 @@ def main(argv):
         return 0 if words else 2
     found = index.search(" ".join(words), everything=everything)
     if as_json:
-        print(json.dumps([{"id": d["id"], "title": d["title"], "subtitle": d.get("subtitle", ""),
+        print(json.dumps([{"id": d["id"], "title": d["title"], "subtitle": d.get("subtitle", ""), "icon": d["icon"],
                            "score": round(s, 3)} for s, d in found]))
     else:
         for s, d in found:

@@ -130,7 +130,8 @@
     "temperature",
     "redshift",
     "blue light"
-   ]
+   ],
+   "icon": "preferences-desktop-display-nightcolor"
   },
   {
    "id": "kcm_kscreen",
@@ -146,7 +147,8 @@
     "refresh rate",
     "scale",
     "HDR"
-   ]
+   ],
+   "icon": "preferences-desktop-display"
   },
   {
    "id": "kcm_fonts",
@@ -159,7 +161,8 @@
     "anti-aliasing",
     "size",
     "hinting"
-   ]
+   ],
+   "icon": "preferences-desktop-font"
   },
   {
    "id": "kcm_lookandfeel",
@@ -172,7 +175,8 @@
     "look and feel",
     "dark",
     "light"
-   ]
+   ],
+   "icon": "preferences-desktop-theme-global"
   },
   {
    "id": "kcm_wallpaper",
@@ -184,7 +188,8 @@
     "wallpaper",
     "background",
     "image"
-   ]
+   ],
+   "icon": "preferences-desktop-wallpaper"
   },
   {
    "id": "kcm_bluetooth",
@@ -197,7 +202,8 @@
     "devices",
     "pair",
     "headset"
-   ]
+   ],
+   "icon": "preferences-system-bluetooth"
   },
   {
    "id": "kcm_pulseaudio",
@@ -211,7 +217,8 @@
     "volume",
     "speakers",
     "microphone"
-   ]
+   ],
+   "icon": "preferences-desktop-sound"
   },
   {
    "id": "kcm_users",
@@ -224,7 +231,8 @@
     "account",
     "password",
     "avatar"
-   ]
+   ],
+   "icon": "system-users"
   },
   {
    "id": "kcm_networkmanagement",
@@ -238,7 +246,8 @@
     "wireless",
     "ethernet",
     "vpn"
-   ]
+   ],
+   "icon": "preferences-system-network"
   },
   {
    "id": "kcm_mouse",
@@ -251,7 +260,8 @@
     "pointer",
     "acceleration",
     "speed"
-   ]
+   ],
+   "icon": "preferences-desktop-mouse"
   },
   {
    "id": "kcm_keyboard",
@@ -264,7 +274,8 @@
     "layout",
     "repeat",
     "numlock"
-   ]
+   ],
+   "icon": "preferences-desktop-keyboard"
   },
   {
    "id": "kcm_notifications",
@@ -276,7 +287,8 @@
     "notifications",
     "popups",
     "do not disturb"
-   ]
+   ],
+   "icon": "preferences-desktop-notification"
   },
   {
    "id": "kcm_regionandlang",
@@ -409,7 +421,8 @@
     "adaptive",
     "LibrePods",
     "Bluetooth"
-   ]
+   ],
+   "icon": "audio-headphones"
   },
   {
    "id": "kcm_photon_about",
