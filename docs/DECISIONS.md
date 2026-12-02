@@ -678,6 +678,18 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Verified:** the install test (phase `curtain`) checks that the service runs and holds its delay lock, that the wake scene plays to its end, and takes a screenshot of the login scene stopped at 1.0 s.
 
+### D-41 · The wallet opens at a login without a password
+
+**Asked (Roben, 2026-12-02):** "id also like KDE's wallet login request to be possible to set to 'remember password', so it doesnt keep asking every time the PC boots. its annoying". He logs in automatically.
+
+**Checked.** On his computer `pam_kwallet5` is in `/usr/lib/pam.d/plasmalogin` and `plasmalogin-autologin` (his output, 2026-12-02), so the usual unlock is wired up. It opens the wallet with a key made from the password typed at login; an automatic login, and the login that brings the desktop back from Game Mode, type none. From kwallet-pam's and kwallet's sources (KDE/kwallet-pam `pam_kwallet.c`, KDE/kwallet `ksecretd/main.cpp`, read 2026-12-02): the key is PBKDF2-SHA512 of the password with the 56-byte salt in `~/.local/share/kwalletd/kdewallet.salt`, 50000 rounds, 56 bytes; the wallet service takes it with `--pam-login <pipe> <socket>` and then waits for the session's environment on that socket.
+
+**Decided.** `photon-wallet` (photon-settings) keeps that key, not the password, in `~/.local/share/photon/wallet.key` (mode 600), and `photon-wallet.service` hands it to the wallet service at login through the same interface, before the desktop's own services start. `photon-wallet remember` asks for the wallet's password once and tries it before keeping anything; `forget` undoes it. A user with no wallet yet who logs in without a password gets one with a random password (kept in `wallet.password` beside the key), so a new automatic-login install never asks. A login with a password is left to kwallet-pam.
+
+**What it is worth, plainly:** anyone who can read the user's files can open the wallet. That is the same exposure as an empty wallet password, and the same as the automatic login itself. It is not a protection against someone with the disk.
+
+**Not verified yet:** all of it on a real session; the install test reports it (`ci/vm/integrations.sh`) and is to enforce it once it has been seen to work. A switch in Control Center is the apps thread's part.
+
 ### D-42 · Photon Launcher replaces Kickoff
 
 **Asked (Roben, 2026-12-02, photo of the menu on his TV):** Zen had no icon in the menu since the day before, and "the start menu could also see some sprucing up in style & features".

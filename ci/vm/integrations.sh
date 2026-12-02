@@ -186,4 +186,14 @@ say "SHOT"; sleep 8   # Control Center on the AirPlay page, for the phase screen
 say "INFO integrations: wallet pam: $(grep -rsH kwallet /etc/pam.d /usr/lib/pam.d 2>/dev/null | sed 's|^/[a-z/]*pam.d/||' | tr -s ' \t' ' ' | tr '\n' '|' | cut -c1-600)"
 say "INFO integrations: wallet files: $(ls "$(getent passwd "$user" | cut -d: -f6)/.local/share/kwalletd" 2>&1 | tr '\n' ' ') ; kwalletd: $(pgrep -u "$user" -a 'kwalletd|ksecretd' | tr '\n' '|' | cut -c1-200)"
 say "INFO integrations: wallet open: $(as_user timeout 10 busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet isOpen s kdewallet 2>&1 | cut -c1-120) ; enabled: $(as_user timeout 10 busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet isEnabled 2>&1 | cut -c1-80) ; secrets owner: $(as_user timeout 10 busctl --user status org.freedesktop.secrets 2>&1 | grep -m1 -i 'comm\|exe\|fail' | cut -c1-100)"
+# D-41 (reported only until it has been seen to work): this VM logs in
+# without a password, so the wallet should have been made and opened by
+# photon-wallet, and "remember" should work on a wallet that already exists.
+say "INFO integrations: photon-wallet: $(as_user photon-wallet status 2>&1 | tr '\n' '|' | cut -c1-200) ; unit: $(as_user systemctl --user is-active photon-wallet.service 2>&1) ; log: $(journalctl -b --no-pager -o cat _UID="$(id -u "$user")" -g 'photon-wallet' 2>/dev/null | tail -n 4 | tr '\n' '|' | cut -c1-300)"
+home=$(getent passwd "$user" | cut -d: -f6)
+if [[ -s $home/.local/share/photon/wallet.password ]]; then
+  as_user photon-wallet forget > /dev/null 2>&1
+  say "INFO integrations: photon-wallet remember: $(as_user timeout 40 photon-wallet remember --password-stdin < "$home/.local/share/photon/wallet.password" 2>&1 | tr '\n' '|' | cut -c1-200) ; then: $(as_user photon-wallet status 2>&1 | tr '\n' '|' | cut -c1-200)"
+  say "INFO integrations: photon-wallet wrong password: $(echo nope | as_user timeout 40 photon-wallet remember --password-stdin 2>&1 | tr '\n' '|' | cut -c1-200)"
+fi
 say "PASS $phase"
