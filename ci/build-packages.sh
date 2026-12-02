@@ -36,6 +36,10 @@ for pkg in "${PACKAGES[@]}"; do
     cp "$ROOT/packages/photon-theme/tokens.json" "$work/$pkg/tokens.json"
     tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/qml.tar" qml
   fi
+  # photon-theme ships the launcher's QML package (generate.py copies it in).
+  if [[ $pkg == photon-theme ]]; then
+    tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/launcher.tar" launcher
+  fi
   # Compiled packages (photon-kcms) need their build tools; the others have none.
   mapfile -t mdeps < <(cd "$ROOT/packages/$pkg" && PHOTON_PKGVER="$pkgver" bash -c 'source PKGBUILD >/dev/null 2>&1; printf "%s\n" "${makedepends[@]}"' | sed '/^$/d')
   if (( ${#mdeps[@]} )); then

@@ -661,3 +661,17 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 **Limit:** the iPad display's port is not put back by the repair; it returns the next time the iPad display is switched on. Rules a user added by hand to a zone file that ended up empty are gone with it. Other first-boot marks of Photon's were not looked at for the same weakness.
 
 **Verified (run on 9386ba4, all phases passed):** the first boot's files survive the power cut; the install test also empties `home.xml` and the AirPlay mark, starts firewalld and checks that it runs, that AirPlay and SSH are back in the home zone, SSH stays out of public and the network is in the home zone again (`ci/vm/airplay.sh`).
+
+### D-40 · Photon Launcher replaces Kickoff
+
+**Asked (Roben, 2026-12-02, photo of the menu on his TV):** Zen had no icon in the menu since the day before, and "the start menu could also see some sprucing up in style & features".
+
+**Zen's icon.** Zen's "make Zen your default browser" prompt (Firefox's code) writes `~/.local/share/applications/userapp-Zen-*.desktop` (no icon, comment "Custom definition for Zen") and makes that copy the default browser. The menu's and the panel's browser pin is `preferred://browser`, so both showed the copy. Decided: `zen-browser-bin` sets the `DontCheckDefaultBrowser` policy (Photon already makes Zen the default, so the prompt has nothing to do), and user migration 0003 points the defaults back at `zen.desktop` and moves the copies to `~/.local/state/photon/migrate/0003-backup/`. Zen also gets a Photon icon (`zen-browser`: rings round a point, as Nightgrid lines).
+
+**Launcher.** Kickoff's look comes mostly from its own QML, which a Plasma style can only recolour. Decided by Claude, shown to Roben with screenshots before merging: a launcher of Photon's own, `org.photon.launcher` (QML in `packages/photon-theme/launcher/`, on Plasma's kicker models, so search, favourites, recent use and app actions are Plasma's). Black, white and red from the theme's tokens, Nightgrid's cut-corner boxes, Rajdhani labels. Features: search over apps, files and settings with grouped results and Enter for the first; pinned apps (Kickoff's pins carry over) with pin, unpin and move in the right-click menu; recent apps and files; every app A to Z and by category ("Lost & Found" shown as "Other"); a red mark on newly installed apps; Game Mode and the session (lock, log out, sleep, restart, shut down) in the footer; Home folder and Control Center in the header. It provides `org.kde.plasma.launchermenu`, so the Meta key opens it.
+- New users get it from the panel layout; user migration 0004 swaps Kickoff on existing panels (place, shortcut and pins kept). Panel edit mode, Show Alternatives brings Kickoff back.
+- Restart and sleep have their own icons now (they shared the power symbol).
+
+**Also found:** Plasma copies a colour scheme's colours into `~/.config/kdeglobals` when it applies it, so desktops set up before the palette changed (2026-12-01) kept the cyan-led colours. User migration 0005 copies the current Photon scheme's colours over that copy, for users on a Photon scheme only.
+
+**Not verified:** the launcher on Roben's PC (VM screenshot only); drag and drop to reorder pins (not built; the menu has Move earlier/later).

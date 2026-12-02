@@ -281,7 +281,7 @@ APP_ICONS = {
     "bug": ["tools-report-bug", "drkonqi", "org.kde.drkonqi"], "heart": ["help-donate"], "book": ["help-contents", "help-browser", "khelpcenter", "org.kde.khelpcenter"],
     "info": ["help-about", "hwinfo", "ktip", "kinfocenter", "org.kde.kinfocenter", "dialog-information"],
     "exe": ["system-run", "application-x-executable"], "logout": ["system-log-out"], "lock": ["system-lock-screen"],
-    "user": ["system-user-prompt", "system-users", "user-identity"], "power": ["system-shutdown", "system-reboot", "system-suspend", "system-suspend-hibernate"],
+    "user": ["system-user-prompt", "system-users", "user-identity"], "power": ["system-shutdown"], "update": ["system-reboot"], "moon": ["system-suspend", "system-suspend-hibernate"],
     "share": ["document-share", "knetattach"], "server": ["network-server"], "calendar": ["office-calendar", "korganizer", "org.kde.korganizer"],
     "clock": ["chronometer", "kclock", "org.kde.kclock", "ktimer", "preferences-system-time"],
     "printer": ["printer", "print-manager", "document-print"], "pictures": ["lighttable", "applications-graphics"],
@@ -291,7 +291,12 @@ APP_ICONS = {
     "keyboard": ["input-keyboard-virtual", "input-keyboard"], "check": ["tools-check-spelling"], "question": ["unknown"],
     "folder": ["org.kde.plasma.folder"], "cast": ["org.photon.AirPlay"], "games": ["org.photon.GameMode"],
     "install": ["org.photon.Installer"], "window": ["org.photon.WinApps"],
+    # Photon Launcher's own controls (launcher/org.photon.launcher).
+    "pin": ["photon-launcher-pinned"], "search": ["photon-launcher-search"], "home": ["photon-launcher-home"],
 }
+APP_ICONS["clock"].append("photon-launcher-recent")
+APP_ICONS["grid"].append("photon-launcher-all")
+APP_ICONS["games"].append("photon-launcher-gamemode")
 BATTERY_ALIASES = {"battery-empty": 0, "battery-caution": 10, "battery-low": 20, "battery-good": 60,
                    "battery-full": 100, "battery-missing": 0, "battery": 100}
 

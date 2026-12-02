@@ -4,6 +4,13 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Launcher and Zen (2026-12-02)
+
+- New application launcher, Photon Launcher (D-40, Roben: "the start menu could also see some sprucing up in style & features"). Black, white and red with Nightgrid's cut corners; search over apps, files and settings; pinned apps; recent apps and files; all apps A to Z and by category; Game Mode and the session in the footer; Home folder and Control Center in the header. Replaces Kickoff on new and existing panels (pins and shortcut kept).
+- Fix: Zen showed no icon in the menu and the panel (Roben). Zen's own "make default browser" prompt had made an icon-less copy of Zen the default browser. The prompt is off now, and a migration points the default back at Zen and removes the copy. Zen has a Photon icon.
+- Fix: desktops set up before 2026-12-01 kept the old cyan colours, because Plasma copies a scheme's colours into the user's settings. A migration refreshes them for Photon's schemes.
+- Restart and sleep have their own icons instead of the power symbol.
+
 ### README (2026-12-02)
 
 - README rewritten (Roben): banner art, screenshots from the CI install test, what Photon is, its features, how to install, update channels and rollback. Images in `docs/readme/`.
