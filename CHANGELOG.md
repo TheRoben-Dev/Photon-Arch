@@ -12,6 +12,10 @@ All notable changes to this project. Newest first.
 
 - Login, wake, sleep and power off each have an animation on the beat of their own sound (D-40, Roben). Two black shutters open from, or close to, one white line; the Photon name lights on every knock and sends a line of light along the grid. New sounds for wake, sleep and power off, in the login sound's family. `photon-curtain on|off` switches the pictures; `photon-curtain login|wake|sleep|shutdown` plays one. Sleep waits 1.8 s for its scene, power off about 3 s.
 
+### Wallet (2026-12-02)
+
+- The KDE wallet no longer has to ask for its password at every boot on a computer that logs in automatically (D-41, Roben). `photon-wallet remember` asks for the wallet's password once; after that it opens at login by itself, also on the way back from Game Mode. New installs with automatic login get a wallet that never asks. `photon-wallet forget` undoes it.
+
 ### Firewall (2026-12-02)
 
 - Fix: a power cut soon after the first boot could leave the firewall broken for good, or AirPlay blocked for good (D-39). The first-boot firewall steps had not forced their files to disk, so `home.xml` (which firewalld then refuses to load) or the step's own "done" mark came back empty. The steps now write to disk before they finish, an empty mark means "do it again", and `photon-firewall-heal` removes an empty zone file before firewalld starts and puts Photon's rules back after it, so a computer already hit repairs itself at the next boot. Found by the install test, which cuts the power 20 seconds after the first boot.
