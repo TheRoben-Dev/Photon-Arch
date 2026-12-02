@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Tailscale on Photon Orchestrator (D-43): Arch's own tailscale package, set up
+# Tailscale on Photon Orchestrator (D-44): Arch's own tailscale package, set up
 # for the desktop and driven from Control Center's Tailscale page.
 #
 #   photon-tailscale status [--json]   anyone: never needs a password
@@ -145,7 +145,7 @@ cmd_dns_resolved() {
   [[ -e /etc/resolv.conf && ! -L /etc/resolv.conf ]] && cp -f /etc/resolv.conf "$before"
   install -Dm644 /dev/stdin "$nm_dns" <<'CONF'
 # Written by "photon-tailscale on": NetworkManager hands DNS to
-# systemd-resolved, so Tailscale can add its own names next to it (D-43).
+# systemd-resolved, so Tailscale can add its own names next to it (D-44).
 [main]
 dns=systemd-resolved
 CONF
@@ -165,7 +165,7 @@ CONF
   sync -f /etc/resolv.conf "$nm_dns" 2>/dev/null || sync
 }
 
-# The tailnet counts as the home network (D-43): what the home zone lets in
+# The tailnet counts as the home network (D-44): what the home zone lets in
 # (SSH when it is on, AirPlay) is reachable from your own devices on Tailscale.
 cmd_firewall() {
   need_root firewall
@@ -273,7 +273,7 @@ cmd_offer_exit() {
   case ${1:-} in
     on)
       install -Dm644 /dev/stdin "$exit_sysctl" <<'CONF'
-# Written by "photon-tailscale offer-exit on" (D-43): this computer forwards
+# Written by "photon-tailscale offer-exit on" (D-44): this computer forwards
 # traffic for devices that use it as their Tailscale exit node.
 net.ipv4.ip_forward = 1
 net.ipv6.conf.all.forwarding = 1

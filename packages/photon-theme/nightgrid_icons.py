@@ -58,7 +58,7 @@ GLYPHS.update({
     "mic-off": "M26,10 H38 V34 H26 Z M18,28 V36 L24,42 H40 L46,36 V28 M32,42 V54 M24,54 H40 M10,54 L54,10",
     "headphones": "M14,40 V28 L22,14 H42 L50,28 V40 M10,36 H20 V52 H10 Z M44,36 H54 V52 H44 Z",
     "puzzle": "M12,22 H26 V14 H38 V22 H52 V52 H12 Z",
-    # Tailscale (D-43): three linked nodes, a private network of your own devices.
+    # Tailscale (D-44): three linked nodes, a private network of your own devices.
     "mesh": "M10,12 H22 V24 H10 Z M42,12 H54 V24 H42 Z M26,42 H38 V54 H26 Z M22,18 H42 M18,24 L29,42 M46,24 L35,42",
     "rocket": "M32,8 L42,22 V42 H22 V22 Z M22,34 L12,46 H22 M42,34 L52,46 H42 M28,48 V56 M36,48 V56",
     "eye": "M6,32 L20,18 H44 L58,32 L44,46 H20 Z M32,25 A7,7 0 1 1 31.9,25",

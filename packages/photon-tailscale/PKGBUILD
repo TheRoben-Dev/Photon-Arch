@@ -1,6 +1,6 @@
 # Maintainer: Roben <https://github.com/TheRoben-Dev>
 #
-# Tailscale, built into the desktop (D-43). Tailscale itself is Arch's own
+# Tailscale, built into the desktop (D-44). Tailscale itself is Arch's own
 # package from [extra], so it updates with the rest of the system and no
 # outside repository is involved (D-32). This adds what makes it part of
 # Photon: photon-tailscale (the back end of Control Center's Tailscale page),

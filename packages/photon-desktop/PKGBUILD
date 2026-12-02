@@ -49,7 +49,7 @@ depends=(
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
   # Tailscale, set up for the desktop and on Control Center's Network page
-  # (D-43). Off until turned on there.
+  # (D-44). Off until turned on there.
   'photon-tailscale'
   # Audio
   'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'pipewire-jack' 'wireplumber' 'sof-firmware'

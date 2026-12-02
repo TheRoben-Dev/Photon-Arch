@@ -214,7 +214,7 @@ On the installed system, after updating to a build with `photon-apple`. Everythi
 **Apple Music**
 - [ ] Cider and Sidra both install from the Apple Music page, sign in, and play.
 
-### Tailscale (D-43)
+### Tailscale (D-44)
 
 - [ ] Control Center → Network → Tailscale shows **Off** and asks for no password just by opening it.
 - [ ] **Turn on**: one password prompt, then the browser opens Tailscale's sign-in page. Sign in; the page moves to **Connected** by itself within a few seconds and lists your other devices.
