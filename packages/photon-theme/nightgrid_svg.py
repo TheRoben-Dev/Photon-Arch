@@ -303,6 +303,8 @@ GLYPHS = {
     "photon": "M32,8 L54,20 V44 L32,56 L10,44 V20 Z M32,22 V42 M22,27 L32,22 L42,27",
     "search": "M28,12 A16,16 0 1 1 27.9,12 M40,40 L54,54",
     "folder": "M14,24 H26 L30,18 H50 V46 H14 Z",
+    # Zen's mark (rings round a point), drawn as Nightgrid lines.
+    "zen": "M32,9 A23,23 0 1 1 31.9,9 M32,20 A12,12 0 1 1 31.9,20 M32,31 H32.1",
     "browser": "M32,10 A22,22 0 1 1 31.9,10 M10,32 H54 M32,10 C22,20 22,44 32,54 M32,10 C42,20 42,44 32,54",
     "mail": "M10,16 H54 V48 H10 Z M10,18 L32,36 L54,18",
     "disk": "M12,14 H52 V50 H12 Z M12,38 H52 M42,44 H44.1 M20,44 H30",
@@ -414,12 +416,13 @@ APPS = {
     "photon": ["start-here-kde", "start-here-kde-plasma", "start-here", "start-here-symbolic",
                "start-here-kde-symbolic", "photon-orchestrator", "distributor-logo"],
     "search": ["system-search", "kfind", "org.kde.kfind", "krunner", "plasma-search"],
+    "zen": ["zen-browser", "zen", "app.zen_browser.zen", "zen-browser-bin"],
     "browser": ["internet-web-browser", "web-browser", "applications-internet"],
     "mail": ["internet-mail", "mail-client", "kmail"],
     "disk": ["partitionmanager", "org.kde.partitionmanager", "drive-harddisk", "filelight", "org.kde.filelight"],
     "lock": ["kwalletmanager", "kwalletmanager5", "preferences-desktop-user-password"],
     "user": ["preferences-desktop-user", "system-users", "user-identity"],
-    "power": ["system-shutdown", "system-log-out", "system-reboot"],
+    "power": ["system-shutdown"],      # restart, sleep and log out have their own (nightgrid_icons)
     "clock": ["kclock", "org.kde.kclock", "preferences-system-time"],
     "trash": [],
 }

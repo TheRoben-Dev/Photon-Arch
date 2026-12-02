@@ -1,0 +1,52 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Search by meaning (D-43): the launcher and KRunner find apps, settings pages
+# and actions from plain questions ("make the screen warmer" finds Night
+# Light). WordLlama word vectors, on this computer, nothing sent anywhere.
+# See README.md.
+pkgname=photon-search
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: find apps, settings and actions by what you mean, on this computer'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('GPL-3.0-or-later' 'MIT')   # MIT: the WordLlama model (LICENSE.wordllama)
+depends=('python' 'python-numpy' 'python-dbus' 'python-gobject' 'glib2' 'kde-cli-tools' 'krunner')
+optdepends=('photon-control-center: settings pages in the results')
+makedepends=('python-numpy')   # check() runs the search tests; the build installs makedepends only
+# The model: WordLlama's 256-dimension "l2_supercat" vectors and tokenizer,
+# taken from its PyPI wheel (MIT). Pinned on purpose: a new model changes
+# what search finds, so an upgrade goes through test_search.py first.
+_wl=0.4.0.post1
+source=('photon-search' 'photon_embed.py' 'intents.json' 'org.photon.search.desktop' 'org.photon.search.service'
+        'test_search.py' 'fixture.json' 'queries.json' 'LICENSE'
+        "wordllama-$_wl.whl::https://files.pythonhosted.org/packages/bc/3d/4917a64f871b1c7404ff62653cac905279b6c422986720e98ff58c654342/wordllama-$_wl-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl")
+noextract=("wordllama-$_wl.whl")
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP'
+            'c78466f0600550742b37eb9f8212cac1e548632f41bfc1f6c828b5726332b49e')
+
+prepare() {
+  mkdir -p model
+  bsdtar -xf "wordllama-$_wl.whl" -C model \
+    wordllama/weights/l2_supercat_256.safetensors \
+    wordllama/tokenizers/l2_supercat_tokenizer_config.json \
+    "wordllama-$_wl.dist-info/licenses/LICENSE"
+  ln -sf wordllama/weights/l2_supercat_256.safetensors model/wordllama.safetensors
+  ln -sf wordllama/tokenizers/l2_supercat_tokenizer_config.json model/tokenizer.json
+}
+
+check() {
+  python test_search.py "$srcdir/model"
+}
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "model/wordllama-$_wl.dist-info/licenses/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.wordllama"
+  install -Dm755 photon-search "$pkgdir/usr/bin/photon-search"
+  install -Dm644 photon_embed.py "$pkgdir/usr/lib/photon-search/photon_embed.py"
+  install -Dm644 intents.json "$pkgdir/usr/share/photon-search/intents.json"
+  install -Dm644 model/wordllama/weights/l2_supercat_256.safetensors "$pkgdir/usr/share/photon-search/wordllama.safetensors"
+  install -Dm644 model/wordllama/tokenizers/l2_supercat_tokenizer_config.json "$pkgdir/usr/share/photon-search/tokenizer.json"
+  install -Dm644 org.photon.search.desktop "$pkgdir/usr/share/krunner/dbusplugins/org.photon.search.desktop"
+  install -Dm644 org.photon.search.service "$pkgdir/usr/share/dbus-1/services/org.photon.search.service"
+}

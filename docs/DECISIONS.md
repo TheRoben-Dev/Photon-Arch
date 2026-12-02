@@ -690,3 +690,27 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Not verified yet:** all of it on a real session; the install test reports it (`ci/vm/integrations.sh`) and is to enforce it once it has been seen to work. A switch in Control Center is the apps thread's part.
 
+### D-42 · Photon Launcher replaces Kickoff
+
+**Asked (Roben, 2026-12-02, photo of the menu on his TV):** Zen had no icon in the menu since the day before, and "the start menu could also see some sprucing up in style & features".
+
+**Zen's icon.** Zen's "make Zen your default browser" prompt (Firefox's code) writes `~/.local/share/applications/userapp-Zen-*.desktop` (no icon, comment "Custom definition for Zen") and makes that copy the default browser. The menu's and the panel's browser pin is `preferred://browser`, so both showed the copy. Decided: `zen-browser-bin` sets the `DontCheckDefaultBrowser` policy (Photon already makes Zen the default, so the prompt has nothing to do), and user migration 0003 points the defaults back at `zen.desktop` and moves the copies to `~/.local/state/photon/migrate/0003-backup/`. Zen also gets a Photon icon (`zen-browser`: rings round a point, as Nightgrid lines).
+
+**Launcher.** Kickoff's look comes mostly from its own QML, which a Plasma style can only recolour. Decided by Claude, shown to Roben with screenshots before merging: a launcher of Photon's own, `org.photon.launcher` (QML in `packages/photon-theme/launcher/`, on Plasma's kicker models, so search, favourites, recent use and app actions are Plasma's). Black, white and red from the theme's tokens, Nightgrid's cut-corner boxes, Rajdhani labels. Features: search over apps, files and settings with grouped results and Enter for the first; pinned apps (Kickoff's pins carry over) with pin, unpin and move in the right-click menu; recent apps and files; every app A to Z and by category ("Lost & Found" shown as "Other"); a red mark on newly installed apps; Game Mode and the session (lock, log out, sleep, restart, shut down) in the footer; Home folder and Control Center in the header. It provides `org.kde.plasma.launchermenu`, so the Meta key opens it.
+- New users get it from the panel layout; user migration 0004 swaps Kickoff on existing panels (place, shortcut and pins kept). Panel edit mode, Show Alternatives brings Kickoff back.
+- Restart and sleep have their own icons now (they shared the power symbol).
+
+**Also found:** Plasma copies a colour scheme's colours into `~/.config/kdeglobals` when it applies it, so desktops set up before the palette changed (2026-12-01) kept the cyan-led colours. User migration 0005 copies the current Photon scheme's colours over that copy, for users on a Photon scheme only.
+
+**Not verified:** the launcher on Roben's PC (VM screenshot only); drag and drop to reorder pins (not built; the menu has Move earlier/later).
+
+### D-43 · Search by meaning, on this computer
+
+**Asked (Roben, 2026-12-02):** "is it also possible to have natural language search?" Offered three ways (a local meaning-match, a small local language model, or a cloud model); Roben chose the local meaning-match: fast, on the CPU, nothing leaves the computer.
+
+**Decided:** `photon-search`, a KRunner D-Bus runner, so the launcher and KRunner both get its results under "Suggested". The model is WordLlama's static word vectors (MIT, 16 MB, from its PyPI wheel, pinned): a sentence's vector is the average of its tokens' vectors, so a query costs milliseconds and needs only numpy. The tokenizer and pooling are reimplemented in Python (`photon_embed.py`); CI checks them against the real `wordllama` package. Indexed: installed apps, Control Center's pages (new `photon-control-center --list-json` with descriptions and keywords), and `intents.json`, plain phrases for pages and apps plus a few actions (Game Mode, lock, sleep, restart, shut down, log out, trash). Rejected: a language model on the CPU (seconds per query and hundreds of MB, for a menu); sending queries to a cloud model (Roben's choice, and a menu should work offline).
+
+**Verified:** 38 of 39 test questions, worded differently from the phrases, find the right entry first on a miniature Photon desktop (`packages/photon-search/queries.json`); nonsense finds nothing. The install test asks the running service "make the screen warmer" and requires Night Light first.
+
+**Limits:** English only (the vectors are English). Word vectors miss idioms ("touch up a photo" does not find GIMP). Results appear only for what is installed.
+

@@ -2,6 +2,7 @@
 //
 //   photon-control-center [PAGE|SECTION]   open (a running window is reused)
 //   photon-control-center --list           print every page: section, id, name
+//   photon-control-center --list-json      the same as JSON, with descriptions and keywords (photon-search reads it)
 //   photon-control-center --check [ID...]  load each page off screen, report failures
 #include "catalog.h"
 #include "window.h"
@@ -15,6 +16,9 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QIcon>
 #include <QQmlEngine>
 #include <QScrollArea>
@@ -35,6 +39,26 @@ int list(const Catalog &catalog)
             out << s.id << '\t' << p.id << '\t' << p.name << '\t' << (p.photon ? u"photon"_s : p.category) << '\n';
         }
     }
+    return 0;
+}
+
+int listJson(const Catalog &catalog)
+{
+    QJsonArray pages;
+    for (const CcSection &s : catalog.sections()) {
+        for (const CcPage &p : catalog.pagesIn(s.id)) {
+            pages.append(QJsonObject{
+                {u"id"_s, p.id},
+                {u"name"_s, p.name},
+                {u"description"_s, p.description},
+                {u"icon"_s, p.icon},
+                {u"section"_s, s.id},
+                {u"sectionTitle"_s, s.title},
+                {u"keywords"_s, QJsonArray::fromStringList(p.keywords)},
+            });
+        }
+    }
+    QTextStream(stdout) << QJsonDocument(pages).toJson(QJsonDocument::Compact) << '\n';
     return 0;
 }
 
@@ -83,6 +107,7 @@ int main(int argc, char **argv)
     parser.setApplicationDescription(i18n("Every setting of Photon Orchestrator in one place."));
     parser.addHelpOption();
     parser.addOption({u"list"_s, i18n("Print every page with its section and exit.")});
+    parser.addOption({u"list-json"_s, i18n("Print every page as JSON, with its description and keywords, and exit.")});
     parser.addOption({u"check"_s, i18n("Load every page (or the given ones) and report the ones that fail.")});
     parser.addOption({u"cycle"_s, i18n("Open every page (or the given ones) in the window one after another, twice, then exit. A test.")});
     parser.addPositionalArgument(u"page"_s, i18n("A page (for example kcm_photon_airplay) or a section (for example updates)."), u"[page]"_s);
@@ -91,6 +116,9 @@ int main(int argc, char **argv)
     Catalog catalog;
     catalog.load();
 
+    if (parser.isSet(u"list-json"_s)) {
+        return listJson(catalog);
+    }
     if (parser.isSet(u"list"_s)) {
         return list(catalog);
     }

@@ -256,6 +256,25 @@ jobs:
             tail -n 40 out/smoke/serial-tail.txt | cut -c1-200 2>/dev/null || true
           fi
 
+  search:
+    name: Search model matches WordLlama
+    # photon-search reimplements WordLlama's tokenizer and pooling in numpy;
+    # this checks both against the real package, and runs the search tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Compare with wordllama and run the search tests
+        run: |
+          pip install --quiet 'wordllama==0.4.0.post1' numpy
+          wl=$(python -c 'import wordllama, os; print(os.path.dirname(wordllama.__file__))')
+          mkdir -p /tmp/model
+          ln -s "$wl/weights/l2_supercat_256.safetensors" /tmp/model/wordllama.safetensors
+          ln -s "$wl/tokenizers/l2_supercat_tokenizer_config.json" /tmp/model/tokenizer.json
+          python packages/photon-search/test_search.py /tmp/model --verbose
+
   publish:
     name: Publish
     needs: [build, verify]

@@ -4,6 +4,15 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Launcher, search and Zen (2026-12-02)
+
+- New application launcher, Photon Launcher (D-42, Roben: "the start menu could also see some sprucing up in style & features"). Black, white and red with Nightgrid's cut corners; search over apps, files and settings; pinned apps; recent apps and files; all apps A to Z and by category; Game Mode and the session in the footer; Home folder and Control Center in the header. Replaces Kickoff on new and existing panels (pins and shortcut kept).
+- Fix: Zen showed no icon in the menu and the panel (Roben). Zen's own "make default browser" prompt had made an icon-less copy of Zen the default browser. The prompt is off now, and a migration points the default back at Zen and removes the copy. Zen has a Photon icon.
+- Fix: desktops set up before 2026-12-01 kept the old cyan colours, because Plasma copies a scheme's colours into the user's settings. A migration refreshes them for Photon's schemes.
+- Restart and sleep have their own icons instead of the power symbol.
+- Icons for 76 common outside apps (Steam, Discord, Spotify, OBS, VLC, GIMP, Blender, browsers, LibreOffice, JetBrains IDEs and more): each keeps its own mark and colour, on the Nightgrid tile (Roben).
+- Search by meaning (D-43, Roben: "is it also possible to have natural language search?"). The launcher and KRunner understand plain questions: "make the screen warmer" finds Night Light, "pair my headphones" finds Bluetooth, "lock the computer" locks it. Results show under Suggested. It runs on this computer in milliseconds, and nothing is sent anywhere. English only for now.
+
 ### Control Center sidebar (2026-12-02)
 
 - Fix: pages from KDE showed dimmer text in the sidebar than Photon's own pages, so the list looked uneven (Roben). Every entry now uses the same text colour; the selection bar and highlight still mark the open page.
