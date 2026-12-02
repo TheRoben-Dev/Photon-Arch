@@ -246,9 +246,9 @@ if [[ $phase == curtain ]]; then
   for _ in $(seq 10); do systemd-inhibit --list 2>/dev/null | grep -q 'Photon Orchestrator' && { held=yes; break; }; sleep 1; done
   [[ $held == yes ]] || { systemd-inhibit --list 2>&1 | dump; fail "the service does not hold its place before sleep"; }
   played=$(as_user timeout 25 photon-curtain wake 2>&1)
-  grep -q 'played wake' <<< "$played" || { dump <<< "$played"; fail "the wake scene did not play"; }
+  grep -q 'played wake' <<< "$played" || { dump <<< "$played"; journalctl -b --no-pager -n 600 2>/dev/null | grep -iE 'qml|curtain' | tail -n 15 | cut -c1-300 | dump; fail "the wake scene did not play"; }
   qmlbin=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
-  as_user env QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell "$qmlbin" /usr/share/photon/curtain/Curtain.qml -- scene=login freeze=1.0 > /run/photon-curtain-test.log 2>&1 &
+  as_user env QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell "$qmlbin" /usr/share/photon/curtain/Curtain.qml -- scene=login freeze=1.0 > /run/photon-curtain-test.log 2>&1 &
   sleep 6
   grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log || { dump < /run/photon-curtain-test.log; fail "the stopped login scene did not start"; }
   bad=$(grep -v 'PHOTON_CURTAIN_' /run/photon-curtain-test.log | grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign' || true)

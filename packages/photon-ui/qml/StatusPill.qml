@@ -1,28 +1,29 @@
-// Small state badge: a dot and an uppercase word. level: ok | warn | off | danger | info
+// Small state mark (dossier style): a square and a mono caps word. Neutrals
+// carry state; red only for what needs attention.
+// level: ok | info | off | warn | danger
 import QtQuick
 
 Item {
     id: root
     property string level: "off"
     property string text: ""
-    readonly property color tone: level === "ok" ? Tokens.ok
-                                : level === "warn" ? Tokens.warn
-                                : level === "danger" ? Tokens.danger
-                                : level === "info" ? Tokens.primary : Tokens.text_1
+    readonly property bool attention: level === "warn" || level === "danger"
+    readonly property color tone: attention ? Tokens.signal : level === "off" ? Tokens.inkFaint : Tokens.ink
     implicitWidth: label.implicitWidth + 30
     implicitHeight: 22
 
-    Chamfer {
+    Rectangle {
         anchors.fill: parent
-        cut: Tokens.chamferSm
-        fillColor: Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.10)
-        strokeColor: Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.45)
+        color: "transparent"
+        border.width: 1
+        border.color: root.attention ? Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.6) : Tokens.hair
     }
     Rectangle {
-        id: dot
-        width: 6; height: 6; radius: 3
+        width: 6; height: 6
         x: 10; anchors.verticalCenter: parent.verticalCenter
-        color: root.tone
+        color: root.level === "off" ? "transparent" : root.tone
+        border.width: 1
+        border.color: root.tone
     }
     Text {
         id: label
@@ -30,8 +31,8 @@ Item {
         text: root.text
         color: root.tone
         font.family: Tokens.fontMono
-        font.pixelSize: Tokens.fsXs
+        font.pixelSize: Tokens.fsXs - 1
         font.capitalization: Font.AllUppercase
-        font.letterSpacing: 1
+        font.letterSpacing: (Tokens.fsXs - 1) * Tokens.labelTracking
     }
 }

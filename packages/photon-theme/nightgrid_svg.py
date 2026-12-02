@@ -37,7 +37,7 @@ def _blend(a, b, t):
 # --- Nine-slice frames (Plasma FrameSvg and Aurorae use the same layout) -----
 
 def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alpha=1.0,
-          edge=1, top=None, cut_br=True, bracket=True):
+          edge=1, top=None, cut_br=True, bracket=True, cut_tl=True, ticks=None, tick=6):
     """One frame as nine touching elements, drawn at (x0, y0).
 
     prefix   element id prefix ("" or "decoration-", "mask-", ...)
@@ -45,6 +45,8 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
              bracket, second the colour of a tick on the bottom right cut (None: no tick)
     cs       corner element size, cut the chamfer length, mid the edge length
     top      (height, colour) of an extra bar along the top edge, or None
+    cut_tl   False draws the top left corner square (the dossier panels)
+    ticks    colour of short corner marks on the square corners (dossier), or None
     """
     out = []
     x1, x2 = x0 + cs, x0 + cs + mid          # column starts: left, centre, right
@@ -55,15 +57,29 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
         # Keeps the element's bounding box exact where the corner is cut away.
         return _rect(x, y, w, h, "#000000", 0)
 
-    # Top left: cut corner with the lead-colour bracket.
-    tl = [bbox(x0, y0, cs, cs),
-          _poly([(x0 + cut, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0 + cut)], fill, alpha)]
-    if e:
+    def mark(x, y, dx, dy):
+        # a corner tick: an L of length `tick` from (x, y) inwards along dx, dy
+        return [_rect(x if dx > 0 else x - tick, y if dy > 0 else y - e, tick, e, ticks),
+                _rect(x if dx > 0 else x - e, y if dy > 0 else y - tick, e, tick, ticks)]
+
+    # Top left: cut corner with the lead-colour bracket, or square with a tick.
+    if not cut_tl:
+        tl = [_rect(x0, y0, cs, cs, fill, alpha)]
+        if e:
+            tl += [_rect(x0, y0, cs, e, line), _rect(x0, y0, e, cs, line)]
+            if ticks:
+                tl += mark(x0, y0, 1, 1)
+        out.append(_group(prefix + "topleft", tl))
+    else:
+        tl = [bbox(x0, y0, cs, cs),
+              _poly([(x0 + cut, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0 + cut)], fill, alpha)]
+    if cut_tl and e:
         c = lead if bracket else line
         w = 2 * e if bracket else e
         tl.append(_poly([(x0 + cut, y0), (x1, y0), (x1, y0 + w), (x0 + cut + w * 0.42, y0 + w),
                          (x0 + w, y0 + cut + w * 0.42), (x0 + w, y1), (x0, y1), (x0, y0 + cut)], c))
-    out.append(_group(prefix + "topleft", tl))
+    if cut_tl:
+        out.append(_group(prefix + "topleft", tl))
 
     # Top edge.
     t = [_rect(x1, y0, mid, cs, fill, alpha)]
@@ -76,6 +92,8 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
     tr = [_rect(x2, y0, cs, cs, fill, alpha)]
     if e:
         tr += [_rect(x2, y0, cs, e, line), _rect(x2 + cs - e, y0, e, cs, line)]
+        if ticks:
+            tr += mark(x2 + cs, y0, -1, 1)
     out.append(_group(prefix + "topright", tr))
 
     left = [_rect(x0, y1, cs, mid, fill, alpha)] + ([_rect(x0, y1, e, mid, line)] if e else [])
@@ -87,6 +105,8 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
     bl = [_rect(x0, y2, cs, cs, fill, alpha)]
     if e:
         bl += [_rect(x0, y2, e, cs, line), _rect(x0, y2 + cs - e, cs, e, line)]
+        if ticks:
+            bl += mark(x0, y2 + cs, 1, -1)
     out.append(_group(prefix + "bottomleft", bl))
     b = [_rect(x1, y2, mid, cs, fill, alpha)] + ([_rect(x1, y2 + cs - e, mid, e, line)] if e else [])
     out.append(_group(prefix + "bottom", b))
@@ -112,12 +132,19 @@ def frame(prefix, x0, y0, fill, line, lead, second, *, cs=12, cut=8, mid=32, alp
 
 
 def plasma_frame(c, *, alpha=0.96, cs=12, cut=8, surface="bg-1"):
-    """A Plasma FrameSvg background: panel, popup or tooltip."""
+    """A Plasma FrameSvg background: panel, popup or tooltip.
+
+    The dossier plate (after Ryoku's panels, photon-meridian, GPL-3.0): square
+    with one cut at the bottom right, a hairline, and brighter ticks on the
+    three square corners. Neutral all round: panels are furniture, not signals.
+    """
     size = 2 * cs + 32
-    # Neutral all round: panels and popups are furniture, not signals.
-    body = frame("", 0, 0, c[surface], c["line"], _blend(c["line"], c["text-1"], 0.6), None, cs=cs, cut=cut, alpha=alpha)
+    rule = c.get("rule-2", c["line"])
+    tick = _blend(c["line"], c["text-0"], 0.55)
+    body = frame("", 0, 0, c[surface], rule, rule, None, cs=cs, cut=cut, alpha=alpha,
+                 cut_tl=False, ticks=tick, tick=min(6, cs - 2))
     # The same outline, opaque, tells the compositor where to blur.
-    body += frame("mask-", size + 8, 0, "#000000", "#000000", "#000000", "#000000", cs=cs, cut=cut, edge=0)
+    body += frame("mask-", size + 8, 0, "#000000", "#000000", "#000000", "#000000", cs=cs, cut=cut, edge=0, cut_tl=False)
     return _svg(2 * size + 8, size, body)
 
 
