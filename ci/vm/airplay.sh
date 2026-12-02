@@ -39,7 +39,7 @@ done
 
 # Firewall: added once, to the home zone, and the network of that moment is
 # marked as the home network.
-wait_for 60 test -e /var/lib/photon/airplay-firewall-v2 || { journalctl -b --no-pager -u photon-airplay-firewall -n 8 | dump; fail "the firewall step did not finish"; }
+wait_for 60 test -s /var/lib/photon/airplay-firewall-v2 || { journalctl -b --no-pager -u photon-airplay-firewall -n 8 | dump; fail "the firewall step did not finish"; }
 # firewalld answers "active" a moment before it answers queries, and another
 # first-boot step may be reloading it: ask for a while before calling it wrong.
 in_home() { firewall-cmd --permanent --zone=home --query-service=photon-airplay >/dev/null 2>&1; }
@@ -69,7 +69,7 @@ wait_for 45 home_active || {
 command -v sshd >/dev/null || fail "openssh is not installed"
 systemctl is-enabled sshd.service >/dev/null 2>&1 && fail "sshd is enabled by default"
 grep -qx 'PermitRootLogin no' /etc/ssh/sshd_config.d/10-photon.conf || fail "the sshd drop-in is missing"
-wait_for 30 test -e /var/lib/photon/ssh-firewall-v1 || fail "the SSH firewall step did not run"
+wait_for 30 test -s /var/lib/photon/ssh-firewall-v1 || fail "the SSH firewall step did not run"
 firewall-cmd --permanent --zone=public --query-service=ssh >/dev/null 2>&1 && fail "SSH is open in the public zone"
 firewall-cmd --permanent --zone=home --query-service=ssh >/dev/null 2>&1 || fail "SSH is not in the home zone"
 firewall-cmd --info-service=photon-airplay 2>/dev/null | grep -q '7000/tcp' || fail "firewalld does not know the photon-airplay service"
@@ -120,12 +120,16 @@ grep -q 'Photon.*Test' <<<"$found" || fail "the new name is not advertised (foun
 say "INFO airplay: off/on and rename work; advertised as: $found; screen=$screen"
 as_user photon-airplay status 2>&1 | dump
 
-# Firewall repair (D-39): an empty home.xml, as two first-boot steps writing
-# at once once left it, must not leave the computer without a firewall.
+# Firewall repair (D-39): an empty home.xml and an empty mark, as a power cut
+# soon after the first boot left them, must not leave the computer without a
+# firewall or without its home network.
 [[ -s /etc/firewalld/zones/home.xml ]] || fail "home.xml is empty or missing before the repair check"
 systemctl stop firewalld.service
 : > /etc/firewalld/zones/home.xml
+: > /var/lib/photon/airplay-firewall-v2
 systemctl start firewalld.service
+systemctl start photon-airplay-firewall.service || fail "the AirPlay firewall step failed over an empty mark"
+[[ -s /var/lib/photon/airplay-firewall-v2 ]] || fail "the AirPlay firewall step left its mark empty"
 wait_for 30 systemctl -q is-active firewalld.service || { journalctl -b --no-pager -u firewalld -u photon-firewall-heal -n 15 2>&1 | dump; fail "firewalld did not start with an empty home.xml"; }
 repaired() {
   [[ ! -e /var/lib/photon/firewall-repair ]] \

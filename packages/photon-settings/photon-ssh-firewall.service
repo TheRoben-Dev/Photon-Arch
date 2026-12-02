@@ -2,7 +2,7 @@
 Description=SSH through the firewall on the home network only (once)
 After=firewalld.service
 Wants=firewalld.service
-ConditionPathExists=!/var/lib/photon/ssh-firewall-v1
+ConditionFileNotEmpty=!/var/lib/photon/ssh-firewall-v1
 
 [Service]
 Type=oneshot

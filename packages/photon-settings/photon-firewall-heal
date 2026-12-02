@@ -1,8 +1,9 @@
 #!/usr/bin/bash
 # Repair a firewall configuration that firewalld cannot read (D-39).
 #
-# Seen in the install test: /etc/firewalld/zones/home.xml with nothing in it,
-# after which firewalld refuses to start ("INVALID_ZONE: not a valid zone
+# Seen in the install test: /etc/firewalld/zones/home.xml with nothing in it
+# after the power was cut soon after the first boot, after which firewalld
+# refuses to start ("INVALID_ZONE: not a valid zone
 # file") and every later boot has no working firewall.
 #
 #   clean    before firewalld starts: remove empty .xml files from
@@ -36,15 +37,16 @@ reapply() {
   # Only what Photon's first-boot steps had already done: a step whose mark
   # is missing still runs by itself. The networks marked as "home" live in
   # NetworkManager and were not lost, so no network is marked here.
-  if [[ -e /var/lib/photon/ssh-firewall-v1 ]]; then
+  if [[ -s /var/lib/photon/ssh-firewall-v1 ]]; then
     firewall-cmd --permanent --zone=public --remove-service=ssh >/dev/null 2>&1 || true
     firewall-cmd --permanent --zone=home --add-service=ssh >/dev/null 2>&1 || { log 'could not put SSH back'; return 1; }
   fi
-  if [[ -e /var/lib/photon/airplay-firewall-v2 ]] && firewall-cmd --permanent --info-service=photon-airplay >/dev/null 2>&1; then
+  if [[ -s /var/lib/photon/airplay-firewall-v2 ]] && firewall-cmd --permanent --info-service=photon-airplay >/dev/null 2>&1; then
     firewall-cmd --permanent --zone=home --add-service=photon-airplay >/dev/null 2>&1 || { log 'could not put AirPlay back'; return 1; }
   fi
   firewall-cmd --reload >/dev/null 2>&1
   flock -u 9
+  sync -f /etc/firewalld 2>/dev/null || sync
   firewall-cmd --state >/dev/null 2>&1 || { log 'firewalld stopped working after the repair'; return 1; }
   rm -f -- "$note"
   log 'put the Photon rules back in the home zone'

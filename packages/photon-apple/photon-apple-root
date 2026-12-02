@@ -130,6 +130,7 @@ ipad_firewall() {
   esac
   firewall-cmd --reload >/dev/null 2>&1 || true
   flock -u 9
+  sync -f /etc/firewalld 2>/dev/null || true
 }
 
 # AirDrop's link on a Wi-Fi adapter that is not the one the PC is online with.

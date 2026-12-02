@@ -20,14 +20,12 @@ pw_conf=/etc/ssh/sshd_config.d/20-photon-passwords.conf
 cmd_firewall() {
   need_root firewall
   local mark=/var/lib/photon/ssh-firewall-v1
-  [[ -e $mark && ${1:-} != --force ]] && exit 0
+  [[ -s $mark && ${1:-} != --force ]] && exit 0
   command -v firewall-cmd >/dev/null || exit 0
   firewall-cmd --state >/dev/null 2>&1 || die 'firewalld is not running; will retry at the next boot'
   # firewalld's stock public zone lets SSH in. On Photon it comes in from the
   # home network only.
-  # One writer at a time: firewalld rewrites a zone file in place, and two
-  # of Photon's first-boot steps changing the home zone at once left an
-  # empty home.xml, after which firewalld could not start (D-39).
+  # One writer at a time for the permanent firewall configuration (D-39).
   exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
   firewall-cmd --permanent --zone=public --remove-service=ssh >/dev/null 2>&1 || true
   firewall-cmd --permanent --zone=home --add-service=ssh >/dev/null || die 'could not add SSH to the home zone'
@@ -37,7 +35,10 @@ cmd_firewall() {
   # marker written over a broken firewall would never be looked at again.
   firewall-cmd --state >/dev/null 2>&1 || die 'firewalld stopped working after the change; will retry at the next boot'
   firewall-cmd --zone=home --query-service=ssh >/dev/null 2>&1 || die 'SSH is not in the home zone after the change; will retry at the next boot'
+  # Written to disk now: a power cut soon after the first boot otherwise
+  # leaves this mark, or the zone file, empty (D-39).
   mkdir -p "$(dirname "$mark")" && date -u +%FT%TZ > "$mark"
+  sync -f "$mark" /etc/firewalld /etc/NetworkManager 2>/dev/null || sync
 }
 
 passwords_state() {
@@ -60,7 +61,7 @@ cmd_status() {
     printf 'firewall:   home network %s, other networks %s\n' \
       "$(firewall-cmd --zone=home --query-service=ssh 2>/dev/null || echo no)" \
       "$(firewall-cmd --zone=public --query-service=ssh 2>/dev/null || echo no)"
-  elif [[ -e /var/lib/photon/ssh-firewall-v1 ]]; then
+  elif [[ -s /var/lib/photon/ssh-firewall-v1 ]]; then
     printf 'firewall:   home network only (set up %s)\n' "$(cat /var/lib/photon/ssh-firewall-v1 2>/dev/null)"
   fi
 }

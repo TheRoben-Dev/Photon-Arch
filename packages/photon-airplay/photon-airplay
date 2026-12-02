@@ -216,7 +216,7 @@ cmd_status_json() {
   load
   local host fw=no
   host=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo Photon)
-  [[ -e /var/lib/photon/airplay-firewall-v2 ]] && fw=yes
+  [[ -s /var/lib/photon/airplay-firewall-v2 ]] && fw=yes
   b() { [[ $1 == yes ]] && echo true || echo false; }
   printf '{"name":"%s","configuredName":"%s","hostname":"%s",' "$name" "${cfg[AIRPLAY_NAME]}" "$host"
   printf '"audio":%s,"screen":%s,"fullscreen":%s,"send":%s,"pin":"%s",' \
@@ -319,12 +319,10 @@ old_sources=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fe80::/10 fc
 cmd_firewall() {
   [[ $EUID -eq 0 ]] || die 'firewall: run as root'
   local mark=/var/lib/photon/airplay-firewall-v2 src fam uuid marked=0
-  [[ -e $mark && ${1:-} != --force ]] && exit 0
+  [[ -s $mark && ${1:-} != --force ]] && exit 0
   command -v firewall-cmd >/dev/null || exit 0
   firewall-cmd --state >/dev/null 2>&1 || die 'firewalld is not running; will retry at the next boot'
-  # One writer at a time: firewalld rewrites a zone file in place, and two
-  # of Photon's first-boot steps changing the home zone at once left an
-  # empty home.xml, after which firewalld could not start (D-39).
+  # One writer at a time for the permanent firewall configuration (D-39).
   exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
   # The first version of this step accepted every private source address.
   for src in "${old_sources[@]}"; do
@@ -346,7 +344,10 @@ cmd_firewall() {
   done < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active 2>/dev/null | awk -F: '$2 ~ /ethernet|wireless/ { print $1, $3 }')
   # Without a network there is nothing to mark yet: try again at the next boot.
   (( marked > 0 )) || die 'no active network connection to mark as the home network; will retry at the next boot'
+  # Written to disk now: a power cut soon after the first boot otherwise
+  # leaves this mark, or the zone file, empty (D-39).
   mkdir -p "$(dirname "$mark")" && date -u +%FT%TZ > "$mark"
+  sync -f "$mark" /etc/firewalld /etc/NetworkManager 2>/dev/null || sync
 }
 
 # The active connections and their firewall zone, one "uuid:device:name:zone" per line.

@@ -646,17 +646,18 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Not verified:** all of it on Roben's iPhone (needs the hardware).
 
-### D-39 · One firewall writer at a time, and a repair for an unreadable zone
+### D-39 · The firewall survives a power cut after the first boot
 
-**Seen (install test, run on a4eecff, 2026-12-01):** firewalld in its failed state with `ERROR: INVALID_ZONE: not a valid zone file: no element found`; `/etc/firewalld/zones/home.xml` was 0 bytes, written at first boot. Every later boot would have had no working firewall, and both first-boot marks were already written, so nothing would have tried again.
+**Seen (install test, runs on a4eecff and 0e36be4, 2026-12-01/02):** on a later boot, files written during the first boot were empty: once `/etc/firewalld/zones/home.xml` (firewalld then fails with `INVALID_ZONE: not a valid zone file: no element found` and stays failed on every boot), once the mark `/var/lib/photon/airplay-firewall-v2` together with the network's "home" setting (AirPlay then stays blocked, and the step never runs again because its mark exists).
 
-**Most likely cause (not reproduced on purpose):** `photon-airplay-firewall.service` and `photon-ssh-firewall.service` both start after firewalld at first boot with no order between them, and both change the permanent home zone and reload. Two changes at once to a file firewalld rewrites in place.
+**Cause.** The install test stops the first boot by killing the VM about 20 seconds after the desktop is up, which is a power cut. The first-boot firewall steps had written their files seconds before, and nothing had forced them to disk; btrfs keeps the file's name and loses its content. The same happens on a real computer that loses power right after its first boot. My first reading, two steps writing the home zone at once, was wrong: the second failure happened with the lock below already in place.
 
 **Decided.**
-- Everything of Photon's that changes the permanent firewall (`photon-airplay firewall`, `photon-ssh firewall`, `photon-apple-root ipad-firewall`) takes the lock `/run/photon-firewall.lock` around its changes and the reload.
-- A first-boot step writes its mark only when firewalld still runs after the reload (and, for SSH, the rule is really there).
-- `photon-firewall-heal.service` runs before firewalld each time it starts and removes `.xml` files of size zero under `/etc/firewalld`; firewalld then uses its own default for that zone. Only empty files: a file with content is the user's, readable or not. `photon-firewall-repair.service` then puts back the rules whose first-boot step had already run. It marks no network as home: that lives in NetworkManager and is not lost.
+- The first-boot steps (`photon-airplay firewall`, `photon-ssh firewall`) force their mark, firewalld's files and NetworkManager's to disk (`sync -f`) when done, and an empty mark counts as "not done" (`ConditionFileNotEmpty=!`, `-s` in the scripts).
+- `photon-firewall-heal.service` runs before firewalld each time it starts and removes `.xml` files of size zero under `/etc/firewalld`; firewalld then uses its own default for that zone. Only empty files: a file with content is the user's, readable or not. `photon-firewall-repair.service` then puts back the rules whose first-boot step had finished. So a computer already hit repairs itself at the next boot.
+- Kept from the first reading, as cheap insurance: everything of Photon's that changes the permanent firewall takes the lock `/run/photon-firewall.lock` around its changes and the reload, and a step writes its mark only when firewalld still runs afterwards.
+- The install test now presses the VM's power button after the first boot instead of killing it, and `photon-smoke` syncs before it reports.
 
-**Limit:** the iPad display's port is not put back by the repair; it returns the next time the iPad display is switched on. Rules a user added to the lost zone by hand are gone with the file (there was nothing left in it to keep).
+**Limit:** the iPad display's port is not put back by the repair; it returns the next time the iPad display is switched on. Rules a user added by hand to a zone file that ended up empty are gone with it. Other first-boot marks of Photon's were not looked at for the same weakness.
 
-**Verified:** the install test empties `home.xml`, starts firewalld and checks that it runs, that AirPlay and SSH are back in the home zone, SSH stays out of public and the network is in the home zone again (`ci/vm/airplay.sh`).
+**Verified:** the install test empties `home.xml` and the AirPlay mark, starts firewalld and checks that it runs, that AirPlay and SSH are back in the home zone, SSH stays out of public and the network is in the home zone again (`ci/vm/airplay.sh`).

@@ -86,6 +86,8 @@ while (( SECONDS - start < timeout )); do
       systemctl poweroff
       exit 0
     fi
+    # The test may cut the power right after this line.
+    sync
     say "PHOTON_SMOKE_DONE"
     exit 0
   fi
