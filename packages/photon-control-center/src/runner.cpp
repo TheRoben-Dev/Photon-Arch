@@ -60,3 +60,8 @@ QString Runner::readFile(const QString &path) const
     }
     return QString::fromUtf8(f.read(1 << 20));
 }
+
+QString Runner::env(const QString &name) const
+{
+    return qEnvironmentVariable(name.toUtf8().constData());
+}
