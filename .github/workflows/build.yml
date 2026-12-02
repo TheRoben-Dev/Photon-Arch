@@ -4,18 +4,18 @@ name: Build and verify
 # from a clean Arch container that the repository installs, switches channel,
 # upgrades and runs migrations.
 #
-# Publishing happens only with the real signing key (secret
-# PHOTON_GPG_PRIVATE_KEY), and only:
-#   - push to main            -> dev
-#   - nightly schedule (main) -> testing
-#   - manual run on main      -> the channel picked (dev or testing)
+# Nothing is published from main for now. main still holds the first
+# milestone's packages, while the dev channel is published from the work
+# branch (claude/project-thread-sbgrva) by that branch's copy of this file.
+# A push or the nightly run here used to overwrite dev and testing with those
+# old packages (Roben, 2026-12-02: go ahead and stop that). The publish job
+# below is switched off and the nightly schedule is gone; both come back with
+# the current workflow when the work branch is merged.
 # Stable is never published here; see promote.yml.
 
 on:
   push:
   pull_request:
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -114,8 +114,9 @@ jobs:
   publish:
     name: Publish
     needs: [build, verify]
+    # "false &&": switched off, see the top of this file.
     if: >-
-      needs.build.outputs.ephemeral == '0' && github.ref == 'refs/heads/main' &&
+      false && needs.build.outputs.ephemeral == '0' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'schedule' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))
     runs-on: ubuntu-latest
