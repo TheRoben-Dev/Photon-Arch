@@ -8,8 +8,9 @@
 #                                      DNS through systemd-resolved, and the
 #                                      tailnet in the firewall's home zone
 #   photon-tailscale off               root: stop tailscaled (stays signed in)
-#   photon-tailscale login             operator: start signing in, print the
-#                                      address to open in a browser
+#   photon-tailscale login             operator (or root, through pkexec, after
+#                                      signing out): start signing in, print
+#                                      the address to open in a browser
 #   photon-tailscale logout            operator: sign this computer out
 #   photon-tailscale connect | disconnect
 #                                      operator: join or leave the tailnet
@@ -211,9 +212,16 @@ cmd_login() {
   local st; st=$(backend)
   [[ $st == Running ]] && { echo 'signed in'; return 0; }
   local log; log=$(mktemp -t photon-tailscale-login.XXXXXX)
-  # "tailscale login" waits until the browser step is done; it carries on by
-  # itself while this prints the address.
-  setsid timeout 900 tailscale login </dev/null >"$log" 2>&1 &
+  # "tailscale up", not "tailscale login": login starts a new, empty profile,
+  # which drops the operator, so the user's own sign-in is refused halfway
+  # (seen in the install test). up keeps the profile and names the operator
+  # again, which also repairs a profile that lost it (after signing out).
+  local who; who=$(caller)
+  local -a up=(up)
+  [[ -n $who && $who != root ]] && up+=(--operator="$who")
+  # It waits until the browser step is done and carries on by itself while
+  # this prints the address.
+  setsid timeout 900 tailscale "${up[@]}" </dev/null >"$log" 2>&1 &
   local pid=$! url='' i fallback=0
   for i in $(seq 60); do
     url=$(ts_status | jq -r '.AuthURL // empty' 2>/dev/null)
@@ -221,7 +229,7 @@ cmd_login() {
     [[ -n $url ]] && break
     [[ $(backend) == Running ]] && { rm -f "$log"; echo 'signed in'; return 0; }
     if ! kill -0 "$pid" 2>/dev/null && (( ! fallback )); then
-      # "tailscale login" refuses when settings differ from its defaults
+      # "tailscale up" refuses when settings differ from its defaults
       # ("requires mentioning all non-default flags"). Ask the daemon
       # directly; it keeps the settings.
       if grep -q 'mentioning all' "$log"; then

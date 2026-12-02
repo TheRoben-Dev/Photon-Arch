@@ -194,7 +194,11 @@ as_user timeout 20 photon-tailscale set routes on >/dev/null 2>&1 || fail "the o
 as_user timeout 20 photon-tailscale status --json | grep -q '"acceptRoutes":true' || fail "accept-routes did not stick"
 as_user timeout 20 photon-tailscale set routes off >/dev/null 2>&1
 url=$(as_user timeout 60 photon-tailscale login 2>&1)
-if [[ $url == https://* ]]; then info "tailscale login address: ${url%%/a/*}/a/…"; else info "tailscale login gave no address (no internet in the VM?): $(cut -c1-160 <<<"$url")"; fi
+if [[ $url == https://* ]]; then info "tailscale login address: ${url%%/a/*}/a/…"
+elif grep -qi 'sudo\|denied' <<<"$url"; then fail "the operator was refused while signing in: $(cut -c1-200 <<<"$url")"
+else info "tailscale login gave no address (no internet in the VM?): $(cut -c1-160 <<<"$url")"; fi
+sleep 3
+as_user timeout 20 photon-tailscale status --json | grep -q '"canChange":true' || fail "the user is no longer Tailscale's operator after starting to sign in"
 timeout 60 photon-tailscale off >/dev/null || fail "photon-tailscale off failed"
 systemctl -q is-active tailscaled.service && fail "tailscaled still runs after 'off'"
 
