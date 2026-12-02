@@ -37,5 +37,17 @@ Adapted from Ryoku:
       From system/hardware/input/99-ryoku-controller.conf and
       99-ryoku-uinput.conf.
 
+  packages/photon-ui/qml/Barcode.qml, DitherImage.qml, Ticks.qml, Reg.qml,
+  packages/photon-ui/qml/shaders/dither.frag
+      From Ryoku's ryoku/ui kit (Barcode, DitherImage, Ticks, Reg and the
+      dither shader), recoloured for Nightgrid.
+
+  packages/photon-control-center/src/qml/Sidebar.qml
+      After the Ryoku Hub's navigation rail (Hub.qml).
+
+  packages/photon-control-center/src/qml/Overview.qml,
+  packages/photon-ui/wallpaper/org.photon.dossier
+      After the Ryoku Hub's profile plate (ProfilePage.qml).
+
 Photon's look borrows from Ryoku's design language (see packages/photon-ui
 and docs/DECISIONS.md, D-45). Ryoku's names, logo and artwork are not used.
