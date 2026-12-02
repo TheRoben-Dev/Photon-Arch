@@ -4,6 +4,13 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Ryoku ports and GPL-3.0 (2026-12-02)
+
+- Photon is now GPL-3.0-or-later (was MIT), to match Ryoku, which it now takes work from (D-45, Roben). `NOTICE` lists what was adapted; the README credits Ryoku.
+- `photon-rollback` (photon-boot): lists updates and the packages each changed, starts the system from before one (`boot <id>`, once) and keeps it (`keep`).
+- Boot guard (photon-boot), after Ryoku's: after an update, two boots in a row without a desktop send the next boot to the snapshot from before the update, once, with a notice on how to keep it. A desktop (Plasma or Game Mode) that stays up 45 s disarms it.
+- Hardware defaults from Ryoku: Bluetooth autosuspend off (audio dropping on MT7922 and similar), HDA codec power saving off (clicks, HDMI audio losing its first second), Xbox controllers over Bluetooth, `uinput` at boot, split-lock mitigation off for games, and the Wi-Fi country set from the time zone so 5 GHz works.
+
 ### Control Center sidebar (2026-12-02)
 
 - Fix: pages from KDE showed dimmer text in the sidebar than Photon's own pages, so the list looked uneven (Roben). Every entry now uses the same text colour; the selection bar and highlight still mark the open page.

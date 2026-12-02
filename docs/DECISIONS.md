@@ -690,3 +690,19 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Not verified yet:** all of it on a real session; the install test reports it (`ci/vm/integrations.sh`) and is to enforce it once it has been seen to work. A switch in Control Center is the apps thread's part.
 
+
+### D-45 · GPL-3.0, and work ported from Ryoku
+
+**Asked (Roben, 2026-12-02):** after comparing Photon with Ryoku (his copy at `TheRoben-Dev/photon-meridian`, Ryoku 1.1.0): keep building Photon, "find design elements and features we can use in that repo and port it to Photon", credit it in the README, and switch Photon's license to GPL-3 to match. He also asked for a lot of Ryoku's look and customization, "with a Nightgrid coat of paint".
+
+**Checked.** Ryoku is Arch, pacman, Btrfs, snapper and Limine like Photon, with Hyprland, niri or Wayfire and its own Quickshell shell instead of Plasma. Its desktop does not port as code, but its system pieces and ideas do. Ryoku is GPL-3.0; its own packages say GPL-3.0-or-later.
+
+**Decided.**
+- Photon is GPL-3.0-or-later from now on: `LICENSE`, every `photon-*` package, and the theme metadata. Packaged outside software keeps its own license. `NOTICE` lists what came from Ryoku.
+- **Boot guard and `photon-rollback`** (photon-boot), after Ryoku's `ryoku rollback` and boot guard. Ryoku moves only its own package set and reverts it in place. A Photon update moves the whole system, so the revert is the snapshot from before the update. After an update, two finished boots without a desktop send the next boot to that snapshot, once. Nothing is restored unattended. `photon-rollback keep` makes it permanent when the person says so. `photon-rollback` also lists updates with the packages each changed, and `photon-rollback boot <id>` starts one by hand.
+- **Hardware defaults** from Ryoku's `system/hardware`: Bluetooth autosuspend off (audio drops on MT7922 and similar), HDA codec power saving off (clicks, and HDMI audio losing its first second), Xbox controllers over Bluetooth (`disable_ertm`), `uinput` at boot, split-lock mitigation off for games, and the Wi-Fi country from the time zone so 5 GHz works.
+- **Look and customization** are the theme thread's work ("Refine the Nightgrid theme style"), built on `org.photon.ui`.
+
+**Not taken:** Ryoku's AUR set, its CachyOS repositories and its own package repository (D-32), Rashin, the Void, Fedora and NixOS editions, and the BlueZ restart workaround (a Bluetooth restart at every login is too blunt while the bug is not seen here).
+
+**Not verified yet:** the boot guard on real hardware. CI covers its logic (`ci/tests/rollback.sh`) and the snapshot boot it starts (`ci/vm/rollback.sh` now goes through `photon-rollback`), not two real failed boots.

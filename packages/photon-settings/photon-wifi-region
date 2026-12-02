@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Wi-Fi country from the time zone, so 5 and 6 GHz work. Without a country the
+# radio stays on the world domain (00), where most 5 GHz channels are off or
+# passive, and a dual-band network is only seen on 2.4 GHz. Idea from Ryoku's
+# ryoku-wifi-regdom (https://github.com/Ryoku-dev/ryoku, GPL-3.0); Photon
+# derives the country instead of asking.
+#
+# Runs at every boot before NetworkManager and does nothing once a country is
+# set in /etc/conf.d/wireless-regdom (wireless-regdb's file, which its udev
+# rule applies whenever cfg80211 loads). To choose another country, set
+# WIRELESS_REGDOM there yourself; this never overwrites one.
+set -euo pipefail
+conf=${PHOTON_REGDOM_CONF:-/etc/conf.d/wireless-regdom}
+tz=${PHOTON_REGDOM_LOCALTIME:-/etc/localtime}
+tab=${PHOTON_REGDOM_ZONETAB:-/usr/share/zoneinfo/zone.tab}
+
+grep -Eq '^[[:space:]]*WIRELESS_REGDOM="?[A-Z]{2}' "$conf" 2>/dev/null && exit 0
+# One level only: the name chosen at install (Europe/Stockholm), not the zone
+# tzdata links it to (Europe/Berlin).
+zone=$(readlink "$tz" 2>/dev/null | sed -n 's|.*/zoneinfo/||p')
+[[ -n $zone ]] || exit 0
+# zone.tab: country code, coordinates, zone name.
+cc=$(awk -F'\t' -v z="$zone" '$3 == z { print $1; exit }' "$tab" 2>/dev/null)
+[[ $cc =~ ^[A-Z]{2}$ ]] || exit 0
+mkdir -p "$(dirname "$conf")"
+echo "WIRELESS_REGDOM=\"$cc\"   # set by photon-wifi-region from the time zone $zone" >> "$conf"
+command -v iw >/dev/null && iw reg set "$cc" 2>/dev/null || true
+echo "Wi-Fi country set to $cc (time zone $zone)"

@@ -59,6 +59,8 @@ jobs:
           fetch-depth: 0
       - name: Trust the checkout
         run: git config --global --add safe.directory '*'
+      - name: Unit tests (scripts)
+        run: for t in ci/tests/*.sh; do echo "== $t"; bash "$t"; done
       - name: Signing key
         id: signing
         env:

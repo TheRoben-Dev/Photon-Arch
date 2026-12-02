@@ -23,3 +23,5 @@ enable photon-airplay-firewall.service
 # Remote login (D-23): sshd stays off until "photon-ssh on"; this only keeps
 # SSH out of the public firewall zone.
 enable photon-ssh-firewall.service
+# Wi-Fi country from the time zone (does nothing once one is set).
+enable photon-wifi-region.service

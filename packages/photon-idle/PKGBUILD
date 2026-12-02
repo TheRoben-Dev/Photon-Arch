@@ -9,7 +9,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: Idle Node low-power mode and Wake-on-LAN'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'python' 'kbd' 'util-linux' 'iproute2'
          'networkmanager' 'power-profiles-daemon')
 source=('photon-idle' 'photon-idle-node' 'photon-idle-watch' 'photon-idle-auto' 'photon-idle.service' 'photon-idle-auto.service'

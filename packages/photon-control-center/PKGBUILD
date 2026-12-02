@@ -12,7 +12,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator Control Center: every setting in one place'
 arch=('x86_64')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kdbusaddons' 'kirigami'
          'systemsettings' 'photon-ui' 'photon-kcms' 'photon-release' 'python' 'pacman-contrib' 'konsole' 'polkit'
          'gcc-libs' 'glibc')

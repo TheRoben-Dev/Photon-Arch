@@ -10,7 +10,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: Apple keyboards, trackpads and Mac-style shortcuts'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('bash' 'python' 'polkit' 'systemd' 'keyd' 'kconfig' 'libnotify' 'bluez' 'procps-ng' 'iproute2' 'iw' 'util-linux')
 # Installed on demand by "photon-apple icloud ..." through the root helper:
 makedepends=('python' 'qt6-tools')

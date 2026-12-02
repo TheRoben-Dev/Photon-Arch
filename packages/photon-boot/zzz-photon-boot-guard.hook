@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Arm the boot guard after each transaction. Sorts after snap-pac's
+# zz-snap-pac-post.hook, so the post snapshot of this transaction exists.
+[Trigger]
+Operation = Upgrade
+Operation = Install
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Arming the boot guard (photon-rollback)...
+When = PostTransaction
+Exec = /usr/bin/photon-rollback guard-arm

@@ -11,7 +11,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: Photon pages for Control Center and System Settings'
 arch=('x86_64')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami' 'systemsettings'
          'photon-ui' 'photon-airplay' 'photon-apple' 'libpulse' 'gcc-libs' 'glibc')
 optdepends=('photon-control-center: photon-update, for the Updates page'

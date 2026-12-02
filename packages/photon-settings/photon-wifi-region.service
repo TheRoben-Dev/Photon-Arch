@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Photon: Wi-Fi country from the time zone
+Before=NetworkManager.service network-pre.target
+Wants=network-pre.target
+ConditionPathExists=/usr/share/zoneinfo/zone.tab
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/photon/photon-wifi-region
+
+[Install]
+WantedBy=multi-user.target

@@ -774,7 +774,7 @@ def main():
         write(root, f"usr/share/konsole/{scheme}.colorscheme", konsole_scheme(label, c))
         wp = WALLPAPER.format(label=label)
         write(root, f"usr/share/wallpapers/{wp}/metadata.json", json.dumps({
-            "KPlugin": {"Id": wp, "Name": f"Photon {label}", "License": "MIT",
+            "KPlugin": {"Id": wp, "Name": f"Photon {label}", "License": "GPL-3.0-or-later",
                         "Authors": [{"Name": "Photon Orchestrator"}]},
         }, indent=2))
         write(root, f"usr/share/wallpapers/{wp}/contents/images/{width}x{height}.png", wallpaper(c, width, height))
@@ -808,7 +808,7 @@ def main():
             "Id": LNF_ID, "Name": "Photon Nightgrid",
             "Description": "Photon Orchestrator's default look, generated from the Nightgrid design tokens",
             "Authors": [{"Name": "Photon Orchestrator"}],
-            "Category": "", "License": "MIT", "Version": args.version,
+            "Category": "", "License": "GPL-3.0-or-later", "Version": args.version,
             "Website": "https://github.com/TheRoben-Dev/Photon-Arch",
         },
         "X-Plasma-APIVersion": "2",
@@ -876,13 +876,13 @@ def main():
     write(root, f"{deco}/metadata.desktop", ini([("Desktop Entry", {
         "Name": "Photon", "Comment": "Nightgrid window frames: cut corner, hairline, a red bracket on the active window",
         "X-KDE-PluginInfo-Name": AURORAE, "X-KDE-PluginInfo-Version": args.version,
-        "X-KDE-PluginInfo-License": "MIT", "X-KDE-PluginInfo-EnabledByDefault": "true"})]))
+        "X-KDE-PluginInfo-License": "GPL-3.0-or-later", "X-KDE-PluginInfo-EnabledByDefault": "true"})]))
 
     # Plasma style: panel, popups and tooltips as Nightgrid panels. Everything
     # it does not ship comes from Breeze, coloured by the colour scheme.
     style = f"usr/share/plasma/desktoptheme/{PLASMA_THEME}"
     write(root, f"{style}/metadata.json", json.dumps({
-        "KPlugin": {"Id": PLASMA_THEME, "Name": "Photon", "License": "MIT", "Version": args.version,
+        "KPlugin": {"Id": PLASMA_THEME, "Name": "Photon", "License": "GPL-3.0-or-later", "Version": args.version,
                     "Description": "Nightgrid panels: cut corners, hairlines, brackets",
                     "Authors": [{"Name": "Photon Orchestrator"}],
                     "Website": "https://github.com/TheRoben-Dev/Photon-Arch"},

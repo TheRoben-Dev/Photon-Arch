@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Judges the boot that just ended, never the one starting, and after two
+# boots without a desktop starts the pre-update snapshot (photon-rollback).
+# Adapted from Ryoku's ryoku-boot-guard.service (GPL-3.0). Runs before the
+# display manager so a broken session is not started a third time.
+[Unit]
+Description=Photon boot guard (starts the pre-update system when an update breaks the desktop)
+DefaultDependencies=no
+After=local-fs.target boot.mount
+RequiresMountsFor=/boot /var/lib
+Before=display-manager.service
+ConditionPathExists=|/var/lib/photon/boot-guard/pending
+ConditionPathExists=|/boot/photon-rollback/default-entry
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-rollback guard-check
+TimeoutStartSec=2min
+
+[Install]
+WantedBy=multi-user.target

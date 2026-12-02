@@ -11,7 +11,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: first-login setup'
 arch=('x86_64')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-declarative' 'kdbusaddons' 'photon-ui' 'systemd' 'gcc-libs' 'glibc')
 optdepends=('steam: the Steam step'
             'photon-gamemode: Start in Game Mode on the Steam step'

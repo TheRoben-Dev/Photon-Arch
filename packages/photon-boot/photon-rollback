@@ -1,0 +1,303 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# photon-rollback: list updates, start the system from before one, keep it,
+# and the boot guard that does this by itself when an update breaks the
+# desktop.
+#
+# The boot guard is adapted from Ryoku's (ryoku/cli/internal/updater/
+# bootguard.go, https://github.com/Ryoku-dev/ryoku, GPL-3.0). Ryoku moves only
+# its own package set and can revert it in place; a Photon update moves the
+# whole system, so here the revert is the snapper snapshot taken just before
+# the update, started through the Limine menu. Nothing is restored
+# unattended: the guard only starts the old system, and "keep" makes it
+# permanent when the person says so.
+#
+#   photon-rollback                  updates on this system, newest first
+#   photon-rollback show <id>        packages that update changed
+#   photon-rollback boot <id>        start the system from before it, once
+#   photon-rollback keep             in such a boot: make it the system again
+#   photon-rollback guard [status|disarm]
+#
+# Internal, run by the package's hook and services:
+#   guard-arm      after each pacman transaction (zzz-photon-boot-guard.hook)
+#   guard-check    early in every boot, before the display manager
+#   guard-confirm  watches for a desktop that stays up, then disarms
+#   notice         in the desktop session: tell the person what happened
+#
+# How the guard judges: a boot "came up" when kwin_wayland (Plasma) or
+# gamescope (Game Mode) has run for 45 s in a user session. The boot the
+# update ran in is never judged. Two finished boots after it that never came
+# up, and the third boot is sent to the pre-update snapshot. A boot that
+# never reaches user space (a kernel panic) is not seen; the boot menu's
+# Snapshots entries are the way back from that.
+set -euo pipefail
+
+state=${PHOTON_ROLLBACK_STATE:-/var/lib/photon/boot-guard}
+esp=${PHOTON_ROLLBACK_ESP:-/boot}
+conf=${PHOTON_ROLLBACK_LIMINE_CONF:-$esp/limine.conf}
+espstate=$esp/photon-rollback          # on the ESP: survives a snapshot boot
+snapdir=${PHOTON_ROLLBACK_SNAPSHOTS:-/.snapshots}
+cmdline=${PHOTON_ROLLBACK_CMDLINE:-/proc/cmdline}
+bootid_file=${PHOTON_ROLLBACK_BOOT_ID:-/proc/sys/kernel/random/boot_id}
+efivars=${PHOTON_ROLLBACK_EFIVARS:-/sys/firmware/efi/efivars}
+pending=$state/pending
+fails_needed=2
+up_seconds=${PHOTON_ROLLBACK_UP_SECONDS:-45}
+
+say() { printf 'photon-rollback: %s\n' "$*"; }
+die() { printf 'photon-rollback: %s\n' "$*" >&2; exit 1; }
+need_root() { [[ $EUID -eq 0 ]] || die "run this as root (sudo photon-rollback $*)"; }
+boot_id() { tr -d '\n' < "$bootid_file" 2>/dev/null || true; }
+in_snapshot() { grep -Eq 'rootflags=[^ ]*/[0-9]+/snapshot' "$cmdline" 2>/dev/null; }
+snapshot_booted() { sed -nE 's|.*rootflags=[^ ]*/([0-9]+)/snapshot.*|\1|p' "$cmdline" 2>/dev/null; }
+
+# key=value state files, one value per key.
+get() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n1; }
+put() { # put <file> key=value...
+  local f=$1; shift; local tmp; tmp=$(mktemp "$f.XXXXXX")
+  { [[ -f $f ]] && grep -v -E "^($(printf '%s|' "${@%%=*}" | sed 's/|$//'))=" "$f" || true; printf '%s\n' "$@"; } > "$tmp"
+  mv -f "$tmp" "$f"
+}
+
+# Snapshot pairs from snapper: "pre post date description", newest first.
+pairs() {
+  snapper --no-dbus -c root --csvout --separator $'\t' list --columns number,type,pre-number,date,description 2>/dev/null |
+    awk -F'\t' 'NR > 1 && $2 == "pre" { d[$1] = $4; t[$1] = $5 }
+                NR > 1 && $2 == "post" && ($3 in d) { print $3 "\t" $1 "\t" d[$3] "\t" t[$3] }' | sort -rn
+}
+
+# Packages one update changed: "name old new" (old or new "-" when added or removed).
+changes() { # changes <pre> <post>
+  local a=$snapdir/$1/snapshot/var/lib/pacman/local b=$snapdir/$2/snapshot/var/lib/pacman/local
+  [[ -d $a && -d $b ]] || return 1
+  split() { sed -E 's/^(.*)-([^-]+-[^-]+)$/\1\t\2/'; }
+  join -t $'\t' -a1 -a2 -e - -o 0,1.2,2.2 \
+    <(ls "$a" | grep -v '^ALPM_DB_VERSION$' | split | sort -t $'\t' -k1,1) \
+    <(ls "$b" | grep -v '^ALPM_DB_VERSION$' | split | sort -t $'\t' -k1,1) |
+    awk -F'\t' '$2 != $3'
+}
+
+# ---- Limine ----------------------------------------------------------------
+# Point default_entry at the first entry that boots snapshot <n>: open the
+# directories above it (Limine counts only visible entries) and number the
+# entries the way the menu shows them. The old default_entry line is kept on
+# the ESP so the snapshot boot can put it back. Written for ci/vm/rollback.sh
+# first; it is the same code path now.
+point_limine_at() { # point_limine_at <snapshot>
+  local n=$1 line
+  [[ -f $conf ]] || die "no boot menu at $conf"
+  line=$(grep -n "/$n/snapshot" "$conf" | head -n1 | cut -d: -f1)
+  [[ -n $line ]] || { say "snapshot $n has no boot menu entry"; return 1; }
+  mkdir -p "$espstate"
+  if [[ ! -f $espstate/default-entry ]]; then
+    grep '^default_entry:' "$conf" > "$espstate/default-entry" || echo "none" > "$espstate/default-entry"
+  fi
+  awk -v target="$line" '
+    function depth(s) { match(s, /^[[:space:]]*\/+/); t = substr(s, RSTART, RLENGTH); gsub(/[[:space:]]/, "", t); return length(t) }
+    { text[NR] = $0 }
+    /^[[:space:]]*\// { head[NR] = depth($0) }
+    END {
+      for (h = target; h > 0 && !(h in head); h--);
+      want = head[h] - 1
+      for (i = h - 1; i > 0 && want > 0; i--)
+        if ((i in head) && head[i] == want) { sub(/\/+\+?/, "&+", text[i]); sub(/\+\+/, "+", text[i]); want-- }
+      idx = 0; hidden = 0
+      for (i = 1; i <= h; i++) {
+        if (!(i in head)) continue
+        if (hidden && head[i] > hidden) continue
+        hidden = 0; idx++
+        if (text[i] !~ /^[[:space:]]*\/+\+/) hidden = head[i]
+      }
+      found = 0
+      for (i = 1; i <= NR; i++) if (text[i] ~ /^default_entry:/) found = 1
+      # A global option belongs above the first entry.
+      if (!found) print "default_entry: " idx
+      for (i = 1; i <= NR; i++)
+        if (text[i] ~ /^default_entry:/) print "default_entry: " idx; else print text[i]
+    }' "$conf" > "$conf.photon-new"
+  cat "$conf.photon-new" > "$conf"; rm -f "$conf.photon-new"
+  # With remember_last_entry, Limine prefers the entry it booted last.
+  rm -f "$efivars"/LimineLastBootedEntry-* 2>/dev/null || true
+  echo "$n" > "$espstate/snapshot"
+}
+
+# Put the boot menu's normal default back (the snapshot boot is a one-time thing).
+restore_limine_default() {
+  [[ -f $espstate/default-entry ]] || return 0
+  local old; old=$(cat "$espstate/default-entry")
+  if [[ -f $conf ]]; then
+    if [[ $old == none ]]; then sed -i '/^default_entry:/d' "$conf"
+    else sed -i "s/^default_entry:.*/$old/" "$conf"; fi
+  fi
+  rm -f "$espstate/default-entry" "$espstate/snapshot"
+}
+
+# ---- person-facing commands --------------------------------------------------
+cmd_list() {
+  local cur; cur=$(snapshot_booted)
+  [[ -n $cur ]] && say "this boot runs snapshot $cur (from before an update); 'sudo photon-rollback keep' makes it the system"
+  printf '%-5s  %-19s  %s\n' ID DATE UPDATE
+  pairs | while IFS=$'\t' read -r pre post date desc; do
+    local n; n=$(changes "$pre" "$post" 2>/dev/null | wc -l) || n=?
+    printf '%-5s  %-19s  %s package(s)  %s\n' "$pre" "${date:0:19}" "$n" "${desc:0:60}"
+  done
+  [[ -f $pending ]] && say "boot guard: watching the update from snapshot $(get "$pending" pre)"
+  return 0
+}
+
+cmd_show() {
+  local pre=${1:?usage: photon-rollback show <id>} post
+  post=$(pairs | awk -F'\t' -v p="$pre" '$1 == p { print $2 }')
+  [[ -n $post ]] || die "no update with id $pre (see photon-rollback)"
+  changes "$pre" "$post" | awk -F'\t' '{ printf "%-36s %s -> %s\n", $1, $2, $3 }' ||
+    die "cannot read snapshots $pre and $post (run as root or a member of wheel)"
+}
+
+cmd_boot() {
+  local pre=${1:?usage: photon-rollback boot <id>}
+  need_root boot "$pre"
+  point_limine_at "$pre" || die "cannot start snapshot $pre"
+  echo "manual" > "$espstate/reason"
+  say "the next start runs the system from before update $pre, once. Restart when ready."
+}
+
+cmd_keep() {
+  need_root keep
+  in_snapshot || die "this is not a snapshot boot; use 'photon-rollback boot <id>' first"
+  restore_limine_default
+  rm -f "$espstate/reason"
+  exec limine-snapper-sync --restore
+}
+
+cmd_guard() {
+  case ${1:-status} in
+    status)
+      if [[ -f $pending ]]; then
+        say "armed: update from snapshot $(get "$pending" pre) at $(get "$pending" at); failed boots so far: $(get "$pending" fails)"
+      else say "not armed: no update waiting to prove itself"; fi
+      [[ -f $state/last ]] && say "last: $(cat "$state/last")"
+      return 0 ;;
+    disarm) need_root guard disarm; rm -f "$pending"; say "disarmed" ;;
+    *) die "usage: photon-rollback guard [status|disarm]" ;;
+  esac
+}
+
+# ---- boot guard --------------------------------------------------------------
+guard_arm() {
+  # Not in the installer's chroot, a container or a snapshot boot.
+  systemd-detect-virt -qr 2>/dev/null && return 0
+  in_snapshot && return 0
+  [[ -f /etc/snapper/configs/root ]] || return 0
+  local line pre post id; id=$(boot_id)
+  line=$(pairs | head -n1); pre=$(cut -f1 <<<"$line"); post=$(cut -f2 <<<"$line")
+  [[ -n $pre ]] || return 0
+  mkdir -p "$state"
+  # Several transactions before the next boot: the earliest snapshot is the
+  # one from before all of them.
+  if [[ -f $pending && $(get "$pending" armed) == "$id" ]]; then
+    put "$pending" post="$post"
+    return 0
+  fi
+  rm -f "$state"/ok-*
+  : > "$pending.new"
+  put "$pending.new" pre="$pre" post="$post" armed="$id" checked="$id" fails=0 at="$(date -u +%FT%TZ)"
+  mv -f "$pending.new" "$pending"
+}
+
+proven() { # a desktop came up on a boot other than the armed one
+  local armed=$1 f
+  for f in "$state"/ok-*; do
+    [[ -f $f ]] || continue
+    [[ $(cat "$f") != "$armed" ]] && return 0
+  done
+  return 1
+}
+
+guard_check() {
+  if in_snapshot; then
+    # Started from a snapshot (by the guard or by hand): next time, the
+    # normal entry again. Tell the session why it is here.
+    if [[ -f $espstate/default-entry ]]; then
+      local reason; reason=$(cat "$espstate/reason" 2>/dev/null || echo manual)
+      restore_limine_default
+      mkdir -p /run/photon-rollback
+      printf 'reason=%s\nsnapshot=%s\n' "$reason" "$(snapshot_booted)" > /run/photon-rollback/notice
+    fi
+    return 0
+  fi
+  [[ -f $pending ]] || return 0
+  local id armed checked fails pre
+  id=$(boot_id); armed=$(get "$pending" armed); checked=$(get "$pending" checked)
+  fails=$(get "$pending" fails); pre=$(get "$pending" pre)
+  if proven "$armed"; then
+    echo "$(date -u +%FT%TZ) update from snapshot $pre came up; disarmed" > "$state/last"
+    rm -f "$pending"; return 0
+  fi
+  [[ -n $id && $id != "$checked" ]] || return 0
+  put "$pending" checked="$id"
+  # The boot that just ended is "checked". The armed boot ran the update
+  # with a working desktop, so it is not judged.
+  [[ $checked == "$armed" ]] && return 0
+  fails=$((fails + 1)); put "$pending" fails="$fails"
+  say "boot $fails after the update from snapshot $pre ended without the desktop coming up"
+  (( fails >= fails_needed )) || return 0
+  rm -f "$pending"
+  mkdir -p "$espstate"
+  if point_limine_at "$pre"; then
+    echo "guard" > "$espstate/reason"
+    echo "$(date -u +%FT%TZ) desktop failed $fails boots after the update; started snapshot $pre" > "$state/last"
+    say "starting the system from before the update (snapshot $pre)"
+    systemctl --no-block reboot
+  else
+    echo "$(date -u +%FT%TZ) desktop failed $fails boots after the update; snapshot $pre has no boot entry" > "$state/last"
+  fi
+}
+
+guard_confirm() {
+  local id armed u pid
+  id=$(boot_id)
+  for _ in $(seq 120); do                     # up to 30 minutes
+    [[ -f $pending ]] || return 0
+    armed=$(get "$pending" armed)
+    [[ $id == "$armed" ]] && return 0           # the update's own boot is not judged
+    for pid in $(pgrep -x 'kwin_wayland|gamescope|gamescope-wl' 2>/dev/null); do
+      u=$(stat -c %u "/proc/$pid" 2>/dev/null) || continue
+      (( u >= 1000 && u < 60000 )) || continue
+      if (( $(ps -o etimes= -p "$pid" 2>/dev/null || echo 0) >= up_seconds )); then
+        echo "$id" > "$state/ok-$id"
+        echo "$(date -u +%FT%TZ) update from snapshot $(get "$pending" pre) came up; disarmed" > "$state/last"
+        rm -f "$pending"
+        return 0
+      fi
+    done
+    sleep 15
+  done
+}
+
+notice() {
+  local f=/run/photon-rollback/notice
+  [[ -f $f ]] || return 0
+  local reason snap; reason=$(get "$f" reason); snap=$(get "$f" snapshot)
+  local body
+  if [[ $reason == guard ]]; then
+    body="The desktop did not start twice after the last update, so Photon started the system from before it (snapshot $snap). To keep this version, run: sudo photon-rollback keep. Restarting returns to the updated system."
+  else
+    body="This is the system from before an update (snapshot $snap). To keep it, run: sudo photon-rollback keep. Restarting returns to the current system."
+  fi
+  notify-send -a Photon -i system-software-update -u critical "Running a snapshot from before an update" "$body" || true
+}
+
+case ${1:-} in
+  ''|list) cmd_list ;;
+  show) shift; cmd_show "$@" ;;
+  boot) shift; cmd_boot "$@" ;;
+  keep) cmd_keep ;;
+  guard) shift; cmd_guard "$@" ;;
+  guard-arm) guard_arm ;;
+  guard-check) guard_check ;;
+  guard-confirm) guard_confirm ;;
+  notice) notice ;;
+  -h|--help|help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (photon-rollback --help)" ;;
+esac

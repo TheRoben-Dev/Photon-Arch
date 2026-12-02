@@ -6,6 +6,7 @@
 #   update   switch to the testing channel and update (snap-pac takes a pre
 #            and a post snapshot), break the desktop on purpose, then make
 #            the boot menu start the pre-update snapshot next time
+#            (photon-rollback boot, the boot guard's own code path)
 #   restore  running from that read-only snapshot: restore it
 #   verify   normal boot again: the system is the pre-update one and works
 #
@@ -42,36 +43,15 @@ update)
   mv /usr/bin/kwin_wayland /usr/bin/kwin_wayland.broken || fail "could not break the desktop"
   limine-snapper-sync > /run/photon-test-sync.log 2>&1 || { dump < /run/photon-test-sync.log; fail "limine-snapper-sync failed"; }
   grep -n '^[[:space:]]*/' "$conf" | dump
-  # Make Limine start the pre-update snapshot: expand the directories above
-  # its entry and point default_entry at it. This stands in for a person
-  # picking the snapshot in the boot menu.
-  line=$(grep -n "/$pre/snapshot" "$conf" | head -n1 | cut -d: -f1)
-  [[ -n $line ]] || fail "snapshot $pre has no boot entry"
+  # The boot guard armed itself after the update (zzz-photon-boot-guard.hook).
+  armed=$(sed -n 's/^pre=//p' /var/lib/photon/boot-guard/pending 2>/dev/null)
+  [[ $armed == "$pre" ]] || { photon-rollback guard status | dump; fail "boot guard armed with '$armed', expected $pre"; }
+  photon-rollback show "$pre" | head -n 5 | dump
   grep '^default_entry:' "$conf" > "$state/default-entry" || true
-  cp "$conf" "$state/limine.conf.before"
-  awk -v target="$line" '
-    function depth(s) { match(s, /^[[:space:]]*\/+/); t = substr(s, RSTART, RLENGTH); gsub(/[[:space:]]/, "", t); return length(t) }
-    { text[NR] = $0 }
-    /^[[:space:]]*\// { head[NR] = depth($0) }
-    END {
-      for (h = target; h > 0 && !(h in head); h--);
-      want = head[h] - 1
-      for (i = h - 1; i > 0 && want > 0; i--)
-        if ((i in head) && head[i] == want) { sub(/\/+\+?/, "&+", text[i]); sub(/\+\+/, "+", text[i]); want-- }
-      idx = 0; hidden = 0
-      for (i = 1; i <= h; i++) {
-        if (!(i in head)) continue
-        if (hidden && head[i] > hidden) continue
-        hidden = 0; idx++
-        if (text[i] !~ /^[[:space:]]*\/+\+/) hidden = head[i]
-      }
-      for (i = 1; i <= NR; i++) {
-        if (text[i] ~ /^default_entry:/) { print "default_entry: " idx; done = 1 } else print text[i]
-      }
-      if (!done) print "default_entry: " idx
-    }' "$state/limine.conf.before" > "$conf.new" || fail "could not rewrite $conf"
-  cat "$conf.new" > "$conf"; rm -f "$conf.new"
-  say "INFO next boot: $(grep '^default_entry:' "$conf") (snapshot $pre, line $line)"
+  # Start the pre-update snapshot next time: what the guard does after two
+  # failed boots, and what a person does with "photon-rollback boot".
+  photon-rollback boot "$pre" > /dev/null || fail "photon-rollback boot $pre failed"
+  say "INFO next boot: $(grep '^default_entry:' "$conf") (snapshot $pre)"
   ;;
 restore)
   pre=$(cat "$state/pre" 2>/dev/null)
@@ -79,6 +59,10 @@ restore)
   grep -q "/$pre/snapshot" /proc/cmdline || fail "booted from another snapshot than $pre"
   [[ $(version) == "$(cat "$state/version-before")" ]] || fail "snapshot has version $(version)"
   say "INFO running from snapshot $pre: $(findmnt -no FSTYPE,OPTIONS / | cut -c1-80)"
+  # photon-boot-guard.service put the normal boot entry back and left a notice.
+  grep -q '^reason=manual$' /run/photon-rollback/notice 2>/dev/null || fail "no snapshot notice from photon-boot-guard"
+  [[ ! -f /boot/photon-rollback/default-entry ]] || fail "the boot guard did not put the default entry back"
+  [[ $(grep '^default_entry:' "$conf") == "$(cat "$state/default-entry")" ]] || fail "default entry is $(grep '^default_entry:' "$conf"), expected $(cat "$state/default-entry")"
   # The restore tool asks on the terminal: r = restore this snapshot, then a
   # description for the backup of the current system, then whether to
   # reboot. "n": the test powers the VM off itself, after reporting.

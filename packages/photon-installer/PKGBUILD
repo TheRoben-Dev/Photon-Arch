@@ -8,7 +8,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator installer (live medium)'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('bash' 'arch-install-scripts' 'util-linux' 'dosfstools' 'btrfs-progs' 'parted' 'pacman'
          'networkmanager' 'photon-release' 'photon-settings')
 source=('photon-install' 'photon-autoinstall' 'photon-autoinstall.service' 'gaming-providers' 'LICENSE')

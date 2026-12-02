@@ -107,7 +107,7 @@ Btrfs with these subvolumes:
 
 Windows app prefixes live under `@home` (Bottles) or `@games` (umu), so they never bloat or roll back with the system.
 
-Boot: Limine with snapshot entries synced after each snapper change, and separate entries for `linux-zen` and `linux-lts` (D-03, D-04). A broken update is undone by choosing the previous snapshot in the boot menu and confirming the rollback from the running system.
+Boot: Limine with snapshot entries synced after each snapper change, and separate entries for `linux-zen` and `linux-lts` (D-03, D-04). A broken update is undone by choosing the previous snapshot in the boot menu and confirming the rollback from the running system. `photon-rollback` does the same from a terminal, and the boot guard does it by itself after two boots without a desktop (D-45).
 
 ## Sessions and login
 

@@ -371,7 +371,7 @@ Kirigami.FormLayout {
             "Description": "The Photon backdrop with glow pulses that follow its grid lines",
             "Authors": [{"Name": "Photon Orchestrator"}],
             "Icon": "preferences-desktop-wallpaper",
-            "License": "MIT", "Version": version,
+            "License": "GPL-3.0-or-later", "Version": version,
             "Website": "https://github.com/TheRoben-Dev/Photon-Arch",
         },
         "X-Plasma-API-Minimum-Version": "6.0",

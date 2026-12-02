@@ -1,0 +1,41 @@
+Photon Orchestrator
+
+Copyright (C) 2026 Roben and contributors.
+Photon Orchestrator is distributed under the GNU General Public License,
+version 3 or (at your option) any later version. See LICENSE.
+
+Software that Photon repackages (Arch Linux packages, the apps under
+packages/*-bin and packages/aur-vendored) keeps its own license; each
+package's license field and license files say which.
+
+------------------------------------------------------------------------------
+Ryoku
+
+Parts of Photon are adapted from Ryoku, "a hand-built Linux desktop", by the
+Ryoku maintainers and contributors: https://github.com/Ryoku-dev/ryoku
+(as copied at https://github.com/TheRoben-Dev/photon-meridian, Ryoku 1.1.0,
+commit 0bf11741b22f69f22ad2733025671c7d0a5e1a47). Ryoku is distributed under
+the GNU General Public License version 3. The adapted portions remain under
+that license.
+
+Adapted from Ryoku:
+
+  packages/photon-boot/photon-rollback, photon-boot-guard*.service,
+  zzz-photon-boot-guard.hook
+      The boot guard and rollback commands, after Ryoku's
+      ryoku/cli/internal/updater/bootguard.go, ryoku-boot-guard.service and
+      `ryoku rollback`. Rewritten in shell for whole-system snapshots.
+
+  packages/photon-settings/photon-hardware.conf
+      From system/hardware/bluetooth/99-ryoku-bt-autosuspend.conf and
+      system/hardware/audio/99-ryoku-audio-powersave.conf.
+
+  packages/photon-settings/photon-wifi-region
+      The idea of system/hardware/network/ryoku-wifi-regdom.
+
+  packages/photon-gaming/photon-controllers.conf, photon-uinput.conf
+      From system/hardware/input/99-ryoku-controller.conf and
+      99-ryoku-uinput.conf.
+
+Photon's look borrows from Ryoku's design language (see packages/photon-ui
+and docs/DECISIONS.md, D-45). Ryoku's names, logo and artwork are not used.

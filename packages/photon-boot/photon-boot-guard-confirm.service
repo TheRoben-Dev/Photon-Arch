@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Disarms the boot guard once Plasma or Game Mode has stayed up for 45 s.
+[Unit]
+Description=Photon boot guard: watch for the desktop after an update
+After=photon-boot-guard.service display-manager.service
+ConditionPathExists=/var/lib/photon/boot-guard/pending
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/photon-rollback guard-confirm
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

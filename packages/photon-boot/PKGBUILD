@@ -2,18 +2,21 @@
 #
 # Boot and rollback for installed systems: Limine, boot entries generated per
 # kernel, snapper snapshots of / around every pacman transaction, and a boot
-# menu entry for each snapshot (D-04). Not installed on the live medium.
+# menu entry for each snapshot (D-04), photon-rollback and the boot guard.
+# Not installed on the live medium.
 pkgname=photon-boot
 pkgver=${PHOTON_PKGVER:-0.1.0}
 pkgrel=1
 pkgdesc='Photon Orchestrator boot loader and snapshot rollback setup'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('limine' 'limine-mkinitcpio-hook' 'limine-snapper-sync' 'mkinitcpio' 'efibootmgr'
-         'btrfs-progs' 'snapper' 'snap-pac' 'inotify-tools' 'photon-settings' 'sbctl' 'diffutils')
-source=('mkinitcpio-photon.conf' 'limine-photon.conf' 'snapper-root' 'photon-secureboot' 'photon-secureboot-fallback' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+         'btrfs-progs' 'snapper' 'snap-pac' 'inotify-tools' 'photon-settings' 'sbctl' 'diffutils' 'libnotify' 'procps-ng' 'coreutils' 'gawk')
+source=('mkinitcpio-photon.conf' 'limine-photon.conf' 'snapper-root' 'photon-secureboot' 'photon-secureboot-fallback'
+        'photon-rollback' 'zzz-photon-boot-guard.hook' 'photon-boot-guard.service'
+        'photon-boot-guard-confirm.service' 'photon-rollback-notice.service' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -27,4 +30,18 @@ package() {
   install -Dm755 photon-secureboot "$pkgdir/usr/bin/photon-secureboot"
   install -Dm755 photon-secureboot-fallback "$pkgdir/usr/lib/photon/photon-secureboot-fallback"
   install -Dm644 snapper-root "$pkgdir/usr/share/photon/defaults/snapper-root"
+  # Rollback and the boot guard (adapted from Ryoku, see NOTICE): list and
+  # start pre-update snapshots; after an update, two boots without a desktop
+  # start the snapshot from before it.
+  install -Dm755 photon-rollback "$pkgdir/usr/bin/photon-rollback"
+  install -Dm644 zzz-photon-boot-guard.hook "$pkgdir/usr/share/libalpm/hooks/zzz-photon-boot-guard.hook"
+  install -Dm644 photon-boot-guard.service "$pkgdir/usr/lib/systemd/system/photon-boot-guard.service"
+  install -Dm644 photon-boot-guard-confirm.service "$pkgdir/usr/lib/systemd/system/photon-boot-guard-confirm.service"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../photon-boot-guard.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/photon-boot-guard.service"
+  ln -s ../photon-boot-guard-confirm.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/photon-boot-guard-confirm.service"
+  install -Dm644 photon-rollback-notice.service "$pkgdir/usr/lib/systemd/user/photon-rollback-notice.service"
+  install -d "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants"
+  ln -s ../photon-rollback-notice.service "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants/photon-rollback-notice.service"
+  install -dm755 "$pkgdir/var/lib/photon/boot-guard"
 }
