@@ -1,0 +1,10 @@
+[Unit]
+Description=Photon lock keys (Caps Lock and Num Lock indicator)
+After=plasma-kwin_wayland.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/photon/photon-lockkeys
+Restart=on-failure
+RestartSec=5
+Slice=session.slice

@@ -78,10 +78,15 @@ stop_vm() { kill "$qpid" 2>/dev/null || true; wait "$qpid" 2>/dev/null || true; 
 
 # wait_for <log> <ok pattern> <fail pattern> <timeout> <screenshot> -> sets $result
 wait_for() {
-  local log=$1 ok=$2 bad=$3 timeout=$4 png=$5 start=$SECONDS n=0 asked=0
+  local log=$1 ok=$2 bad=$3 timeout=$4 png=$5 start=$SECONDS n=0 asked=0 pressed=
   result=timeout
   while (( SECONDS - start < timeout )); do
     # A script that has put something on screen asks for the picture itself.
+    # A script that needs a real key press asks for it (QEMU's monitor).
+    if [[ -z ${pressed:-} ]] && grep -aq 'PHOTON_TEST_PRESS ' "$log"; then
+      pressed=$(grep -a -m1 -o 'PHOTON_TEST_PRESS [a-z_]*' "$log" | cut -d' ' -f2)
+      echo "sendkey $pressed" | socat - "UNIX-CONNECT:$out/mon.sock" >/dev/null 2>&1 || true
+    fi
     if (( ! asked )) && grep -aq 'PHOTON_TEST_SHOT' "$log"; then asked=1; shot "$png"; cp -f "$out/$png" "$out/${png%.png}-asked.png" 2>/dev/null || true; fi
     if grep -aq "$ok" "$log"; then result=ok; break; fi
     if grep -aq "$bad" "$log"; then result=fail; break; fi
@@ -172,7 +177,7 @@ stop_vm
 # The script travels as a second SMBIOS credential, read from a file so its
 # length and characters need no quoting.
 n=3
-for spec in theme:theme.sh files:theme.sh launcher:theme.sh gtk:theme.sh icons:theme.sh looks:theme.sh curtain:theme.sh apps:apps.sh integrations:integrations.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
+for spec in theme:theme.sh files:theme.sh launcher:theme.sh gtk:theme.sh icons:theme.sh looks:theme.sh curtain:theme.sh lockkeys:theme.sh apps:apps.sh integrations:integrations.sh airplay:airplay.sh gamemode:gamemode.sh update:rollback.sh restore:rollback.sh verify:rollback.sh; do
   phase=${spec%%:*}
   printf 'io.systemd.credential.binary:photon.smoke-script=%s' "$(base64 -w0 "$here/vm/${spec##*:}")" > "$out/script.cred"
   echo "==> Stage $n: phase '$phase' (ci/vm/${spec##*:})"

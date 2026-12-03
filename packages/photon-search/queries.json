@@ -39,7 +39,9 @@
   "find a file": "app:org.kde.dolphin.desktop",
   "broadcast my gameplay on twitch": "app:com.obsproject.Studio.desktop",
   "record a video of my desktop": "app:com.obsproject.Studio.desktop",
-  "read the text in a screenshot": "app:io.github.theroben.Screening.desktop"
+  "read the text in a screenshot": "app:io.github.theroben.Screening.desktop",
+  "create text": "app:org.kde.kate.desktop",
+  "make a new txt file": "app:org.kde.kate.desktop"
  },
  "none": [
   "qwertyuiop",

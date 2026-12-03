@@ -8,6 +8,11 @@ All notable changes to this project. Newest first.
 
 - Optional package `photon-claude-code` (D-47, Roben): `sudo pacman -S photon-claude-code`, then `claude`. The first run installs Claude Code with Anthropic's own installer into your `~/.local` and it keeps itself up to date from there. Photon does not ship Claude Code's binary, because its license does not allow it. `claude --photon-reinstall` runs the installer again.
 
+### Caps Lock and Num Lock no longer block typing (2026-12-03)
+
+- The popup that sat in the middle of the screen and swallowed key presses was OpenLogi's (Logitech keyboards), which KWin focused like any window. Photon now shows lock keys itself (D-48, `photon-lockkeys`): a small dossier strip at the bottom centre, above the panel, for 1.5 s, that can never take focus or a click, so typing carries on. Red only marks a lock turning on; it follows the Look. Design approved by Roben.
+- OpenLogi's own popup is turned off once (turning it back on in OpenLogi sticks), and a KWin rule keeps it from ever taking focus.
+
 ### Looks (2026-12-03)
 
 - Five Looks, switched in one go from Control Center > Appearance > Looks or `photon-look set` (D-46, Roben): **Dossier** (default, warm black), **Graphite** (cool grey), **Blackout** (pure black for OLED), **Paper** (light, ink on paper) and **Mono** (no red at all). A Look changes the colours, window frames, controls in apps, Plasma style, icons and folders, the terminal, Photon's own wallpaper and Photon's own apps, live and without logging out.
@@ -16,6 +21,8 @@ All notable changes to this project. Newest first.
 
 ### Launcher follows the Look (2026-12-03)
 
+- Fix (Roben, hardware test): the launcher's pinned grid now fits the size Plasma actually gives the launcher. It uses three to five columns, names wrap onto two lines instead of being cut off, and rules and crosshairs fall on whole pixels, only around filled cells. The red "new apps" dots sit beside the category name. The launcher is never taller or wider than 90 % of the screen.
+- Fix (Roben): "create text" suggested Fonts instead of a text editor. Kate and the Fonts page have better phrases now; search by meaning was running, but its phrases for Kate didn't cover that wording.
 - Photon Launcher in the dossier style (Roben approved the mockup): a numbered index, the user's name in Instrument Serif with a greeting, a bar code with uptime and load, pinned apps in a hairline grid with crosshairs, recent files on leader lines, square session buttons and a paper Shut down with the one red mark. The Home and Control Center header buttons are gone, as in the mockup.
 - Photon Launcher takes its colours from the active Look (D-46): it reads the Look that `photon-look` links into `~/.local/share/photon/look/` at start, each time it opens, and shortly after the Plasma style changes, so a new Look shows without restarting Plasma. Any Look works, including ones added later; colours a Look leaves out come from the built-in dossier palette, and no Look means the dossier.
 
@@ -34,7 +41,6 @@ All notable changes to this project. Newest first.
 
 - Tailscale built in (Roben, D-44): Control Center has a Tailscale page under Network. Turn it on with one password; it opens the sign-in page, then shows the connection, this computer's address, your devices with online state, the exit node (use one, allow local network access, or offer this computer), Tailscale DNS, subnet routes and Tailscale SSH, all without further passwords. Opening the page never asks for one. Tailscale itself is Arch's package and updates with the system; new package `photon-tailscale` sets it up: `tailscaled` off until turned on, DNS through systemd-resolved so device names keep working, and the tailnet in the firewall's home zone. New icon `photon-tailscale` in the Photon icon theme.
 
-
 ### Launcher, search and Zen (2026-12-02)
 
 - New application launcher, Photon Launcher (D-42, Roben: "the start menu could also see some sprucing up in style & features"). Black, white and red with Nightgrid's cut corners; search over apps, files and settings; pinned apps; recent apps and files; all apps A to Z and by category; Game Mode and the session in the footer; Home folder and Control Center in the header. Replaces Kickoff on new and existing panels (pins and shortcut kept).
@@ -43,7 +49,6 @@ All notable changes to this project. Newest first.
 - Restart and sleep have their own icons instead of the power symbol.
 - Icons for 76 common outside apps (Steam, Discord, Spotify, OBS, VLC, GIMP, Blender, browsers, LibreOffice, JetBrains IDEs and more): each keeps its own mark and colour, on the Nightgrid tile (Roben).
 - Search by meaning (D-43, Roben: "is it also possible to have natural language search?"). The launcher and KRunner understand plain questions: "make the screen warmer" finds Night Light, "pair my headphones" finds Bluetooth, "lock the computer" locks it. Results show under Suggested. It runs on this computer in milliseconds, and nothing is sent anywhere. English only for now.
-
 
 ### Control Center sidebar (2026-12-02)
 

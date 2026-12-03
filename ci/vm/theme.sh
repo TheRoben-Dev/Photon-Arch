@@ -6,6 +6,7 @@
 #   launcher  opens the application launcher over the desktop
 #   gtk       opens a GTK window with the usual controls
 #   icons     opens the icon theme picker, where the folder finish is chosen
+#   lockkeys  presses Caps Lock and shows Photon's lock-key strip
 #   looks     switches to the Paper Look with photon-look, checks what changed,
 #             shows Control Center > Looks, and switches back
 # install-test.sh takes the screenshot when the phase reports done, so
@@ -334,5 +335,53 @@ if [[ $phase == curtain ]]; then
   say "SHOT"; sleep 9
   pkill -u "$user" -f photon-curtain-view || true
   loginctl unlock-sessions || true
+fi
+if [[ $phase == lockkeys ]]; then
+  # Caps Lock and Num Lock (photon-lockkeys): the indicator runs, sees a real
+  # Caps Lock press (sent by install-test.sh through QEMU's monitor), turns
+  # OpenLogi's own popup off once, and the strip shows without taking focus
+  # (the screenshot).
+  for f in /usr/lib/photon/photon-lockkeys /usr/lib/photon/photon-lockkeys-openlogi \
+           /usr/share/photon/lockkeys/LockKeys.qml /usr/share/applications/org.photon.lockkeys.desktop \
+           /etc/xdg/kwinrulesrc; do
+    [[ -e $f ]] || fail "missing $f"
+  done
+  grep -q '^wmclass=openlogi-lock-key-osd$' /etc/xdg/kwinrulesrc || fail "the OpenLogi focus rule is missing"
+  active=no
+  for _ in $(seq 20); do as_user systemctl --user -q is-active photon-lockkeys.service && { active=yes; break; }; sleep 1; done
+  [[ $active == yes ]] || { as_user systemctl --user status photon-lockkeys.service 2>&1 | tail -n 12 | dump; fail "photon-lockkeys.service is not running"; }
+  # OpenLogi's popup: off once, and a setting already chosen is kept.
+  home=$(getent passwd "$user" | cut -d: -f6)
+  as_user mkdir -p "$home/.config/openlogi"
+  printf 'schema_version = 12\n\n[app_settings]\nlanguage = "en"\n' | as_user tee "$home/.config/openlogi/config.toml" > /dev/null
+  as_user /usr/lib/photon/photon-lockkeys-openlogi > /dev/null 2>&1
+  grep -qx 'lock_key_notifications = false' "$home/.config/openlogi/config.toml" || { dump < "$home/.config/openlogi/config.toml"; fail "OpenLogi's lock-key popup was not turned off"; }
+  [[ $(as_user kreadconfig6 --file photonrc --group LockKeys --key OpenLogiQuieted) == true ]] || fail "photonrc does not record OpenLogi as done"
+  sed -i 's/^lock_key_notifications = false$/lock_key_notifications = true/' "$home/.config/openlogi/config.toml"
+  as_user kwriteconfig6 --file photonrc --group LockKeys --key OpenLogiQuieted --delete
+  as_user /usr/lib/photon/photon-lockkeys-openlogi > /dev/null 2>&1
+  grep -qx 'lock_key_notifications = true' "$home/.config/openlogi/config.toml" || fail "a lock-key setting the user chose in OpenLogi was changed"
+  rm -rf "$home/.config/openlogi"
+  # A real key press: the service must see it through KWin's keystate.
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  say "PRESS caps_lock"
+  seen=no
+  for _ in $(seq 30); do
+    journalctl -b --no-pager --since "$since" 2>/dev/null | grep -q 'photon-lockkeys: caps on' && { seen=yes; break; }
+    sleep 1
+  done
+  leds=$(cat /sys/class/leds/*capslock*/brightness 2>/dev/null | tr '\n' ' ')
+  [[ $seen == yes ]] || { journalctl -b --no-pager --since "$since" 2>/dev/null | grep -iE 'lockkeys|keystate|qml' | tail -n 10 | cut -c1-300 | dump; fail "the indicator did not see Caps Lock turn on (LEDs: ${leds:-none})"; }
+  say "INFO lockkeys: Caps Lock press seen; LEDs: ${leds:-none}"
+  # The strip for the screenshot, held long enough for it, over a terminal
+  # that keeps focus.
+  open konsole
+  sleep 6
+  as_user /usr/lib/photon/photon-lockkeys --show caps on > /run/photon-lockkeys-test.log 2>&1 &
+  sleep 1
+  bad=$(grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign\|ReferenceError\|TypeError' /run/photon-lockkeys-test.log || true)
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the strip logged QML errors"; }
+  say "SHOT"; sleep 6
+  pkill -u "$user" -x konsole || true
 fi
 say "PASS $phase"
