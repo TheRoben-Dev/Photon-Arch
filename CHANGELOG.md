@@ -12,6 +12,7 @@ All notable changes to this project. Newest first.
 
 ### Launcher follows the Look (2026-12-03)
 
+- Photon Launcher in the dossier style (Roben approved the mockup): a numbered index, the user's name in Instrument Serif with a greeting, a bar code with uptime and load, pinned apps in a hairline grid with crosshairs, recent files on leader lines, square session buttons and a paper Shut down with the one red mark. The Home and Control Center header buttons are gone, as in the mockup.
 - Photon Launcher takes its colours from the active Look (D-46): it reads the Look that `photon-look` links into `~/.local/share/photon/look/` at start, each time it opens, and shortly after the Plasma style changes, so a new Look shows without restarting Plasma. Any Look works, including ones added later; colours a Look leaves out come from the built-in dossier palette, and no Look means the dossier.
 
 ### Control Center: Login page (2026-12-03)

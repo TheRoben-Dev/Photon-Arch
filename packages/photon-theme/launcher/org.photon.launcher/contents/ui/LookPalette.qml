@@ -47,6 +47,12 @@ QtObject {
     readonly property color text: pick("text-0")
     readonly property color dim: pick("text-1")
     readonly property color red: pick("magenta")
+    // The dossier's quieter greys: rules, labels, codes.
+    readonly property color rule2: pick("rule-2")
+    readonly property color faint: pick("text-2")
+    readonly property color ghost: pick("text-3")
+    readonly property color reverse: pick("bg-0")
+    readonly property string serif: Tokens.fonts.serif || "serif"
     readonly property string display: Tokens.fonts.display
     readonly property string mono: Tokens.fonts.mono
 }
