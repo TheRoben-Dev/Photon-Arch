@@ -130,7 +130,7 @@ info "kcm list: $(as_user timeout 20 kcmshell6 --list 2>/dev/null | grep -i -m3 
 command -v photon-control-center >/dev/null || fail "photon-control-center is not installed"
 pages=$(as_user timeout 60 photon-control-center --list 2>/dev/null)
 info "control center: $(wc -l <<<"$pages") pages; per section: $(cut -f1 <<<"$pages" | uniq -c | awk '{printf "%s=%s ", $2, $1}')"
-for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about kcm_photon_home kcm_photon_graphics kcm_photon_apps; do
+for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about kcm_photon_home kcm_photon_graphics kcm_photon_apps kcm_photon_login; do
   grep -q "	$p	" <<<"$pages" || fail "Control Center does not list $p"
 done
 info "control center in 'system' (unmapped KDE pages): $(awk -F'\t' '$1 == "system" { printf "%s ", $2 }' <<<"$pages")"

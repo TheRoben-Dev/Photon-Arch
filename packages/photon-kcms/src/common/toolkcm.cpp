@@ -21,6 +21,11 @@ bool ToolKcm::have(const QString &program) const
 
 void ToolKcm::run(const QString &key, const QStringList &argv)
 {
+    runInput(key, argv, QString());
+}
+
+void ToolKcm::runInput(const QString &key, const QStringList &argv, const QString &input)
+{
     auto fail = [this, key](const QString &why) {
         m_results.insert(key, QVariantMap{{u"ok"_s, false}, {u"code"_s, -1}, {u"out"_s, QString()}, {u"err"_s, why}});
         m_busy.removeAll(key);
@@ -57,6 +62,11 @@ void ToolKcm::run(const QString &key, const QStringList &argv)
         }
     });
     p->start();
+    if (!input.isEmpty()) {
+        p->write(input.toUtf8());
+        p->write("\n");
+    }
+    p->closeWriteChannel();
 }
 
 bool ToolKcm::start(const QStringList &argv)

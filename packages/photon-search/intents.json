@@ -182,6 +182,12 @@
    "home network",
    "firewall"
   ],
+  "kcm_photon_login": [
+   "turn off the startup animation",
+   "login sound",
+   "wallet keeps asking for a password",
+   "open kwallet automatically"
+  ],
   "kcm_photon_tailscale": [
    "reach my pc from anywhere",
    "private network between my devices",
