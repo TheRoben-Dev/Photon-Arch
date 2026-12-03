@@ -796,7 +796,19 @@ is the apps thread's part.
 
 **Not verified yet:** switching on real hardware. CI covers the files and the switcher (`ci/tests/look.sh`) and a switch in a running Plasma session (`ci/vm/theme.sh`, phase `looks`).
 
-### D-48 · The Claude desktop app, fetched from Anthropic
+### D-48 · Lock keys: Photon's own indicator, never focused
+
+**Asked (Roben, 2026-12-03):** Caps Lock and Num Lock "pop up in the center and block additional typing until they go away (or are manually dismissed)".
+
+**Found.** The popup is OpenLogi's (`openlogi-bin`, the Logitech settings app), not Plasma's or Photon's. Its overlay opens the lock-key indicator as an ordinary centred window (`crates/openlogi-overlay/src/lock_key.rs`, app id `openlogi-lock-key-osd`); on Wayland `focus: false` cannot be honoured for a toplevel, so KWin focuses it and key presses land in it. OpenLogi uses layer shell only for its battery notices.
+
+**Decided.**
+- `photon-lockkeys` (photon-kcms, user unit `photon-lockkeys.service`): a 264×52 dossier strip at the bottom centre of the active screen, 24 px above the panel, for 1.5 s on each change. Layer shell overlay, no keyboard interactivity, no input region: it cannot take focus or a click. Lock state from KModifierKeyInfo (KWin's `org_kde_kwin_keystate`, granted in `org.photon.lockkeys.desktop`), so it covers every keyboard. Red only as the mark on the key when a lock turns on; colours from the active Look. Design approved by Roben (`theme-review/lock-keys/`). `photonrc [LockKeys] Indicator=false` turns it off.
+- OpenLogi's own popup is turned off once per user (`[app_settings] lock_key_notifications = false`, by `photon-lockkeys-openlogi`, recorded as `photonrc [LockKeys] OpenLogiQuieted`). A value the user already set is kept, and turning it back on in OpenLogi sticks.
+- Safety net: `/etc/xdg/kwinrulesrc` (photon-desktop) forces `openlogi-lock-key-osd` to never accept focus.
+- Upstream request: `docs/upstream-requests/openlogi.md`.
+
+### D-49 · The Claude desktop app, fetched from Anthropic
 
 **Asked (Roben, 2026-12-03):** the Claude desktop app (Chat, Cowork, Claude Code desktop) on Photon, next to the `claude` command from D-47.
 

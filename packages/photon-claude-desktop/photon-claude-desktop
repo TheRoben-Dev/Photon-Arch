@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Photon's installer and updater for the Claude desktop app (D-48).
+# Photon's installer and updater for the Claude desktop app (D-49).
 #
 # Claude's desktop app for Linux is Anthropic's, "All rights reserved", and
 # ships only as a .deb from Anthropic's signed apt repository. Photon does not

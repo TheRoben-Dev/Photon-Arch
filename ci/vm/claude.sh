@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Claude desktop app check for ci/install-test.sh (D-48). Runs as root inside
+# Claude desktop app check for ci/install-test.sh (D-49). Runs as root inside
 # the installed system once the desktop is up: installs photon-claude-desktop
 # from the test site, lets it fetch Anthropic's app, starts Claude in the
 # desktop user's Plasma Wayland session and takes the phase screenshot.

@@ -1,7 +1,7 @@
 # Maintainer: Roben <https://github.com/TheRoben-Dev>
 #
 # The Claude desktop app (Chat, Cowork, Claude Code) from Anthropic, on
-# Photon (D-48). Optional: not part of photon-desktop. The app is Anthropic's
+# Photon (D-49). Optional: not part of photon-desktop. The app is Anthropic's
 # ("All rights reserved") and ships only as a .deb from their signed apt
 # repository, so Photon does not rehost it. This package holds what makes it
 # work on Arch: photon-claude-desktop, which downloads the newest .deb from

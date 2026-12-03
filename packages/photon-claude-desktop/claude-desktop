@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Starts the Claude desktop app that photon-claude-desktop keeps in
-# /opt/claude-desktop (D-48). The first time, before Anthropic's app has been
+# /opt/claude-desktop (D-49). The first time, before Anthropic's app has been
 # downloaded, it asks the system to fetch it (no password: polkit allows a
 # local user to start just this one service) and opens Claude when it is in.
 set -u

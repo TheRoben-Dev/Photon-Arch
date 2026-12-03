@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Photon lock keys
+Comment=Caps Lock and Num Lock indicator
+Exec=/usr/lib/photon/photon-lockkeys
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_kwin_keystate

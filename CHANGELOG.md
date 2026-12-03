@@ -6,7 +6,12 @@ All notable changes to this project. Newest first.
 
 ### Claude desktop app (2026-12-03)
 
-- New optional package `photon-claude-desktop` (D-48): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.
+- New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.
+
+### Caps Lock and Num Lock no longer block typing (2026-12-03)
+
+- The popup that sat in the middle of the screen and swallowed key presses was OpenLogi's (Logitech keyboards), which KWin focused like any window. Photon now shows lock keys itself (D-48, `photon-lockkeys`): a small dossier strip at the bottom centre, above the panel, for 1.5 s, that can never take focus or a click, so typing carries on. Red only marks a lock turning on; it follows the Look. Design approved by Roben.
+- OpenLogi's own popup is turned off once (turning it back on in OpenLogi sticks), and a KWin rule keeps it from ever taking focus.
 
 ### Looks (2026-12-03)
 
@@ -16,6 +21,8 @@ All notable changes to this project. Newest first.
 
 ### Launcher follows the Look (2026-12-03)
 
+- Fix (Roben, hardware test): the launcher's pinned grid now fits the size Plasma actually gives the launcher. It uses three to five columns, names wrap onto two lines instead of being cut off, and rules and crosshairs fall on whole pixels, only around filled cells. The red "new apps" dots sit beside the category name. The launcher is never taller or wider than 90 % of the screen.
+- Fix (Roben): "create text" suggested Fonts instead of a text editor. Kate and the Fonts page have better phrases now; search by meaning was running, but its phrases for Kate didn't cover that wording.
 - Photon Launcher in the dossier style (Roben approved the mockup): a numbered index, the user's name in Instrument Serif with a greeting, a bar code with uptime and load, pinned apps in a hairline grid with crosshairs, recent files on leader lines, square session buttons and a paper Shut down with the one red mark. The Home and Control Center header buttons are gone, as in the mockup.
 - Photon Launcher takes its colours from the active Look (D-46): it reads the Look that `photon-look` links into `~/.local/share/photon/look/` at start, each time it opens, and shortly after the Plasma style changes, so a new Look shows without restarting Plasma. Any Look works, including ones added later; colours a Look leaves out come from the built-in dossier palette, and no Look means the dossier.
 

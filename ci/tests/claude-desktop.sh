@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# photon-claude-desktop (D-48) against a fake Anthropic apt repository on
+# photon-claude-desktop (D-49) against a fake Anthropic apt repository on
 # disk, signed with a throwaway key: install, no-op, update, pruning, and
 # every way the download must be refused with the installed app untouched.
 set -uo pipefail
