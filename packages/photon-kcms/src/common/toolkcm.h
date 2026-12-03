@@ -22,6 +22,9 @@ public:
 
     // Run argv; when it ends, results[key] = {ok, code, out, err}.
     Q_INVOKABLE void run(const QString &key, const QStringList &argv);
+    // The same, with input written to its stdin (a password: never in argv,
+    // where other users could read it in /proc).
+    Q_INVOKABLE void runInput(const QString &key, const QStringList &argv, const QString &input);
     // Start argv on its own (a terminal, an app); true if it started.
     Q_INVOKABLE bool start(const QStringList &argv);
     Q_INVOKABLE bool have(const QString &program) const;
