@@ -25,8 +25,10 @@ FocusScope {
     readonly property real u: Kirigami.Units.gridUnit
     // The mockup's sizes are in pixels at an 18 px grid unit.
     function px(n) { return Math.round(n * u / 18); }
-    implicitWidth: px(1120)
-    implicitHeight: px(800)
+    // The mockup's size, or less on a screen that can't fit it; everything
+    // below follows the size the launcher actually gets.
+    implicitWidth: Screen.desktopAvailableWidth > 0 ? Math.min(px(1120), Math.round(Screen.desktopAvailableWidth * 0.9)) : px(1120)
+    implicitHeight: Screen.desktopAvailableHeight > 0 ? Math.min(px(800), Math.round(Screen.desktopAvailableHeight * 0.9)) : px(800)
 
     // The colours: the active Look's, else the dossier's (LookPalette.qml).
     // main.qml hands over the one it keeps current; drawn on its own (a review
@@ -254,9 +256,9 @@ FocusScope {
         Rectangle {
             visible: rb.fresh && !rb.current
             width: launcher.px(5); height: width
-            anchors.right: parent.right
-            anchors.rightMargin: launcher.px(8)
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: name.right
+            anchors.leftMargin: launcher.px(10)
+            anchors.verticalCenter: name.verticalCenter
             color: launcher.pal.red
         }
         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: rb.clicked() }
@@ -537,7 +539,7 @@ FocusScope {
 
     Item {
         id: pageArea
-        x: launcher.px(290); y: launcher.px(246)
+        x: rail.x + rail.width + launcher.px(30); y: launcher.px(246)
         width: launcher.width - x - launcher.px(40)
         height: footer.y - y - launcher.px(16)
         clip: true
@@ -552,7 +554,9 @@ FocusScope {
 
             Column {
                 id: pinnedColumn
-                width: pinnedPage.width
+                // room for the outer rule and the crosshairs left of the grid
+                x: launcher.px(5)
+                width: pinnedPage.width - x
                 spacing: launcher.px(14)
 
                 IndexHead { number: "03"; label: "Pinned · " + launcher.backend.favorites.count }
@@ -561,15 +565,20 @@ FocusScope {
                     width: parent.width
                     height: pinnedGrid.height
                     visible: launcher.backend.favorites.count > 0
-                    // The grid's outer rules; each cell draws its right and bottom.
-                    Rectangle { width: parent.width; height: 1; color: launcher.pal.line }
-                    Rectangle { width: 1; height: parent.height; color: launcher.pal.line }
+                    // The grid's outer rules, over the filled cells only; each
+                    // cell draws its own right and bottom rule. Whole pixels,
+                    // so rules and crosshairs meet exactly.
+                    // (every rule sits on the last pixel of a cell, so the outer
+                    // ones sit one pixel outside the grid)
+                    Rectangle { x: -1; y: -1; width: Math.min(pinnedGrid.count, pinnedGrid.columns) * pinnedGrid.cellWidth + 1; height: 1; color: launcher.pal.line }
+                    Rectangle { x: -1; y: -1; width: 1; height: parent.height + 1; color: launcher.pal.line }
                     GridView {
                         id: pinnedGrid
-                        width: parent.width
-                        readonly property int columns: 5
+                        // As many columns as fit at the mockup's cell size, three to five.
+                        readonly property int columns: Math.max(3, Math.min(5, Math.floor(parent.width / launcher.px(150))))
                         readonly property int rows: Math.ceil(count / columns)
-                        cellWidth: width / columns
+                        width: columns * cellWidth
+                        cellWidth: Math.floor(parent.width / columns)
                         cellHeight: launcher.px(132)
                         height: rows * cellHeight
                         interactive: false
@@ -579,14 +588,24 @@ FocusScope {
                         keyNavigationEnabled: true
                         delegate: Tile {}
                     }
-                    // Crosshairs where the rules meet.
+                    // Crosshairs on the corners of the filled cells.
                     Repeater {
-                        model: (pinnedGrid.rows + 1) * (pinnedGrid.columns + 1)
+                        model: {
+                            const pts = [], seen = {}, n = pinnedGrid.count, c = pinnedGrid.columns;
+                            for (let i = 0; i < n; ++i) {
+                                const col = i % c, row = Math.floor(i / c);
+                                for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+                                    const k = (col + dx) + "," + (row + dy);
+                                    if (!seen[k]) { seen[k] = true; pts.push([col + dx, row + dy]); }
+                                }
+                            }
+                            return pts;
+                        }
                         delegate: Cross {
-                            required property int index
-                            size: launcher.px(9)
-                            x: (index % (pinnedGrid.columns + 1)) * pinnedGrid.cellWidth - Math.floor(size / 2)
-                            y: Math.floor(index / (pinnedGrid.columns + 1)) * pinnedGrid.cellHeight - Math.floor(size / 2)
+                            required property var modelData
+                            size: launcher.px(9) | 1
+                            x: modelData[0] * pinnedGrid.cellWidth - 1 - (size - 1) / 2
+                            y: modelData[1] * pinnedGrid.cellHeight - 1 - (size - 1) / 2
                         }
                     }
                 }
@@ -787,7 +806,8 @@ FocusScope {
         Kirigami.Icon {
             id: icon
             anchors.horizontalCenter: parent.horizontalCenter
-            y: (parent.height - height - launcher.px(12) - label.height) / 2
+            // icon and name centred together; a two-line name moves both up
+            y: Math.round((parent.height - height - launcher.px(10) - label.height) / 2)
             width: launcher.px(56)
             height: width
             source: tile.model.decoration
@@ -795,18 +815,21 @@ FocusScope {
         Text {
             id: label
             anchors.top: icon.bottom
-            anchors.topMargin: launcher.px(12)
+            anchors.topMargin: launcher.px(10)
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: launcher.px(8)
             anchors.rightMargin: launcher.px(8)
             horizontalAlignment: Text.AlignHCenter
             text: tile.model.display
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
             elide: Text.ElideRight
+            lineHeight: 0.95
             color: launcher.pal.text
             font.family: launcher.uiFont
             font.weight: Font.Medium
-            font.pixelSize: launcher.px(13.5)
+            font.pixelSize: launcher.px(13)
         }
         MouseArea {
             id: area

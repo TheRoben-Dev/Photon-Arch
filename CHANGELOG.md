@@ -12,6 +12,8 @@ All notable changes to this project. Newest first.
 
 ### Launcher follows the Look (2026-12-03)
 
+- Fix (Roben, hardware test): the launcher's pinned grid now fits the size Plasma actually gives the launcher. It uses three to five columns, names wrap onto two lines instead of being cut off, and rules and crosshairs fall on whole pixels, only around filled cells. The red "new apps" dots sit beside the category name. The launcher is never taller or wider than 90 % of the screen.
+- Fix (Roben): "create text" suggested Fonts instead of a text editor. Kate and the Fonts page have better phrases now; search by meaning was running, but its phrases for Kate didn't cover that wording.
 - Photon Launcher in the dossier style (Roben approved the mockup): a numbered index, the user's name in Instrument Serif with a greeting, a bar code with uptime and load, pinned apps in a hairline grid with crosshairs, recent files on leader lines, square session buttons and a paper Shut down with the one red mark. The Home and Control Center header buttons are gone, as in the mockup.
 - Photon Launcher takes its colours from the active Look (D-46): it reads the Look that `photon-look` links into `~/.local/share/photon/look/` at start, each time it opens, and shortly after the Plasma style changes, so a new Look shows without restarting Plasma. Any Look works, including ones added later; colours a Look leaves out come from the built-in dossier palette, and no Look means the dossier.
 
