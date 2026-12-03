@@ -8,6 +8,11 @@ All notable changes to this project. Newest first.
 
 - New page under System, "Login". It has a **Power animations** switch with previews of the login, wake, sleep and power-off scenes (D-40, `photon-curtain`). It also has **Open the wallet at login without asking** (D-41, `photon-wallet`), which asks for the wallet's password once and says plainly that this is as safe as an empty wallet password. Neither needs root, so the page never shows a polkit prompt. The password reaches the tool on stdin, never on its command line (new `ToolKcm::runInput`).
 
+### Tailscale (2026-12-02)
+
+- Tailscale built in (Roben, D-44): Control Center has a Tailscale page under Network. Turn it on with one password; it opens the sign-in page, then shows the connection, this computer's address, your devices with online state, the exit node (use one, allow local network access, or offer this computer), Tailscale DNS, subnet routes and Tailscale SSH, all without further passwords. Opening the page never asks for one. Tailscale itself is Arch's package and updates with the system; new package `photon-tailscale` sets it up: `tailscaled` off until turned on, DNS through systemd-resolved so device names keep working, and the tailnet in the firewall's home zone. New icon `photon-tailscale` in the Photon icon theme.
+
+
 ### Launcher, search and Zen (2026-12-02)
 
 - New application launcher, Photon Launcher (D-42, Roben: "the start menu could also see some sprucing up in style & features"). Black, white and red with Nightgrid's cut corners; search over apps, files and settings; pinned apps; recent apps and files; all apps A to Z and by category; Game Mode and the session in the footer; Home folder and Control Center in the header. Replaces Kickoff on new and existing panels (pins and shortcut kept).
@@ -16,6 +21,7 @@ All notable changes to this project. Newest first.
 - Restart and sleep have their own icons instead of the power symbol.
 - Icons for 76 common outside apps (Steam, Discord, Spotify, OBS, VLC, GIMP, Blender, browsers, LibreOffice, JetBrains IDEs and more): each keeps its own mark and colour, on the Nightgrid tile (Roben).
 - Search by meaning (D-43, Roben: "is it also possible to have natural language search?"). The launcher and KRunner understand plain questions: "make the screen warmer" finds Night Light, "pair my headphones" finds Bluetooth, "lock the computer" locks it. Results show under Suggested. It runs on this computer in milliseconds, and nothing is sent anywhere. English only for now.
+
 
 ### Control Center sidebar (2026-12-02)
 

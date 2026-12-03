@@ -44,6 +44,9 @@ reapply() {
   if [[ -s /var/lib/photon/airplay-firewall-v2 ]] && firewall-cmd --permanent --info-service=photon-airplay >/dev/null 2>&1; then
     firewall-cmd --permanent --zone=home --add-service=photon-airplay >/dev/null 2>&1 || { log 'could not put AirPlay back'; return 1; }
   fi
+  if [[ -s /var/lib/photon/tailscale-firewall-v1 ]]; then
+    firewall-cmd --permanent --zone=home --add-interface=tailscale0 >/dev/null 2>&1 || { log 'could not put the tailnet back in the home zone'; return 1; }
+  fi
   firewall-cmd --reload >/dev/null 2>&1
   flock -u 9
   sync -f /etc/firewalld 2>/dev/null || sync

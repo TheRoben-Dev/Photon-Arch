@@ -723,3 +723,16 @@ is the apps thread's part.
 
 **Limits:** English only (the vectors are English). Word vectors miss idioms ("touch up a photo" does not find GIMP). Results appear only for what is installed.
 
+### D-44 · Tailscale built in
+
+**Asked (Roben, 2026-12-02):** Tailscale built in at the OS level, reachable from Control Center.
+
+**Decided (by Claude, for Roben to confirm).**
+- **Package:** Arch's own `tailscale` from [extra], not a copy in [photon]. It is Arch's base repository, not a third party, so D-32 holds, and it follows Tailscale's releases within days with no bump from us. New package `photon-tailscale` adds the Photon parts and comes with the desktop.
+- **Off until turned on.** `tailscaled` is not enabled by default, like SSH (D-23). Control Center's Tailscale page (Network section, also linked from Home network) has "Turn on": one password, then it starts `tailscaled` now and at boot, makes that user Tailscale's *operator*, and opens the sign-in page in the browser. Because the user is the operator, every other switch on the page (connect, exit node, DNS, subnet routes, Tailscale SSH, sign out) works without a password afterwards. Reading the page never asks: `tailscaled`'s socket lets any user read state. Turning it off and offering this computer as an exit node ask again (`org.photon.tailscale.manage`, password kept for a few minutes).
+- **DNS through systemd-resolved,** from the moment Tailscale is turned on. Without it Tailscale writes `/etc/resolv.conf` itself and NetworkManager overwrites it again, so MagicDNS names come and go. "On" starts `systemd-resolved`, points `/etc/resolv.conf` at its stub and tells NetworkManager to feed it (`/etc/NetworkManager/conf.d/50-photon-resolved.conf`). If names stop resolving after the switch, it is undone and the page says MagicDNS will not work. resolved's own mDNS and LLMNR are off: Avahi answers mDNS for AirPlay and printers.
+- **The tailnet is the home network** in the firewall: `tailscale0` goes into the home zone, so what home allows (SSH when Remote access is on, AirPlay) is reachable from your own devices over Tailscale, and nothing else is. The firewall repair (D-39) puts it back.
+- **Exit node:** using one of your devices as exit node is a dropdown, with "Allow local network access". Offering this computer as one turns on IP forwarding (`/etc/sysctl.d/90-photon-tailscale-exit.conf`) and a firewalld policy `photon-tailscale-exit` (from the home zone to any zone, accept); the admin console must still approve it. Turning the offer off removes the policy at once; forwarding itself stays on until the next restart, in case something else (a VM) relies on it by then.
+
+**Not done:** Taildrop (sending files) and a panel icon. Tailscale's own tray (`tailscale systray`) draws Tailscale's logo, which D-35 rules out; a Photon tray icon or a Plasma widget can come later if wanted.
+

@@ -50,6 +50,9 @@ depends=(
   'photon-idle'
   # AirPlay: receive audio and screen mirroring, send to speakers
   'photon-airplay'
+  # Tailscale, set up for the desktop and on Control Center's Network page
+  # (D-44). Off until turned on there.
+  'photon-tailscale'
   # Audio
   'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'pipewire-jack' 'wireplumber' 'sof-firmware'
   # Network, Bluetooth, firewall

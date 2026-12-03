@@ -2,7 +2,7 @@
 #
 # Photon's pages in Control Center and System Settings (D-21, D-24): Qt 6 QML
 # with a small C++ plugin each, drawn with org.photon.ui. AirPlay, Updates,
-# Remote access, Game Mode, Idle Node, Peripherals, Home network, Graphics
+# Remote access, Game Mode, Idle Node, Peripherals, Home network, Tailscale, Graphics
 # and drivers, Photon apps and About. Each page is a
 # front end for a Photon command-line tool and says so when the tool is missing.
 pkgname=photon-kcms
@@ -21,6 +21,7 @@ optdepends=('photon-control-center: photon-update, for the Updates page'
             'photon-gamemode: the Game Mode page'
             'photon-idle: the Idle Node page'
             'photon-peripherals: the Peripherals page'
+            'photon-tailscale: the Tailscale page'
             'libkscreen: current resolution and refresh rate on the About page')
 makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'kcmutils' 'kcoreaddons' 'ki18n' 'qt6-declarative' 'gcc' 'make')
 source=('src.tar' 'LICENSE')

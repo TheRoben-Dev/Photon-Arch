@@ -1,0 +1,335 @@
+#!/usr/bin/bash
+# Tailscale on Photon Orchestrator (D-44): Arch's own tailscale package, set up
+# for the desktop and driven from Control Center's Tailscale page.
+#
+#   photon-tailscale status [--json]   anyone: never needs a password
+#   photon-tailscale on                root: start tailscaled now and at boot,
+#                                      make the calling user its operator,
+#                                      DNS through systemd-resolved, and the
+#                                      tailnet in the firewall's home zone
+#   photon-tailscale off               root: stop tailscaled (stays signed in)
+#   photon-tailscale login             operator (or root, through pkexec, after
+#                                      signing out): start signing in, print
+#                                      the address to open in a browser
+#   photon-tailscale logout            operator: sign this computer out
+#   photon-tailscale connect | disconnect
+#                                      operator: join or leave the tailnet
+#   photon-tailscale set dns|routes|lan|ssh on|off
+#   photon-tailscale set exit-node <IP | name | none>
+#                                      operator: Tailscale's own settings
+#   photon-tailscale offer-exit on|off root: let other devices send their
+#                                      internet traffic through this computer
+#   photon-tailscale firewall          root: the tailnet interface in the home
+#                                      zone (part of "on"; also used by the
+#                                      firewall repair, D-39)
+#
+# Reading state goes through tailscaled's socket, which lets any user read.
+# Changing it needs root or the operator user; "on" makes the user who ran it
+# (through pkexec or sudo) the operator, so the page asks for a password once
+# and not for every switch after that.
+set -u
+die() { printf 'photon-tailscale: %s\n' "$*" >&2; exit 1; }
+need_root() { [[ $EUID -eq 0 ]] || die "'$1' needs root: pkexec photon-tailscale $*"; }
+sock=/run/tailscale/tailscaled.sock
+mark_fw=/var/lib/photon/tailscale-firewall-v1
+exit_sysctl=/etc/sysctl.d/90-photon-tailscale-exit.conf
+nm_dns=/etc/NetworkManager/conf.d/50-photon-resolved.conf
+stub=/run/systemd/resolve/stub-resolv.conf
+
+have_ts() { command -v tailscale >/dev/null; }
+daemon_up() { [[ -S $sock ]] && tailscale status --json >/dev/null 2>&1; }
+ts_status() { tailscale status --json 2>/dev/null; }
+ts_prefs() { tailscale debug prefs 2>/dev/null; }
+backend() { ts_status | jq -r '.BackendState // "NoState"' 2>/dev/null; }
+
+# The user who asked: the caller of pkexec or sudo, else whoever runs this.
+caller() {
+  if [[ -n ${PKEXEC_UID:-} ]]; then id -un "$PKEXEC_UID" 2>/dev/null
+  elif [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then echo "$SUDO_USER"
+  else id -un; fi
+}
+
+operator() { ts_prefs | jq -r '.OperatorUser // ""' 2>/dev/null; }
+need_write() {
+  [[ $EUID -eq 0 ]] && return 0
+  daemon_up || die 'Tailscale is off. Turn it on first: pkexec photon-tailscale on'
+  [[ $(operator) == "$(id -un)" ]] || die "only root or Tailscale's operator may change this: pkexec photon-tailscale $*"
+}
+
+dns_mode() {
+  if [[ $(readlink /etc/resolv.conf 2>/dev/null) == *"$stub" ]] && systemctl -q is-active systemd-resolved.service 2>/dev/null; then
+    echo resolved
+  else
+    echo direct
+  fi
+}
+
+cmd_status() {
+  local json=0; [[ ${1:-} == --json ]] && json=1
+  local installed=false active enabled st='{}' prefs='{}' me
+  have_ts && installed=true
+  active=$(systemctl is-active tailscaled.service 2>/dev/null); active=${active:-inactive}
+  enabled=$(systemctl is-enabled tailscaled.service 2>/dev/null); enabled=${enabled:-disabled}
+  if $installed && [[ -S $sock ]]; then
+    st=$(ts_status) || st='{}'; [[ -n $st ]] || st='{}'
+    prefs=$(ts_prefs) || prefs='{}'; [[ -n $prefs ]] || prefs='{}'
+  fi
+  me=$(id -un)
+  local out
+  out=$(jq -cn --argjson st "$st" --argjson p "$prefs" \
+    --argjson installed "$installed" --arg active "$active" --arg enabled "$enabled" \
+    --arg me "$me" --arg dns "$(dns_mode)" \
+    --argjson offerSysctl "$([[ -s $exit_sysctl ]] && echo true || echo false)" \
+    --argjson firewall "$([[ -s $mark_fw ]] && echo true || echo false)" '
+    def short: (. // "") | split(".")[0];
+    def peer($u):
+      { name: ((.DNSName | short) as $d | if $d != "" then $d else .HostName end),
+        host: .HostName, dns: ((.DNSName // "") | rtrimstr(".")), os: (.OS // ""),
+        ips: (.TailscaleIPs // []),
+        ipv4: ((.TailscaleIPs // []) | map(select(test("^[0-9.]+$"))) | .[0] // ""),
+        online: (.Online // false), active: (.Active // false),
+        exitNode: (.ExitNode // false), exitNodeOption: (.ExitNodeOption // false),
+        relay: (.Relay // ""), direct: ((.CurAddr // "") != ""),
+        lastSeen: (.LastSeen // ""), keyExpiry: (.KeyExpiry // ""),
+        user: ($u[(.UserID // 0) | tostring].LoginName // ""),
+        tags: (.Tags // []) };
+    ($st.User // {}) as $u
+    | ($p.AdvertiseRoutes // []) as $adv
+    | { installed: $installed,
+        service: { active: ($active == "active"), enabled: ($enabled == "enabled"), state: $active },
+        running: (($st.BackendState // "") == "Running"),
+        backend: ($st.BackendState // (if $active == "active" then "Starting" else "Off" end)),
+        version: ($st.Version // ""),
+        authUrl: ($st.AuthURL // ""),
+        me: $me,
+        operator: ($p.OperatorUser // ""),
+        canChange: ($me == "root" or (($p.OperatorUser // "") == $me and $me != "")),
+        tailnet: { name: ($st.CurrentTailnet.Name // ""), magicDNS: ($st.CurrentTailnet.MagicDNSEnabled // false),
+                   suffix: ($st.CurrentTailnet.MagicDNSSuffix // $st.MagicDNSSuffix // "") },
+        account: (if $st.Self then ($u[($st.Self.UserID // 0) | tostring] // {}) | {login: (.LoginName // ""), name: (.DisplayName // "")} else {login: "", name: ""} end),
+        self: (if $st.Self then ($st.Self | peer($u)) else null end),
+        peers: ([($st.Peer // {})[] | peer($u)] | sort_by((if .online then 0 else 1 end), (.name | ascii_downcase))),
+        prefs: { wantRunning: ($p.WantRunning // false), loggedOut: ($p.LoggedOut // true),
+                 acceptDNS: ($p.CorpDNS // false), acceptRoutes: ($p.RouteAll // false),
+                 exitNodeId: ($p.ExitNodeID // ""), exitNodeIp: ($p.ExitNodeIP // ""),
+                 allowLan: ($p.ExitNodeAllowLANAccess // false), ssh: ($p.RunSSH // false),
+                 shieldsUp: ($p.ShieldsUp // false), hostname: ($p.Hostname // ""),
+                 offerExit: (($adv | index("0.0.0.0/0")) != null) },
+        exitNode: ([($st.Peer // {})[] | select(.ExitNode == true) | peer($u)] | .[0] // null),
+        health: ($st.Health // []),
+        dns: $dns, firewall: $firewall, offerExitReady: $offerSysctl }')
+  if (( json )); then
+    printf '%s\n' "$out"
+  else
+    jq -r '"tailscale:  \(if .installed then .version else "not installed" end)",
+      "service:    \(.service.state) (\(if .service.enabled then "on" else "off" end) at boot)",
+      "state:      \(.backend)",
+      "account:    \(.account.login) \(if .tailnet.name != "" then "on " + .tailnet.name else "" end)",
+      "this:       \(.self.name // "-") \(.self.ipv4 // "")",
+      "exit node:  \(.exitNode.name // "none")",
+      "devices:    \(.peers | map(select(.online)) | length) online of \(.peers | length)",
+      "operator:   \(if .operator == "" then "none" else .operator end)",
+      "dns:        \(.dns)"' <<<"$out"
+  fi
+}
+
+# DNS: Tailscale's names (MagicDNS) need a resolver it can talk to. Without
+# systemd-resolved it would write /etc/resolv.conf itself and fight
+# NetworkManager over it, so "on" moves DNS to systemd-resolved, with
+# NetworkManager feeding it. If names stop resolving afterwards, it goes back.
+resolves() { timeout 6 getent ahosts "${1:-archlinux.org}" >/dev/null 2>&1; }
+cmd_dns_resolved() {
+  [[ $(dns_mode) == resolved ]] && return 0
+  local before=/var/lib/photon/resolv.conf.before-tailscale worked=0
+  resolves && worked=1
+  mkdir -p /var/lib/photon
+  [[ -e /etc/resolv.conf && ! -L /etc/resolv.conf ]] && cp -f /etc/resolv.conf "$before"
+  install -Dm644 /dev/stdin "$nm_dns" <<'CONF'
+# Written by "photon-tailscale on": NetworkManager hands DNS to
+# systemd-resolved, so Tailscale can add its own names next to it (D-44).
+[main]
+dns=systemd-resolved
+CONF
+  systemctl enable --now systemd-resolved.service >/dev/null 2>&1 || { rm -f "$nm_dns"; die 'could not start systemd-resolved'; }
+  ln -sfn "$stub" /etc/resolv.conf
+  systemctl restart NetworkManager.service
+  local i
+  for i in $(seq 20); do resolves && break; sleep 1; done
+  if (( worked )) && ! resolves; then
+    # Put it back the way it was.
+    rm -f "$nm_dns" /etc/resolv.conf
+    [[ -s $before ]] && cp -f "$before" /etc/resolv.conf
+    systemctl disable --now systemd-resolved.service >/dev/null 2>&1
+    systemctl restart NetworkManager.service
+    die 'names did not resolve through systemd-resolved, so DNS was left as it was; Tailscale names will not work'
+  fi
+  sync -f /etc/resolv.conf "$nm_dns" 2>/dev/null || sync
+}
+
+# The tailnet counts as the home network (D-44): what the home zone lets in
+# (SSH when it is on, AirPlay) is reachable from your own devices on Tailscale.
+cmd_firewall() {
+  need_root firewall
+  command -v firewall-cmd >/dev/null || return 0
+  firewall-cmd --state >/dev/null 2>&1 || { echo 'photon-tailscale: firewalld is not running; the tailnet is not in the home zone yet' >&2; return 0; }
+  exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
+  local z; z=$(firewall-cmd --permanent --get-zone-of-interface=tailscale0 2>/dev/null)
+  [[ -n $z && $z != home ]] && firewall-cmd --permanent --zone="$z" --remove-interface=tailscale0 >/dev/null 2>&1
+  [[ $z == home ]] || firewall-cmd --permanent --zone=home --add-interface=tailscale0 >/dev/null || die 'could not put the tailnet in the home zone'
+  firewall-cmd --reload >/dev/null
+  flock -u 9
+  firewall-cmd --permanent --get-zone-of-interface=tailscale0 2>/dev/null | grep -qx home || die 'the tailnet is not in the home zone after the change'
+  # To disk now, like the first-boot steps (D-39).
+  mkdir -p "${mark_fw%/*}" && date -u +%FT%TZ > "$mark_fw"
+  sync -f "$mark_fw" /etc/firewalld 2>/dev/null || sync
+}
+
+cmd_on() {
+  need_root on
+  have_ts || die 'tailscale is not installed'
+  local who; who=$(caller)
+  cmd_dns_resolved || true
+  systemctl enable --now tailscaled.service >/dev/null 2>&1 || die 'tailscaled did not start'
+  local i; for i in $(seq 30); do daemon_up && break; sleep 0.5; done
+  daemon_up || die 'tailscaled started but does not answer'
+  if [[ -n $who && $who != root ]]; then
+    tailscale set --operator="$who" >/dev/null || die "could not make $who Tailscale's operator"
+  fi
+  cmd_firewall
+  # Signed in before: connect again.
+  [[ $(backend) == Stopped ]] && tailscale up >/dev/null 2>&1
+  echo "Tailscale is on${who:+, $who can change its settings}"
+}
+
+cmd_off() {
+  need_root off
+  systemctl disable --now tailscaled.service >/dev/null 2>&1 || die 'could not stop tailscaled'
+  echo 'Tailscale is off'
+}
+
+cmd_login() {
+  need_write login
+  local st; st=$(backend)
+  [[ $st == Running ]] && { echo 'signed in'; return 0; }
+  local log; log=$(mktemp -t photon-tailscale-login.XXXXXX)
+  # "tailscale up", not "tailscale login": login starts a new, empty profile,
+  # which drops the operator, so the user's own sign-in is refused halfway
+  # (seen in the install test). up keeps the profile and names the operator
+  # again, which also repairs a profile that lost it (after signing out).
+  local who; who=$(caller)
+  local -a up=(up)
+  [[ -n $who && $who != root ]] && up+=(--operator="$who")
+  # It waits until the browser step is done and carries on by itself while
+  # this prints the address.
+  setsid timeout 900 tailscale "${up[@]}" </dev/null >"$log" 2>&1 &
+  local pid=$! url='' i fallback=0
+  for i in $(seq 60); do
+    url=$(ts_status | jq -r '.AuthURL // empty' 2>/dev/null)
+    [[ -z $url ]] && url=$(grep -o 'https://[^[:space:]]*' "$log" | head -n1)
+    [[ -n $url ]] && break
+    [[ $(backend) == Running ]] && { rm -f "$log"; echo 'signed in'; return 0; }
+    if ! kill -0 "$pid" 2>/dev/null && (( ! fallback )); then
+      # "tailscale up" refuses when settings differ from its defaults
+      # ("requires mentioning all non-default flags"). Ask the daemon
+      # directly; it keeps the settings.
+      if grep -q 'mentioning all' "$log"; then
+        fallback=1
+        curl -fsS --unix-socket "$sock" -X PATCH -H 'Content-Type: application/json' \
+          --data '{"WantRunningSet":true,"WantRunning":true}' http://local-tailscaled.sock/localapi/v0/prefs >/dev/null 2>&1
+        curl -fsS --unix-socket "$sock" -X POST http://local-tailscaled.sock/localapi/v0/login-interactive >/dev/null 2>&1 \
+          || { rm -f "$log"; die 'tailscaled did not start signing in'; }
+      else
+        local why; why=$(grep -v '^[[:space:]]*$' "$log" | tail -n2)
+        rm -f "$log"; die "signing in did not start${why:+: $why}"
+      fi
+    fi
+    sleep 0.5
+  done
+  rm -f "$log"
+  [[ -n $url ]] || die 'no sign-in address came back from Tailscale; check the internet connection'
+  echo "$url"
+}
+
+cmd_logout() { need_write logout; tailscale logout >/dev/null || die 'could not sign out'; echo 'signed out'; }
+cmd_connect() { need_write connect; tailscale up >/dev/null 2>&1 || die "$(tailscale up 2>&1 | head -n3)"; echo connected; }
+cmd_disconnect() { need_write disconnect; tailscale down >/dev/null || die 'could not disconnect'; echo disconnected; }
+
+onoff() { case ${1:-} in on) echo true ;; off) echo false ;; *) die "expected on or off, not '${1:-}'" ;; esac; }
+cmd_set() {
+  need_write set "$@"
+  local what=${1:-} val=${2:-}
+  case $what in
+    dns) tailscale set --accept-dns="$(onoff "$val")" ;;
+    routes) tailscale set --accept-routes="$(onoff "$val")" ;;
+    lan) tailscale set --exit-node-allow-lan-access="$(onoff "$val")" ;;
+    ssh) tailscale set --ssh="$(onoff "$val")" ;;
+    exit-node)
+      [[ -n $val ]] || die 'usage: photon-tailscale set exit-node <IP | name | none>'
+      [[ $val == none ]] && val=''
+      [[ -z $val || $val =~ ^[A-Za-z0-9.:_-]+$ ]] || die "'$val' is not a device"
+      tailscale set --exit-node="$val" ;;
+    *) die 'usage: photon-tailscale set dns|routes|lan|ssh on|off, or set exit-node <IP | name | none>' ;;
+  esac || die "could not change $what"
+}
+
+# Offering this computer as an exit node: forwarding on, and the firewall
+# lets traffic that comes in from the tailnet (home zone) out to any network.
+# The tailnet's admin console still has to approve it.
+cmd_offer_exit() {
+  need_root offer-exit "$@"
+  daemon_up || die 'Tailscale is off'
+  case ${1:-} in
+    on)
+      install -Dm644 /dev/stdin "$exit_sysctl" <<'CONF'
+# Written by "photon-tailscale offer-exit on" (D-44): this computer forwards
+# traffic for devices that use it as their Tailscale exit node.
+net.ipv4.ip_forward = 1
+net.ipv6.conf.all.forwarding = 1
+CONF
+      sysctl -q -p "$exit_sysctl" || die 'could not turn on forwarding'
+      if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+        exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
+        if ! firewall-cmd --permanent --info-policy=photon-tailscale-exit >/dev/null 2>&1; then
+          firewall-cmd --permanent --new-policy=photon-tailscale-exit >/dev/null &&
+          firewall-cmd --permanent --policy=photon-tailscale-exit --add-ingress-zone=home >/dev/null &&
+          firewall-cmd --permanent --policy=photon-tailscale-exit --add-egress-zone=ANY >/dev/null &&
+          firewall-cmd --permanent --policy=photon-tailscale-exit --set-target=ACCEPT >/dev/null || die 'could not let exit traffic through the firewall'
+        fi
+        firewall-cmd --reload >/dev/null
+        flock -u 9
+      fi
+      tailscale set --advertise-exit-node=true || die 'Tailscale did not accept the change'
+      echo 'offered as an exit node; approve it in the admin console (Edit route settings)' ;;
+    off)
+      tailscale set --advertise-exit-node=false || die 'Tailscale did not accept the change'
+      # Forwarding stays on until the next restart: other things (VMs,
+      # containers) may rely on it by now. The firewall stops exit traffic at
+      # once.
+      rm -f "$exit_sysctl"
+      if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1 &&
+         firewall-cmd --permanent --info-policy=photon-tailscale-exit >/dev/null 2>&1; then
+        exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
+        firewall-cmd --permanent --delete-policy=photon-tailscale-exit >/dev/null
+        firewall-cmd --reload >/dev/null
+        flock -u 9
+      fi
+      echo 'no longer an exit node' ;;
+    *) die 'usage: photon-tailscale offer-exit on|off' ;;
+  esac
+  sync
+}
+
+case ${1:-status} in
+  status) shift; cmd_status "$@" ;;
+  on) cmd_on ;;
+  off) cmd_off ;;
+  login) cmd_login ;;
+  logout) cmd_logout ;;
+  connect|up) cmd_connect ;;
+  disconnect|down) cmd_disconnect ;;
+  set) shift; cmd_set "$@" ;;
+  offer-exit) shift; cmd_offer_exit "$@" ;;
+  firewall) cmd_firewall ;;
+  -h|--help|help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (see photon-tailscale --help)" ;;
+esac
