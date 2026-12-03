@@ -4,6 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Claude Code (2026-12-03)
+
+- Optional package `photon-claude-code` (D-47, Roben): `sudo pacman -S photon-claude-code`, then `claude`. The first run installs Claude Code with Anthropic's own installer into your `~/.local` and it keeps itself up to date from there. Photon does not ship Claude Code's binary, because its license does not allow it. `claude --photon-reinstall` runs the installer again.
+
 ### Looks (2026-12-03)
 
 - Five Looks, switched in one go from Control Center > Appearance > Looks or `photon-look set` (D-46, Roben): **Dossier** (default, warm black), **Graphite** (cool grey), **Blackout** (pure black for OLED), **Paper** (light, ink on paper) and **Mono** (no red at all). A Look changes the colours, window frames, controls in apps, Plasma style, icons and folders, the terminal, Photon's own wallpaper and Photon's own apps, live and without logging out.
