@@ -77,14 +77,12 @@ def bus(*args):
 
 
 def is_open():
-    """Whether the wallet service itself holds the wallet open.
+    """Whether the wallet is unlocked, by the Secret Service's own account of it.
 
     Not org.kde.kwalletd6: on a current kwallet that name is a thin layer
     over the Secret Service, and its isOpen only knows the wallets programs
     opened through it, so it says no for a wallet that will not ask.
     """
-    if bus("call", "org.kde.ksecretd", "/ksecretd", "org.kde.KWallet", "isOpen", "s", "kdewallet") == "b true":
-        return True
     if bus("get-property", "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/kdewallet",
            "org.freedesktop.Secret.Collection", "Locked") == "b false":
         return True
