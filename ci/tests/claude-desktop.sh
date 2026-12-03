@@ -17,8 +17,9 @@ key() { gpg --batch --quiet --passphrase '' --quick-gen-key "$1" rsa2048 sign ne
         gpg --batch --with-colons --list-keys "$1" | awk -F: '$1=="fpr"{print $10; exit}'; }
 good=$(key 'Fake Anthropic <fake@example.invalid>')
 evil=$(key 'Someone Else <evil@example.invalid>')
-repo=$t/repo; mkdir -p "$repo/dists/stable/main/binary-amd64" "$repo/pool/main/c/claude-desktop"
-gpg --batch --armor --export "$good" > "$repo/key.asc"
+# Anthropic's layout: key.asc at the base, the apt repository under apt/stable.
+base=$t/srv; repo=$base/apt/stable; mkdir -p "$repo/dists/stable/main/binary-amd64" "$repo/pool/main/c/claude-desktop"
+gpg --batch --armor --export "$good" > "$base/key.asc"
 
 mkdeb() { # mkdeb <version>
   local v=$1 d=$t/build-$1
@@ -49,7 +50,7 @@ publish() { # publish <signing fpr> <valid-until> <versions...>
 later=$(date -u -d '+30 days' '+%a, %d %b %Y %H:%M:%S UTC'); past=$(date -u -d '-1 day' '+%a, %d %b %Y %H:%M:%S UTC')
 for v in 1.2.3 1.10.0 2.0.0; do mkdeb $v; done
 
-export PHOTON_CLAUDE_DESKTOP_REPO=file://$repo PHOTON_CLAUDE_DESKTOP_DIR=$t/opt PHOTON_CLAUDE_DESKTOP_CACHE=$t/cache
+export PHOTON_CLAUDE_DESKTOP_REPO=file://$base PHOTON_CLAUDE_DESKTOP_DIR=$t/opt PHOTON_CLAUDE_DESKTOP_CACHE=$t/cache
 export PHOTON_CLAUDE_DESKTOP_TEST_FPR=$good
 run() { "$tool" "$@" >/dev/null 2>"$t/err"; }
 cur() { readlink "$t/opt/current"; }

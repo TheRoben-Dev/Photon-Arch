@@ -35,7 +35,8 @@ esac
 
 say() { printf 'photon-claude-desktop: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
-fetch() { curl -fsSL --proto '=https,file' --retry 2 --connect-timeout 20 -o "$2" "$BASE/$1"; }
+APT=$BASE/apt/stable   # Anthropic's apt repository; key.asc sits at $BASE
+fetch() { curl -fsSL --proto '=https,file' --retry 2 --connect-timeout 20 -o "$2" "$1"; }
 installed_version() { cat "$DEST/current/.photon-version" 2>/dev/null; }
 
 work=
@@ -47,13 +48,13 @@ trap cleanup EXIT
 read_index() {
   work=$(mktemp -d) || die "no temporary directory"
   local gh=$work/gnupg; mkdir -m700 "$gh"
-  fetch key.asc "$work/key.asc" || die "could not reach $BASE (Anthropic's download server). Nothing changed."
+  fetch "$BASE/key.asc" "$work/key.asc" || die "could not reach $BASE (Anthropic's download server). Nothing changed."
   gpg --homedir "$gh" --batch --quiet --import "$work/key.asc" 2>/dev/null || die "Anthropic's signing key did not import"
   local fprs; fprs=$(gpg --homedir "$gh" --batch --with-colons --list-keys 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')
   [[ $fprs == "$FPR" ]] || die "the signing key on the server is not the one Photon expects ($fprs). Nothing changed."
   gpg --homedir "$gh" --batch --export "$FPR" > "$work/key.gpg"
 
-  local rel=dists/stable
+  local rel=$APT/dists/stable
   fetch "$rel/Release" "$work/Release" && fetch "$rel/Release.gpg" "$work/Release.gpg" || die "could not download the repository index"
   gpgv --keyring "$work/key.gpg" "$work/Release.gpg" "$work/Release" >/dev/null 2>&1 || die "the repository index is not signed by Anthropic's key. Nothing changed."
   local until; until=$(sed -n 's/^Valid-Until: //p' "$work/Release")
@@ -63,7 +64,7 @@ read_index() {
   local want="main/binary-$DEBARCH/Packages" sum size
   read -r sum size < <(awk -v f="$want" '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s && $3==f {print $1, $2; exit}' "$work/Release")
   [[ -n ${sum:-} ]] || die "the index lists no $want"
-  fetch "dists/stable/$want" "$work/Packages" || die "could not download $want"
+  fetch "$rel/$want" "$work/Packages" || die "could not download $want"
   [[ $(sha256sum < "$work/Packages" | cut -d' ' -f1) == "$sum" ]] || die "$want does not match the signed index. Nothing changed."
 
   # Newest claude-desktop stanza.
@@ -94,7 +95,7 @@ cmd_update() {
   local deb=$CACHE/claude-desktop_${LATEST_VERSION}_$DEBARCH.deb
   if ! [[ -f $deb && $(sha256sum < "$deb" | cut -d' ' -f1) == "$LATEST_SHA256" ]]; then
     rm -f "$CACHE"/*.deb
-    fetch "$LATEST_FILE" "$deb.part" || { rm -f "$deb.part"; die "download failed. Nothing changed."; }
+    fetch "$APT/$LATEST_FILE" "$deb.part" || { rm -f "$deb.part"; die "download failed. Nothing changed."; }
     mv -f "$deb.part" "$deb"
   fi
   [[ $(sha256sum < "$deb" | cut -d' ' -f1) == "$LATEST_SHA256" ]] || { rm -f "$deb"; die "the download does not match the signed index. Nothing changed."; }
