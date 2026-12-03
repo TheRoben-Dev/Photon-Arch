@@ -1,0 +1,35 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Savefile (repo Cnema) from its release mirror. To update: set pkgver and
+# the sha256 of the tarball.
+pkgname=savefile-bin
+pkgver=0.56.0
+pkgrel=1
+pkgdesc='Video library and background game clipper'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Cnema'
+# Bundles a static ffmpeg (GPL-3.0-or-later) in tools/; notices are in
+# THIRD-PARTY-NOTICES.md.
+license=('MIT' 'GPL-3.0-or-later')
+depends=('libvlc' 'vlc-plugins-base' 'vlc-plugins-video-output' 'vlc-plugin-ffmpeg' 'gpu-screen-recorder' 'icu' 'openssl' 'zlib' 'fontconfig' 'libx11' 'hicolor-icon-theme' 'xdg-utils')
+provides=("savefile=$pkgver")
+conflicts=('savefile')
+options=('!strip' '!debug')
+source=("https://github.com/TheRoben-Dev/Cnema-releases/releases/download/v$pkgver/Savefile-v$pkgver-linux-x64.tar.gz")
+sha256sums=('fa2a56f05527b56b47ed2cdb5a637f16580954ecdae09a7c5a5576d513afbb63')
+
+package() {
+  install -d "$pkgdir/opt" "$pkgdir/usr/bin"
+  cp -a Cnema "$pkgdir/opt/savefile"
+  chown -R root:root "$pkgdir/opt/savefile"
+  # The app's own launcher resolves its real location, so a link is enough.
+  ln -s /opt/savefile/savefile "$pkgdir/usr/bin/savefile"
+  # Desktop entry, icon and AppStream metadata come with the release.
+  cp -a Cnema/share "$pkgdir/usr/"
+  chown -R root:root "$pkgdir/usr/share"
+  rm -rf "$pkgdir/opt/savefile/share"
+  install -Dm644 Cnema/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 Cnema/THIRD-PARTY-NOTICES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY-NOTICES.md"
+  # The app reads this marker: updates come from pacman, and it hides its own updater.
+  install -Dm644 /dev/null "$pkgdir/usr/share/savefile/packaged"
+}

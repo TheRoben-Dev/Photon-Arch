@@ -1,0 +1,5 @@
+source: https://aur.archlinux.org/packages/uxplay
+aur_commit: f387a2cdc0e6f98507f4059f55ed440baf0ac771
+aur_commit_date: 2026-09-04
+vendored: 2026-11-29
+modified: yes (epoch removed, see the comment in PKGBUILD)

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Photon Orchestrator</vendor>
+  <vendor_url>https://github.com/TheRoben-Dev/Photon-Arch</vendor_url>
+
+  <!-- No password: switching between Game Mode and the desktop happens from
+       a controller. "allow_any" because the callers are user services and
+       the session start itself, which polkit does not count as an active
+       session. The helper checks the caller and accepts three fixed words. -->
+  <action id="org.photon.gamemode.session">
+    <description>Switch between Game Mode and the desktop</description>
+    <message>Switch between Game Mode and the desktop</message>
+    <icon_name>input-gaming</icon_name>
+    <defaults>
+      <allow_any>yes</allow_any>
+      <allow_inactive>yes</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/photon/photon-session-helper</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,22 @@
+[Unit]
+Description=AirPlay audio receiver (shairport-sync)
+Documentation=man:shairport-sync(1)
+After=pipewire.service wireplumber.service pipewire-pulse.service
+Wants=pipewire.service
+# No implicit "After=basic.target": KDE's crash reporter (drkonqi-sentry-postman.path)
+# is ordered after default.target and before paths.target, which closes a
+# loop through basic.target for every service of default.target. systemd
+# broke the loop at shutdown by dropping this unit's stop job (seen on
+# Roben's desktop, 2026-11-30). The unit needs nothing from basic.target.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+ExecCondition=/usr/bin/photon-airplay enabled audio
+ExecStart=/usr/bin/photon-airplay run audio
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

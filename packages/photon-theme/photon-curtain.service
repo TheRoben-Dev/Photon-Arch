@@ -1,0 +1,15 @@
+[Unit]
+Description=Photon power animations (login, sleep, wake, power off)
+# After the compositor, so that this stops before it does and the power-off
+# scene still has a screen to draw on.
+After=plasma-kwin_wayland.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/photon-curtain daemon
+ExecStop=/usr/bin/photon-curtain stop
+TimeoutStopSec=8
+# The power-off scene stays up, black, until the compositor itself goes.
+KillMode=process
+Restart=no
+Slice=session.slice

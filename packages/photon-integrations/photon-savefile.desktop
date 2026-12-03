@@ -1,0 +1,35 @@
+# Savefile's clip controls as global shortcuts, registered by kglobalaccel
+# from this directory. Changeable in System Settings > Keyboard > Shortcuts.
+#
+# "Save clip" has no default key on purpose: Savefile registers its own save
+# shortcut through the GlobalShortcuts portal (0.54.0), and two bindings would
+# save twice. The others are not covered by the portal.
+[Desktop Entry]
+Type=Application
+Name=Savefile
+Comment=Clips and recordings
+Icon=savefile
+Exec=savefile
+NoDisplay=true
+X-KDE-Shortcuts=
+Actions=SaveClip;Bookmark;ToggleSession;ToggleClipping;
+
+[Desktop Action SaveClip]
+Name=Save clip
+Exec=savefile --save-clip
+X-KDE-Shortcuts=
+
+[Desktop Action Bookmark]
+Name=Bookmark this moment
+Exec=savefile --bookmark
+X-KDE-Shortcuts=Meta+Alt+B
+
+[Desktop Action ToggleSession]
+Name=Start or stop a session
+Exec=savefile --toggle-session
+X-KDE-Shortcuts=Meta+Alt+R
+
+[Desktop Action ToggleClipping]
+Name=Turn clipping on or off
+Exec=savefile --toggle-clipping
+X-KDE-Shortcuts=

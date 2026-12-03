@@ -1,0 +1,122 @@
+#!/usr/bin/bash
+# photon-app-updates: "Nightgrid 1.28.0 installed" notifications.
+#
+#   record   (root, pacman hook) append "<epoch> <pkg> <version>" for each
+#            target on stdin to the log; keeps the last 50 lines
+#   notify   (user, photon-app-updates.service) one notification per entry
+#            this user has not seen; on a user's first run, marks everything
+#            seen without notifying. If the user still runs the version the
+#            update replaced, it says so and offers "Restart now".
+#
+# The apps' own updaters are hidden for packaged installs, so this is where
+# a user learns that an app changed, with a link to its release notes.
+set -uo pipefail
+LOG=${PHOTON_APP_UPDATES_LOG:-/var/lib/photon/app-updates}
+
+notes_url() {
+  case $1 in
+    nightgrid-bin) echo "https://github.com/TheRoben-Dev/Nightgrid/releases/tag/v$2" ;;
+    lightcone-bin) echo "https://github.com/TheRoben-Dev/Lightcone/releases" ;;
+    savefile-bin) echo "https://github.com/TheRoben-Dev/Cnema-releases/releases/tag/v$2" ;;
+    luma-modman-bin) echo "https://github.com/TheRoben-Dev/Luma-Modman/releases/tag/v$2" ;;
+    scanline-bin) echo "https://github.com/TheRoben-Dev/Scanline/releases/tag/v$2" ;;
+  esac
+}
+app_name() {
+  case $1 in
+    nightgrid-bin) echo Nightgrid ;; lightcone-bin) echo Lightcone ;; savefile-bin) echo Savefile ;;
+    luma-modman-bin) echo "Luma Modman" ;; scanline-bin) echo Scanline ;; *) echo "$1" ;;
+  esac
+}
+app_icon() {
+  case $1 in luma-modman-bin) echo luma-modman ;; *) echo "${1%-bin}" ;; esac
+}
+
+# old_pids <pkg> <epoch>: this user's processes of <pkg> started before the
+# update at <epoch>, i.e. still running the replaced version.
+old_pids() {
+  local pkg=$1 ts=$2 now pid exe et
+  local -A files=()
+  while IFS= read -r exe; do files[$exe]=1; done < <(pacman -Qlq "$pkg" 2>/dev/null | grep -v '/$')
+  (( ${#files[@]} )) || return 0
+  now=$(date +%s)
+  for pid in $(pgrep -U "$UID" 2>/dev/null); do
+    exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
+    exe=${exe% (deleted)}
+    [[ -n ${files[$exe]:-} ]] || continue
+    et=$(ps -o etimes= -p "$pid" 2>/dev/null) || continue
+    (( now - ${et// /} < ts )) && echo "$pid"
+  done
+}
+# restart <pkg> <epoch>: stop the processes still on the old version (looked
+# up again, since the user may have restarted it meanwhile) and start the app
+# again from its desktop entry.
+restart() {
+  local pkg=$1 desktop i
+  set -- $(old_pids "$pkg" "$2")
+  (( $# )) || return 0
+  desktop=$(pacman -Qlq "$pkg" 2>/dev/null | grep -m1 '^/usr/share/applications/.*\.desktop$')
+  kill -TERM "$@" 2>/dev/null
+  for i in $(seq 50); do kill -0 "$@" 2>/dev/null || break; sleep 0.2; done
+  kill -KILL "$@" 2>/dev/null
+  [[ -n $desktop ]] && setsid -f gio launch "$desktop" >/dev/null 2>&1
+}
+
+record() {
+  local pkg ver now
+  now=$(date +%s)
+  mkdir -p "$(dirname "$LOG")"
+  while IFS= read -r pkg; do
+    [[ -n $pkg ]] || continue
+    # pacman -Q gives "<name> <pkgver>-<pkgrel>"; keep the upstream version.
+    ver=$(pacman -Q "$pkg" 2>/dev/null | awk '{ print $2 }') || continue
+    [[ -n $ver ]] || continue
+    ver=${ver%-*}; ver=${ver#*:}
+    printf '%s %s %s\n' "$now" "$pkg" "$ver" >> "$LOG"
+  done
+  if [[ -f $LOG ]]; then
+    tail -n 50 "$LOG" > "$LOG.new" && mv -f "$LOG.new" "$LOG" && chmod 644 "$LOG"
+  fi
+}
+
+notify() {
+  local state seen line ts pkg ver url name
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/photon
+  seen=$state/app-updates.seen
+  mkdir -p "$state"
+  [[ -f $LOG ]] || exit 0
+  if [[ ! -f $seen ]]; then
+    cp "$LOG" "$seen"; exit 0
+  fi
+  # No notification server (Game Mode, or Plasma not up yet): leave the
+  # entries unseen for the next run.
+  busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 || exit 0
+  while IFS= read -r line; do
+    grep -qxF -- "$line" "$seen" && continue
+    read -r ts pkg ver <<<"$line"
+    printf '%s\n' "$line" >> "$seen"
+    name=$(app_name "$pkg"); url=$(notes_url "$pkg" "$ver")
+    mapfile -t pids < <(old_pids "$pkg" "$ts")
+    (
+      if (( ${#pids[@]} )); then
+        choice=$(timeout 1800 notify-send -a Photon -i "$(app_icon "$pkg")" \
+          --action=restart="Restart now" --action=notes="What's new" \
+          "$name updated" "Version $ver is installed. Restart $name to use it." 2>/dev/null)
+      else
+        choice=$(timeout 1800 notify-send -a Photon -i "$(app_icon "$pkg")" \
+          --action=notes="What's new" "$name updated" "Version $ver is installed." 2>/dev/null)
+      fi
+      case $choice in
+        notes) [[ -n $url ]] && xdg-open "$url" >/dev/null 2>&1 ;;
+        restart) restart "$pkg" "$ts" ;;
+      esac
+    ) &
+  done < "$LOG"
+  wait
+}
+
+case ${1:-} in
+  record) record ;;
+  notify) notify ;;
+  *) echo "usage: photon-app-updates record|notify" >&2; exit 2 ;;
+esac

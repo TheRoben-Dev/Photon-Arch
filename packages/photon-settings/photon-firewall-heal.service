@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove firewall files that firewalld cannot read
+DefaultDependencies=no
+After=local-fs.target
+Before=firewalld.service
+ConditionPathIsDirectory=/etc/firewalld
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/photon/photon-firewall-heal clean

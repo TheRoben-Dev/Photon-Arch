@@ -1,0 +1,36 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Game Mode: the vendored CachyOS gamescope session (D-06) plus Photon's
+# switching, boot setting and fallback to the desktop. See README.md.
+pkgname=photon-gamemode
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+backup=('etc/xbindkeysrc')
+pkgdesc='Photon Orchestrator Game Mode: full-screen Steam session with switching and fallback'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools' 'python' 'libkscreen'
+         'gamescope-session-cachyos' 'photon-gaming' 'xbindkeys' 'decky-loader')
+source=('photon-gamemode' 'photon-gamemode-session' 'photon-session-helper' 'org.photon.gamemode.policy'
+        'photon-gamemode-session.desktop' 'photon-gamemode-settle.service' 'photon-gamemode.desktop' 'photon-gamemode.tmpfiles' 'xbindkeysrc' 'gamescope-sdr.lua' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 photon-gamemode "$pkgdir/usr/bin/photon-gamemode"
+  install -Dm755 photon-gamemode-session "$pkgdir/usr/lib/photon/photon-gamemode-session"
+  install -Dm755 photon-session-helper "$pkgdir/usr/lib/photon/photon-session-helper"
+  install -Dm644 org.photon.gamemode.policy "$pkgdir/usr/share/polkit-1/actions/org.photon.gamemode.policy"
+  install -Dm644 photon-gamemode-session.desktop "$pkgdir/usr/share/wayland-sessions/photon-gamemode.desktop"
+  install -Dm644 photon-gamemode.desktop "$pkgdir/usr/share/applications/photon-gamemode.desktop"
+  install -Dm644 photon-gamemode.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/photon-gamemode.conf"
+  # Read by the vendored gamescope-xbindkeys.service (Game Mode only).
+  install -Dm644 gamescope-sdr.lua "$pkgdir/usr/lib/photon/gamescope-sdr.lua"
+  install -Dm644 xbindkeysrc "$pkgdir/etc/xbindkeysrc"
+  # On for every user, like "systemctl --global enable".
+  local u=$pkgdir/usr/lib/systemd/user
+  install -Dm644 photon-gamemode-settle.service "$u/photon-gamemode-settle.service"
+  install -d "$u/plasma-workspace.target.wants"
+  ln -s ../photon-gamemode-settle.service "$u/plasma-workspace.target.wants/photon-gamemode-settle.service"
+}

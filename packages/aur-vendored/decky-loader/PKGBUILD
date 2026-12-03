@@ -1,0 +1,35 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Decky Loader, the plugin loader for Steam's Game Mode interface (D-33).
+# Written for Photon, not taken from the AUR (its decky-loader-bin is at
+# 3.1.3 from February 2025 and declares the wrong license).
+#
+# The source is the project's own release binary at a pinned version and
+# checksum. Unlike Decky's installer, nothing is downloaded on the user's
+# machine and the root service runs the binary from /usr/lib, not from a
+# folder the user can write to. See README.md.
+pkgname=decky-loader
+pkgver=3.3.1
+pkgrel=1
+pkgdesc='Plugin loader for the Steam Deck interface (Game Mode)'
+arch=('x86_64')
+url='https://github.com/SteamDeckHomebrew/decky-loader'
+license=('GPL-2.0-only')
+depends=('glibc' 'bash' 'systemd' 'lsof' 'psmisc')
+provides=('decky-loader-bin')
+conflicts=('decky-loader-bin')
+options=('!strip' '!debug')
+source=("PluginLoader-$pkgver::$url/releases/download/v$pkgver/PluginLoader"
+        "LICENSE-$pkgver::https://raw.githubusercontent.com/SteamDeckHomebrew/decky-loader/v$pkgver/LICENSE"
+        'plugin_loader.service' 'decky-loader-run')
+sha256sums=('7bb73b0502c49e7194f34f9ce4ddb6777764e9277d7a5e54665f66460d50c315'
+            'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm755 "PluginLoader-$pkgver" "$pkgdir/usr/lib/decky-loader/PluginLoader"
+  echo "v$pkgver" > "$pkgdir/usr/lib/decky-loader/version"
+  install -Dm755 decky-loader-run "$pkgdir/usr/lib/decky-loader/decky-loader-run"
+  # The unit keeps upstream's name: Decky restarts and stops itself by it.
+  install -Dm644 plugin_loader.service "$pkgdir/usr/lib/systemd/system/plugin_loader.service"
+  install -Dm644 "LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

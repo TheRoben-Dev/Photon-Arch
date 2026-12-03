@@ -1,0 +1,12 @@
+[Unit]
+Description=SSH through the firewall on the home network only (once)
+After=firewalld.service
+Wants=firewalld.service
+ConditionFileNotEmpty=!/var/lib/photon/ssh-firewall-v1
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-ssh firewall
+
+[Install]
+WantedBy=multi-user.target

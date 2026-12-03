@@ -1,0 +1,36 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Photon Welcome (PLAN, M9): the first-login setup. Steam sign-in in Steam's
+# own window (D-27), Apple Music (D-30), apps for the peripherals plugged in
+# (D-26), remote access (D-23), the computer's name and the update channel.
+# Opens at login until it is finished; stays in the menu after that. Each
+# step calls Photon's command-line tools and is skipped when one is missing.
+pkgname=photon-welcome
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: first-login setup'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'kdbusaddons' 'photon-ui' 'systemd' 'gcc-libs' 'glibc')
+optdepends=('steam: the Steam step'
+            'photon-gamemode: Start in Game Mode on the Steam step'
+            'photon-apple: the Apple Music step'
+            'photon-peripherals: the Peripherals step'
+            'photon-settings: photon-ssh, for the Remote access step'
+            'photon-control-center: photon-update, for the update channel'
+            'photon-airplay: the new name for AirPlay')
+makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'qt6-declarative' 'kdbusaddons' 'gcc' 'make')
+source=('src.tar' 'photon-welcome-autostart.desktop' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+build() {
+  cmake -B build -S src -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -Wno-dev
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 photon-welcome-autostart.desktop "$pkgdir/etc/xdg/autostart/org.photon.Welcome.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

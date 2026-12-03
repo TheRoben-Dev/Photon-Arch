@@ -1,0 +1,3 @@
+#!/bin/sh
+# Luma Modman, the graphical app.
+exec /opt/luma/Luma.x86_64 "$@"

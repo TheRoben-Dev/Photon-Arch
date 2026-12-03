@@ -1,0 +1,28 @@
+module org.photon.ui
+singleton Tokens 1.0 Tokens.qml
+singleton Prefs 1.0 Prefs.qml
+Chamfer 1.0 Chamfer.qml
+SectionLabel 1.0 SectionLabel.qml
+Panel 1.0 Panel.qml
+StatusPill 1.0 StatusPill.qml
+PhotonButton 1.0 PhotonButton.qml
+Hero 1.0 Hero.qml
+SettingRow 1.0 SettingRow.qml
+IndexLabel 1.0 IndexLabel.qml
+LiveDot 1.0 LiveDot.qml
+Crosshairs 1.0 Crosshairs.qml
+Frame 1.0 Frame.qml
+Leader 1.0 Leader.qml
+Barcode 1.0 Barcode.qml
+Trace 1.0 Trace.qml
+Wave 1.0 Wave.qml
+Hatch 1.0 Hatch.qml
+RingGauge 1.0 RingGauge.qml
+Ghost 1.0 Ghost.qml
+DisplayText 1.0 DisplayText.qml
+Ticks 1.0 Ticks.qml
+Reg 1.0 Reg.qml
+DitherImage 1.0 DitherImage.qml
+DotMeter 1.0 DotMeter.qml
+DotGlyph 1.0 DotGlyph.qml
+PhotonField 1.0 PhotonField.qml

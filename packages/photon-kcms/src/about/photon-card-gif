@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+# Turn the About page's card frames into a looping GIF.
+#
+#   photon-card-gif <frames dir> <out.gif> [fps]
+#
+# The page renders one full animation cycle (every motion on the card
+# repeats in exactly that time) as f000.png, f001.png ... and calls this.
+# One palette for the whole clip (from every frame), so colours don't
+# flicker between frames; -loop 0 plays it forever. The frames are removed.
+set -euo pipefail
+dir=${1:?frames dir} out=${2:?output gif} fps=${3:-20}
+[[ -f $dir/f000.png ]] || { echo "no frames in $dir" >&2; exit 1; }
+command -v ffmpeg >/dev/null || { echo "ffmpeg is not installed" >&2; exit 1; }
+tmp=$(mktemp --suffix=.gif "${out%/*}/.photon-card-XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+ffmpeg -loglevel error -y -framerate "$fps" -i "$dir/f%03d.png" \
+  -filter_complex "split[a][b];[a]palettegen=max_colors=256:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  -loop 0 "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$out"
+trap - EXIT
+rm -f "$dir"/f[0-9][0-9][0-9].png
+rmdir "$dir" 2>/dev/null || true
+echo "$out"

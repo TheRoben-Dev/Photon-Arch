@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# Boot hook (/etc/boot/hooks/post.d/95-…, linked by photon-secureboot setup):
+# keeps the UEFI fallback loader a copy of the enrolled, signed Limine. An
+# unsigned or un-enrolled fallback would either not start or start anything.
+set -u
+esp=$(sed -n 's/^ESP_PATH="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/limine-entry-tool.d/*.conf /etc/default/limine 2>/dev/null | tail -n1)
+esp=${esp:-/boot}
+src=$esp/EFI/limine/limine_x64.efi
+dst=$esp/EFI/BOOT/BOOTX64.EFI
+[[ -f $src ]] || exit 0
+cmp -s "$src" "$dst" 2>/dev/null && exit 0
+mkdir -p "$(dirname "$dst")"
+cp -f "$src" "$dst.new" && mv -f "$dst.new" "$dst" && sync -f "$dst"

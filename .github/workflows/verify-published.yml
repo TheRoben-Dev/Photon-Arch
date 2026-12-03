@@ -1,0 +1,42 @@
+name: Verify published repos
+
+# Installs from the real release URLs in a clean Arch container, once per
+# channel. Run by hand after a publish or promotion, nightly, and whenever
+# this file changes.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 4 * * *'
+  push:
+    paths: ['.github/workflows/verify-published.yml']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    name: Install from ${{ matrix.channel }}
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, testing, dev]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the published bootstrap script and compare
+        run: |
+          pacman -Sy --noconfirm --needed curl diffutils >/dev/null
+          curl -fsSL -o /tmp/published-bootstrap.sh \
+            "https://github.com/${{ github.repository }}/releases/download/repo-${{ matrix.channel }}/photon-bootstrap.sh"
+          diff -q /tmp/published-bootstrap.sh ci/bootstrap.sh || echo "::notice::published bootstrap script differs from this checkout"
+      - name: Install and check
+        env:
+          # Fingerprint from docs/signing.md: a different key aborts.
+          PHOTON_KEY_FPR: FC7FBE5CBBD85E00918DF3793CE1B40D68E59F28
+        run: bash ci/verify-repo.sh smoke "https://github.com/${{ github.repository }}/releases/download" "${{ matrix.channel }}"

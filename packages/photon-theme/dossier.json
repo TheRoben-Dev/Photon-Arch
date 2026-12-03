@@ -1,0 +1,35 @@
+{
+  "about": "Photon's own refinement of Nightgrid (the dossier style, Roben 2026-12-02): warm black and paper white, hairlines, one signal red. Applied over the default theme's colours by generate.py and photon-ui's gen-tokens.py; extract-tokens.py never touches this file.",
+  "colors": {
+    "bg-0": "#050506",
+    "bg-1": "#0B0B0D",
+    "bg-2": "#131316",
+    "line": "#2A2A2F",
+    "text-0": "#ECEAE5",
+    "text-1": "#9A9893",
+    "magenta": "#E3263C",
+    "danger": "#E3263C"
+  },
+  "extra": {
+    "rule-2": "#3A3A40",
+    "text-2": "#5E5C58",
+    "text-3": "#3B3A37"
+  },
+  "on-accent": "#050506",
+  "fonts": {
+    "serif": "Instrument Serif"
+  },
+  "rules": {
+    "signal-marks-per-view": 3,
+    "line": 1,
+    "line-active": 2,
+    "label-tracking": 0.2,
+    "ghost-opacity": 0.05
+  },
+  "motion": {
+    "telemetry-hz": 1,
+    "blink-period-ms": 2000,
+    "planet-loop-s": 24,
+    "pause-when-hidden": true
+  }
+}

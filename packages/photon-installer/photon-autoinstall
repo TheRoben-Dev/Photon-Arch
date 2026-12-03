@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+# Unattended install for the automated VM test. Started on the live medium
+# only when the VM passes the system credential "photon.autoinstall", whose
+# content is a photon-install config file (it must name DISK and WIPE=yes).
+# Progress goes to the first serial port:
+#   PHOTON_INSTALL_START, then PHOTON_INSTALL_OK or PHOTON_INSTALL_FAIL
+#   (with the end of the log) and PHOTON_INSTALL_FAIL_END.
+# The VM is powered off afterwards.
+set -u
+out=/dev/ttyS0
+say() { printf '%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+cfg=${CREDENTIALS_DIRECTORY:?}/photon.autoinstall
+say "PHOTON_INSTALL_START $(sed -n 's/^DISK=//p' "$cfg")"
+nm-online -q -t 90 || say "PHOTON_INSTALL_INFO network not reported online after 90s, trying anyway"
+if photon-install --config "$cfg" > /run/photon-autoinstall.log 2>&1; then
+  grep -a '^==>' /run/photon-autoinstall.log | sed 's/^/PHOTON_INSTALL_INFO /; s/$/\r/' > "$out"
+  say "PHOTON_INSTALL_OK"
+else
+  say "PHOTON_INSTALL_FAIL exit=$?"
+  tail -n 150 /run/photon-autoinstall.log | cut -c1-300 | sed 's/$/\r/' > "$out"
+  say "PHOTON_INSTALL_FAIL_END"
+fi
+sync
+systemctl poweroff

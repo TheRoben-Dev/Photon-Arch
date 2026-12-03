@@ -1,0 +1,11 @@
+// Reading the firewall needs no password for an administrator at the
+// computer (wheel, local, active session): Control Center, photon-ssh status
+// and KDE's Firewall page only look. Every change (firewalld's .all, .config,
+// .direct and the rest) still asks, as firewalld's own policy says.
+polkit.addRule(function (action, subject) {
+    if (action.id.indexOf("org.fedoraproject.FirewallD1.") === 0 &&
+        /\.info$/.test(action.id) &&
+        subject.local && subject.active && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

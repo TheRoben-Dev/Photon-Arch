@@ -1,0 +1,7 @@
+[Unit]
+Description=Check that the iCloud Drive sign-in is still valid
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-apple icloud check

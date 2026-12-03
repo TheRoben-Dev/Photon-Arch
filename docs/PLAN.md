@@ -1,29 +1,34 @@
 # Plan
 
-Personal Arch-based KDE Plasma distribution built around Roben's apps, tuned for gaming, good for everyday use. Target: Roben's desktop PC first. Photon Orchestrator is the name placeholder until D-01 is decided.
+Personal Arch-based KDE Plasma distribution built around Roben's apps, tuned for gaming, good for everyday use. Target: Roben's desktop PC first. 
 
 Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [app-integration.md](app-integration.md).
 
 ## Status
 
-M0 reviewed on 2026-11-29. **M1: code complete and verified in CI with a throwaway key. Not yet published.**
+M0 reviewed on 2026-11-29. **M1 done and published on 2026-11-29**: the three channels are live on GitHub Releases, signed with the real key, and install cleanly from the release URLs. Not exercised yet: the promote workflow.
 
-M1 is finished when two things from Roben are in place and the first real publish has been checked:
+**M3: done 2026-11-29 in CI** (run 46303915006): unattended install from the ISO, first boot, and the rollback of a broken update through a snapshot boot all pass. Open: Roben's install in UTM with the fixed ISO, and a look at the boot menu (LTS entry, safe graphics).
 
-1. A `main` branch (the repository started empty, so the only branch is the working branch).
-2. The signing key secrets (`docs/signing.md`).
+**M4: started 2026-11-29.** `photon-theme` generates colour schemes, Konsole profile, wallpapers and the look-and-feel package from Nightgrid's tokens. Since built: window decoration, Plasma style, icons, Kvantum, boot menu, login background, boot splash, mouse pointer. Open: Roben's review on hardware.
 
-Then: the first push to `main` publishes dev and seeds testing and stable, and `ci/verify-repo.sh smoke` is run against the real release URL.
+**M7: started 2026-11-29.** `photon-gaming`, `photon-gamemode` (vendored CachyOS session, switching, boot setting, fallback) and `photon-winapps` are written. Verified in the VM (CI run 46321260758): install with the gaming stack, password-less switch into the Game Mode session, and the fallback to the desktop when gamescope cannot start (the VM has no GPU, so Game Mode itself has not been seen running). Added 2026-11-30 on Roben's request: a system-level Proton (D-20, `proton-ge-custom-bin` in `photon-gaming`). Open: Proton-GE as Steam's default without a click, the Steam Linux Runtime download (D-20), Steam shortcuts for Roben's apps, everything that needs a GPU (M8), and a real test of the Windows program handler.
+
+**M6: started 2026-11-29.** `photon-airplay` is written (audio receiver, screen receiver, sending, settings tool, firewall) Verified in the VM (CI run 46321260758): audio receiver listening and advertised, six firewall rules, off/on and rename, RAOP discovery loaded. The screen receiver's service runs but did not open its ports in the VM (no GPU; to be checked on hardware). **On hardware, 2026-11-30 (Roben's desktop, iPhone):** the computer appears as an AirPlay target, track title and cover show in Plasma's media applet, and audio plays through HDMI with the firewall on. Screen mirroring from the iPhone to "pixel Screen" works too ("worked flawlessly", a video app mirrored). Open: sending to speakers, sync and latency (checklist in `docs/testing.md`), and Game Mode (M7).
+
+**M5: started 2026-11-29.** The five app packages are written and built in CI; Nightgrid, Lightcone and Savefile are in the default install. Open: Nightgrid autostart to tray (needs `--hidden` upstream), Steam shortcuts (with M7). Nightgrid, Savefile and Lightcone start and stay up in the VM (CI run 46321260758).
+
+**M2: passes in CI on 2026-11-29; Roben booted it in UTM the same day (desktop reached; keyboard layout and safe-graphics entry not reported yet).** The ISO (2.1 GB) is built in about 4 minutes and boots headless under UEFI with KVM: KWin and plasmashell run for the live user in a Wayland session 20 seconds after boot, with no failed units. Open: Roben boots it in UTM on the M1 Max (settings and checklist in `docs/testing.md`); nobody has looked at the desktop, the Swedish layout or the safe-graphics entry yet. GitHub-hosted runners do expose KVM, which answers the open point under "Verification approach": VM tests can run on every build.
 
 ## Decided on 2026-11-29
 
 - Name: Photon Orchestrator, prefix `photon` (D-01).
+- Login manager: Plasma Login Manager instead of SDDM (D-05, changed at M2; Roben to confirm).
 - Publishing signed packages on public GitHub Releases: yes (D-11).
 - Lightcone: source is on its way, Godot-based like Luma. Re-check at each milestone (D-16).
 - Savefile must be able to clip. Interim capture through `gpu-screen-recorder`, upstream fix requested (D-16).
 - D-02 to D-15: recommendations stand unless Roben changes them.
-
-Still needed from Roben: the real GPG signing key as Actions secrets (see `docs/signing.md`). Until then CI signs with a throwaway key and only the dev and testing channels are published.
+- Default keyboard layout is Swedish, on the live medium and on installs (Roben, 2026-11-29). Language stays English.
 
 ## Working rules
 
@@ -79,7 +84,7 @@ The full VM upgrade acceptance test needs an installable system, so it arrives w
 | Manual VM | Theme, installer UI, services, snapshots | UTM on the M1 Max |
 | Hardware | NVIDIA, Game Mode, AirPlay sync, suspend, performance | Roben's desktop, with checklists |
 
-CI runner limits are an open practical point: GitHub-hosted runners may not expose KVM, in which case VM tests run under TCG and are slow. M2 measures this and decides whether the acceptance test runs per promotion only.
+Measured at M2: GitHub-hosted runners expose KVM (`/dev/kvm` usable, live boot to desktop in about 20 seconds), so VM tests run on every pull request and on `main`.
 
 ## Open items
 
@@ -89,8 +94,41 @@ Decisions are in DECISIONS.md. Other open items:
 - AUR and Arch wiki pages could not be read from the planning environment. M1 CI runs in an Arch container with real mirrors, which removes this limit for package facts.
 - Default video player while Lightcone does not exist (M2).
 - Disk encryption option in the installer (M3).
-- Secure Boot (after v0.1, D-19).
+- Secure Boot (D-19): both parts built 2026-11-30, `photon-secureboot` on the installed system and a shim on the ISO; neither confirmed on hardware.
 - Whether stable pins Arch to a dated snapshot (D-13).
+
+## Photon system apps (proposed 2026-11-30, waiting on Roben)
+
+Roben (2026-11-30): the OS needs its own versions of the usual system apps, new where it makes sense and reskinned otherwise, starting with dedicated AirPlay settings and an updater that covers OS updates. Decision record: D-21.
+
+**New apps**, in Nightgrid's style, built with Qt 6 QML and Kirigami (Roben, 2026-11-30) on a shared `org.photon.ui` component module. Settings-type tools are System Settings pages, the others standalone apps:
+
+| App | Replaces | What it does | When |
+|---|---|---|---|
+| Photon Update | Discover's update page, D-14's planned view | One list for everything that updates: Arch and `[photon]` packages through pacman, Roben's apps with their release notes, Flatpaks, firmware (fwupd). Shows the channel and lets the user switch it, the snapshot taken before each update, pending migrations, and a one-click "go back to before this update". Tray notifier and an optional schedule. `photon-update` CLI underneath | v0.1 (M9) |
+| AirPlay | `photon-airplay settings` (kdialog prompts) | Receive audio and screen on or off, the name, PIN, who may connect (the parked firewall-scope question becomes a setting), what is connected now, speakers to send to | v0.1 (M9) |
+| Photon Welcome | M9's welcome flow | First login: keyboard and language check, Steam sign-in (Steam's own sign-in window started from a Photon-styled step, which confirms the account, and mentions Ctrl+Alt+Backspace to leave Game Mode; D-27), Apple Music (Cider recommended, paid, from Flathub; Sidra as the free choice; D-30), Game Mode at boot, NVIDIA driver result, app setup (Nightgrid in the tray, Savefile clip folder, Lightcone libraries), AirPlay name, update channel, remote access (SSH: off, or on for the home network, with a key or the password; D-23), and apps for the peripherals it finds (OpenLogi for Logitech, OpenRazer and OpenRGB for Razer, OpenRGB, HeadsetControl, ckb-next, CoolerControl, StreamController; D-26). Controller-friendly so it also works in Game Mode. **Built 2026-11-30** (`photon-welcome`): Steam, Apple Music, peripherals, remote access, computer name and channel; still to add: keyboard and language check, NVIDIA result, app setup | v0.1 (M9) |
+| Game Mode settings | `photon-gamemode boot` and hand-edited files | Boot to Game Mode, default Proton, MangoHud preset, gamescope resolution, refresh and HDR, the Game Mode fallback log | After v0.1 |
+| Windows programs | `photon-winapps`'s kdialog dialog | The same three choices (Bottles, Proton prefix, run once) in a proper window, plus a list of installed Windows programs and prefixes | After v0.1 |
+| App store | Discover | Unchanged: parked until the base system is finished (After v0.1). Photon Update covers updates so the store does not have to | After v0.1 |
+
+**Control Center (D-24, decided by Roben 2026-11-30).** Photon's own settings app replaces KDE System Settings: every setting plus Photon's own, in one Nightgrid-style window. It hosts KDE's settings pages inside its own shell (Photon colours, Breeze shapes) next to Photon's pages (full Nightgrid): Updates and channel (replacing a separate Photon Update app), Network and home network, AirPlay, Remote access, Gaming, Graphics and drivers, Photon apps, Appearance, About. System Settings stays installed but hidden. The AirPlay page built so far moves in as it is. Details in D-24.
+
+**Screenshots: Screening (Roben's app, 2026-11-30).** Screening replaces Spectacle as the system screenshot app, with its own shortcuts (Print region, Shift+Print full screen, Meta+Print window, Ctrl+Print to the clipboard) and capture through KWin. Built into `[photon]` from Screening's own PKGBUILD (`packages/aur-vendored/screening/`) and installed by `photon-desktop`. Spectacle should not be installed; until `plasma-meta` stops pulling it in, its shortcuts are unbound so Print goes to Screening (`packages/photon-integrations/screening/README.md`).
+
+**Reskinned, not replaced** (the theme rework's Kvantum pass, colour scheme and icons, plus per-app defaults):
+- Full reskin (Qt Widgets apps, Kvantum restyles them completely): Dolphin, Konsole (profile done), Kate, Ark, Gwenview, Okular, KCalc, Haruna's widget parts.
+- Colours and controls only, not a full reskin (QML/Kirigami apps get Kvantum only through qqc2-desktop-style; Kirigami's cards, headers and list delegates keep Breeze shapes with Photon colours): System Settings, Discover (kept for browsing Flatpaks until the store), System Monitor.
+- Plasma login and lock screen: themed by `photon-theme`. Firefox gets a Photon colour theme through its policies file. Steam is left as it is.
+- Icons: folders and a handful of apps are redrawn so far; the rest are Breeze.
+
+**Where they show up.** AirPlay and Game Mode settings are pages in System Settings; Photon Update and Welcome have their own menu entries. Photon Update and AirPlay are also reachable from the panel: the update notifier, and AirPlay in the audio and screen-sharing applets where Plasma allows it. In Game Mode, Photon Update and Game Mode settings are added to Steam like Roben's apps.
+
+## After v0.1
+
+Not started, and not to be started before a finished working system exists (Roben, 2026-11-29).
+
+- **App store with a Nightgrid front end.** A custom store that installs from the usual sources: the pacman repos (Arch and `[photon]`) and Flatpak. No AUR. Sketch from the discussion, to be checked when the work starts: a Tauri + Svelte front end on Nightgrid's design system, a Rust back end over PackageKit (D-Bus), libflatpak and AppStream metadata. Updates are covered by Photon Update (D-21), so the store only has to install and browse. To verify first: the state of PackageKit's pacman backend on Arch, and how its transactions interact with the snapshot and migration hooks.
 
 ## Definition of done for v0.1
 

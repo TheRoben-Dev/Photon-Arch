@@ -1,0 +1,37 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Photon Control Center (D-24): one settings app for everything. A shell
+# (Qt Widgets, with a Nightgrid sidebar and overview in QML through
+# org.photon.ui) that lists Photon's pages and KDE's System Settings pages in
+# Photon's sections and hosts each one the way System Settings does
+# (KCModuleLoader). System Settings stays installed but hidden.
+# photon-update is the backend of the Updates page.
+pkgname=photon-control-center
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator Control Center: every setting in one place'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kdbusaddons' 'kirigami'
+         'systemsettings' 'photon-ui' 'photon-kcms' 'photon-release' 'python' 'pacman-contrib' 'konsole' 'polkit'
+         'gcc-libs' 'glibc')
+makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kdbusaddons' 'gcc' 'make')
+source=('src.tar' 'photon-update' 'photon-hide-systemsettings' 'photon-hide-systemsettings.hook' '60-photon-xdg.conf' 'photon-xdg.sh' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  cmake -B build -S src -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -Wno-dev
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm755 photon-update "$pkgdir/usr/bin/photon-update"
+  install -Dm755 photon-hide-systemsettings "$pkgdir/usr/lib/photon/photon-hide-systemsettings"
+  install -Dm644 photon-hide-systemsettings.hook "$pkgdir/usr/share/libalpm/hooks/photon-hide-systemsettings.hook"
+  install -Dm644 60-photon-xdg.conf "$pkgdir/usr/lib/environment.d/60-photon-xdg.conf"
+  install -Dm644 photon-xdg.sh "$pkgdir/etc/profile.d/photon-xdg.sh"
+  install -d "$pkgdir/usr/share/photon/xdg/applications"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

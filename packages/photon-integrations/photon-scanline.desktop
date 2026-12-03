@@ -1,0 +1,11 @@
+# Dolphin: right-click a folder > "Add to Scanline library".
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;
+Actions=AddToScanline;
+X-KDE-Priority=TopLevel
+
+[Desktop Action AddToScanline]
+Name=Add to Scanline library
+Icon=scanline
+Exec=/usr/lib/photon/photon-servicemenu scanline-add %f

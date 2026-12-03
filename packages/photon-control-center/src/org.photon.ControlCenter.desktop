@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Control Center
+GenericName=System Settings
+Comment=Every setting of Photon Orchestrator in one place
+Exec=photon-control-center %u
+Icon=org.photon.ControlCenter
+Terminal=false
+Categories=Qt;KDE;Settings;System;
+Keywords=settings;system settings;preferences;configuration;control panel;control center;updates;network;display;sound;bluetooth;
+StartupNotify=true
+SingleMainWindow=true
+X-KDE-StartupNotify=true
+Actions=updates;network;airplay;
+
+[Desktop Action updates]
+Name=Updates
+Exec=photon-control-center updates
+
+[Desktop Action network]
+Name=Network
+Exec=photon-control-center network
+
+[Desktop Action airplay]
+Name=AirPlay
+Exec=photon-control-center airplay

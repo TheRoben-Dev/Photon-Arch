@@ -1,5 +1,5 @@
 # scanline-bin
 
-Scanline repackaged from its release tarball. See docs/app-integration.md. Milestone M5.
+Repackages the upstream release artifact, pinned by version and checksum. Nothing is compiled here. Background, layout and open points: [docs/app-integration.md](../../docs/app-integration.md).
 
-Status: placeholder (M0 scaffold). Nothing here is built yet. See [docs/PLAN.md](../../docs/PLAN.md).
+To update: change `pkgver` (and `_tag` where there is one) and the `sha256sums` in the `PKGBUILD`, then let CI build it. The app's own updater is switched off for packaged installs by the marker file `/usr/share/<app>/packaged`, where the app supports it.

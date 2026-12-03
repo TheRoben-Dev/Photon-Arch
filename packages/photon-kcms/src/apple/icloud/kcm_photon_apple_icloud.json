@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "iCloud",
+        "Description": "iCloud calendars, contacts, Drive and Photos",
+        "Icon": "folder-cloud",
+        "FormFactors": ["desktop"]
+    },
+    "X-KDE-Keywords": "iCloud,Apple ID,calendar,contacts,CalDAV,CardDAV,iCloud Drive,Photos,rclone",
+    "X-KDE-System-Settings-Parent-Category": "online-accounts",
+    "X-KDE-Weight": 60,
+    "X-Photon-Section": "apple-devices",
+    "X-Photon-Order": 20
+}

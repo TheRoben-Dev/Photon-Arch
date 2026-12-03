@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# Start Decky Loader for the user named in /run/decky-loader/env. The binary
+# is the packaged one; the working directory is where Decky keeps its state.
+set -eu
+: "${UNPRIVILEGED_USER:?not set (see plugin_loader.service)}"
+: "${UNPRIVILEGED_PATH:?not set (see plugin_loader.service)}"
+cd "$UNPRIVILEGED_PATH/services"
+exec /usr/lib/decky-loader/PluginLoader

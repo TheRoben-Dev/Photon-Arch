@@ -1,0 +1,35 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Nightgrid, repackaged from the .deb on its GitHub release. To update: set
+# pkgver, then `updpkgsums` (or put the new sha256 of both files here).
+pkgname=nightgrid-bin
+pkgver=1.28.3
+pkgrel=1
+pkgdesc='Homelab command center: terminals, files, Docker, monitoring and services over SSH'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Nightgrid'
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'dbus' 'hicolor-icon-theme')
+optdepends=('kwallet: stores credentials through the Secret Service interface on Plasma')
+provides=("nightgrid=$pkgver")
+conflicts=('nightgrid')
+options=('!strip' '!debug')
+source=("Nightgrid_${pkgver}_amd64.deb::$url/releases/download/v$pkgver/Nightgrid_${pkgver}_amd64.deb"
+        "LICENSE-nightgrid-$pkgver::https://raw.githubusercontent.com/TheRoben-Dev/Nightgrid/v$pkgver/LICENSE"
+        'dev.nightgrid.Nightgrid.metainfo.xml')
+noextract=("Nightgrid_${pkgver}_amd64.deb")
+sha256sums=('f847792b24b6160110d6b6b1a9f0419ecb84e11516deeabbb8be3e84e7d6caad'
+            'f70fa7fa42a64588a660ccef17f288ff6b242e05d9dc37b66348c6fa5bac82c0'
+            '66b662aa7ea684d0a9fc8bc96b8dc3a6b2e154ff00eb0ed722863a54f2022dd2')
+
+package() {
+  bsdtar -xOf "Nightgrid_${pkgver}_amd64.deb" data.tar.gz | bsdtar -xf - -C "$pkgdir"
+  # The bundler's Nightgrid.desktop is a hidden stub; the real entry is
+  # dev.nightgrid.Nightgrid.desktop (Nightgrid's README: a package can leave it out).
+  rm -f "$pkgdir/usr/share/applications/Nightgrid.desktop"
+  install -Dm644 "LICENSE-nightgrid-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 dev.nightgrid.Nightgrid.metainfo.xml "$pkgdir/usr/share/metainfo/dev.nightgrid.Nightgrid.metainfo.xml"
+  # Marks a pacman-owned install, so the app can hide its own updater
+  # (requested upstream, docs/upstream-requests/).
+  install -Dm644 /dev/null "$pkgdir/usr/share/nightgrid/packaged"
+}

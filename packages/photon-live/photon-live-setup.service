@@ -1,0 +1,10 @@
+[Unit]
+Description=Photon Orchestrator live session setup
+ConditionKernelCommandLine=archisobasedir
+After=systemd-sysusers.service systemd-tmpfiles-setup.service local-fs.target
+Before=plasmalogin.service display-manager.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/photon/photon-live-setup

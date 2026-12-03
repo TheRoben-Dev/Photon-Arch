@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Luma Modman
+GenericName=Mod manager
+Comment=Controller-first mod manager
+Exec=luma-modman
+Icon=luma-modman
+Terminal=false
+Categories=Game;Utility;
+Keywords=mods;nexus;steam;proton;
+StartupWMClass=Luma

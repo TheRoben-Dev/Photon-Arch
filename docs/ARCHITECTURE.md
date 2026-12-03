@@ -11,7 +11,7 @@ How Photon Orchestrator is put together. This describes the target for v0.1 and 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ Sessions      Plasma (Wayland)                Game Mode (gamescope)  │
-│               SDDM with Nightgrid theme, autologin session switching │
+│               Plasma Login Manager, autologin session switching      │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Apps          nightgrid-bin  luma-modman-bin  scanline-bin           │
 │               savefile-bin (optional)   Flatpaks: Bottles, others    │
@@ -38,11 +38,15 @@ How Photon Orchestrator is put together. This describes the target for v0.1 and 
 | `photon-settings` | config | sysctl.d, udev rules, mkinitcpio drop-ins, systemd presets, pacman hooks, snapper config, `/etc/skel`, firewalld defaults |
 | `photon-theme` | data + generator | `tokens.json`, generator, and every generated theme artifact |
 | `photon-desktop` | meta | Plasma, everyday apps, codecs, printing, Bluetooth, Flatpak + Flathub, fonts |
+| `photon-boot` | config | Installed systems: Limine, boot entries per kernel, snapper config template, `snap-pac`, snapshot entries in the boot menu, initramfs hooks |
+| `photon-installer` | tool | Live medium: `photon-install` (scripted; Calamares drives the same steps at M9) and the unattended install for CI |
+| `photon-live` | config + tool | Live medium only: live user, autologin, pacman keyring on tmpfs. Inert on an installed system; the installer does not install it |
 | `photon-gaming` | meta | Steam, gamescope, MangoHud, GameMode, Proton tooling, launchers, controller rules |
 | `photon-gamemode` | config + tool | Session files, `os-session-select` hook, switch tool, "Return to Game Mode", fallback logic |
-| `photon-nvidia` | meta + config | Driver packages, early KMS, kernel parameters, suspend services |
+| `photon-nvidia` | meta + config | Open driver through DKMS, module options, suspend services |
 | `photon-airplay` | config + tool + UI | shairport-sync and UxPlay units, config generator, firewalld service, settings module |
 | `photon-winapps` | tool + UI | `.exe`/`.msi`/`.bat` handler and dialog |
+| `photon-integrations` | config + tool | Roben's apps built into Plasma: KRunner runner, global shortcuts, Dolphin menus, "app updated" notifications, Steam library entries. No daemon |
 | `<app>-bin` | app | One per packaged app, from upstream release artifacts |
 | `aur-vendored/*` | third party | Pinned AUR packages rebuilt and signed here (candidates: `uxplay`, `limine-snapper-sync`, `limine-mkinitcpio-hook`, `gamescope-session-cachyos` (and possibly `jupiter-hw-support`), `nvidia-580xx-dkms` and its utils, `paru`, `protontricks` if needed) |
 
@@ -54,14 +58,14 @@ Updates must be able to change defaults without overwriting the user's edits, an
 
 | Where | Used for | Who edits |
 |---|---|---|
-| `/usr/lib/<subsystem>.d/`, `/usr/lib/systemd/` | Drop-ins and presets: sysctl, udev, modprobe, environment.d, systemd units and presets, mkinitcpio, sddm.conf.d, pipewire and wireplumber conf.d | Packages only |
+| `/usr/lib/<subsystem>.d/`, `/usr/lib/systemd/` | Drop-ins and presets: sysctl, udev, modprobe, environment.d, systemd units and presets, mkinitcpio, plasmalogin.conf.d, pipewire and wireplumber conf.d | Packages only |
 | `/usr/share/photon/` | Distro defaults, theme assets, migration scripts, templates | Packages only |
 | `/etc/xdg/` | KDE system-wide defaults (kdeglobals, kwinrc, plasma layout, autostart). KDE reads these below the user's own files | Packages only |
 | `/etc/skel/` | Initial files for new users, only where no system-wide default mechanism exists | Packages only |
 | `/etc/photon/` | Machine settings the user is meant to change, such as `airplay.conf` and channel selection | User and settings UIs. Packages never ship these files; tools create them from templates on first use |
 | `/etc` (other), `~` | The user's own overrides | User only |
 
-Files that must live in `/etc` are listed in `docs/etc-files.md` as they appear (expected: `pacman.conf` repo include, `os-release` symlink target, snapper config, SDDM autologin drop-in written by the switch tool).
+Files that must live in `/etc` are listed in `docs/etc-files.md` as they appear (expected: `pacman.conf` repo include, `os-release` symlink target, snapper config, Plasma Login Manager autologin drop-in written by the switch tool).
 
 Packages do not run `sed` on config files in install scripts. Anything that cannot be a file goes into a migration.
 
@@ -107,7 +111,7 @@ Boot: Limine with snapshot entries synced after each snapper change, and separat
 
 ## Sessions and login
 
-SDDM starts either session (D-05). Autologin is on by default for a single-user gaming desktop, which is what allows switching without a password (R4).
+Plasma Login Manager starts either session (D-05). Autologin is on by default for a single-user gaming desktop, which is what allows switching without a password (R4).
 
 - **Plasma → Game Mode:** the "Return to Game Mode" action calls the switch tool, which sets the next autologin session and ends the current one.
 - **Game Mode → Plasma:** Steam's "Switch to Desktop" runs `steamos-session-select` from the vendored CachyOS session, which sets the autologin session through a polkit-authorized helper (D-06).
@@ -116,7 +120,7 @@ SDDM starts either session (D-05). Autologin is on by default for a single-user 
 
 ## Graphics
 
-The live ISO carries Mesa and boots on any GPU with a safe-graphics entry (R3, R9). The installer detects the GPU and installs one of: `photon-nvidia` with open modules (Turing and newer), the legacy 580xx variant, or nothing extra for AMD and Intel. `photon-nvidia` owns early KMS, kernel parameters, `lib32` userspace and suspend services, so the same package fixes existing installs when NVIDIA requirements change.
+The live ISO carries Mesa and, since 2026-11-30, the NVIDIA open driver built for its kernel; a safe-graphics entry renders in software (R3, R9). The installer reads the graphics card's PCI id and installs `photon-nvidia` with the open modules (GTX 16xx, RTX 20xx and newer) or nothing extra for AMD and Intel; the legacy 580xx variant for older cards is not packaged yet. `photon-nvidia` owns the driver choice, the module options and the suspend services, so the same package fixes existing installs when NVIDIA requirements change. Early KMS in the initramfs is left out until it is tested on hardware.
 
 ## Audio and AirPlay
 
@@ -129,8 +133,8 @@ PipeWire and WirePlumber, per user. AirPlay:
 | Receive screen | UxPlay, distinct name and ports | User service, toggleable (D-08) |
 | Send to speakers | PipeWire RAOP discovery (`pipewire-zeroconf`) | User PipeWire |
 | Discovery | Avahi | System service |
-| Firewall | Named firewalld service, enabled on trusted zones | System |
-| Settings | One module writing `/etc/photon/airplay.conf`, from which unit configs are generated | User, with polkit for the system file |
+| Firewall | Named firewalld service, accepted from private source addresses only | System, added once |
+| Settings | `photon-airplay`: packaged defaults, optional `/etc/photon/airplay.conf`, per-user `~/.config/photon/airplay.conf`; unit configurations are generated from them at start | User (no root needed for a user's own choices) |
 
 ## Windows apps
 
@@ -143,7 +147,7 @@ Nightgrid repo (themes.ts) ──extract──▶ packages/photon-theme/tokens.j
                                               │ generator script
         ┌───────────────┬───────────────┬─────┴─────────┬──────────────┐
         ▼               ▼               ▼               ▼              ▼
-  Plasma colors    Aurorae deco    Konsole scheme   SDDM theme    GTK 3/4 colors
+  Plasma colors    Aurorae deco    Konsole scheme   Login screen  GTK 3/4 colors
   Plasma style     splash, lock    wallpapers       Plymouth      bootloader theme
                                                     Calamares branding
 ```
@@ -162,7 +166,7 @@ Generated files are committed so reviews show visual changes as diffs, and CI fa
 
 - No secrets in the repository. Signing key and tokens are Actions secrets.
 - The repository is public, so the same applies to anything written in issues, docs and logs.
-- firewalld on by default. mDNS and AirPlay are allowed only on trusted zones.
+- firewalld on by default. AirPlay is accepted only from private source addresses (`packages/photon-airplay/README.md`).
 - Tailscale is installed but not joined.
 - Downloaded Windows executables never run automatically.
 - Autologin is a deliberate trade for passwordless session switching. The lock screen and disk encryption remain available; encryption is an installer option to design at M3.

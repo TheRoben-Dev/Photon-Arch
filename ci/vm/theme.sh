@@ -1,0 +1,279 @@
+#!/usr/bin/bash
+# Theme check for ci/install-test.sh. Runs as root inside the installed
+# system once the desktop is up. Two phases, one boot each:
+#   theme     checks that the Nightgrid parts are installed and selected,
+#             then leaves a file manager, System Settings and a terminal open
+#   launcher  opens the application launcher over the desktop
+#   gtk       opens a GTK window with the usual controls
+#   icons     opens the icon theme picker, where the folder finish is chosen
+# install-test.sh takes the screenshot when the phase reports done, so
+# whatever this script leaves on the screen is what a reviewer sees.
+set -u
+phase=${1:-theme}
+out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
+say() { printf 'PHOTON_TEST_%s\r\n' "$*" > "$out" 2>/dev/null || true; }
+dump() { cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true; }
+fail() { say "FAIL $phase: $*"; exit 1; }
+
+user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
+envfile=/run/photon-test-env
+tr '\0' '\n' < "/proc/$(pgrep -u "$user" -x plasmashell | head -n1)/environ" 2>/dev/null \
+  | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z_]+|LANG|LC_[A-Z]+|HOME|USER|PATH|QT_[A-Z_]+|KDE_[A-Z_]+)=' > "$envfile"
+as_user() {
+  local -a vars; mapfile -t vars < "$envfile"
+  runuser -u "$user" -- env -i "${vars[@]}" "$@"
+}
+open() { as_user setsid "$@" > /dev/null 2>&1 & }
+
+if [[ $phase == theme ]]; then
+  for f in /usr/share/aurorae/themes/Photon/decoration.svg /usr/share/aurorae/themes/Photon/Photonrc \
+           /usr/share/plasma/desktoptheme/Photon/widgets/panel-background.svg \
+           /usr/share/icons/Photon/index.theme /usr/share/icons/Photon/places/scalable/folder.svg \
+           /usr/share/plasma/look-and-feel/org.photon.nightgrid.desktop/contents/splash/Splash.qml \
+           /usr/share/Kvantum/Photon/Photon.svg /usr/share/Kvantum/Photon/Photon.kvconfig /etc/xdg/Kvantum/kvantum.kvconfig \
+           /usr/lib/qt6/plugins/styles/libkvantum.so \
+           /usr/lib/qt6/plugins/org.kde.kdecoration3/org.kde.kwin.aurorae.so; do
+    [[ -e $f ]] || fail "missing $f"
+  done
+  # The icon theme beyond folders, and the sound theme.
+  for f in apps/scalable/org.photon.Welcome.svg apps/small/systemsettings.svg preferences/scalable/preferences-desktop-color.svg \
+           devices/scalable/computer.svg mimetypes/scalable/text-plain.svg status/small/audio-volume-high.svg status/small@2x; do
+    [[ -e /usr/share/icons/Photon/$f ]] || fail "missing icon $f"
+  done
+  [[ -s /usr/share/icons/hicolor/scalable/apps/org.photon.Welcome.svg ]] || fail "Welcome has no icon outside the Photon icon theme"
+  [[ -s /usr/share/sounds/Photon/index.theme && -s /usr/share/sounds/Photon/stereo/dialog-information.wav ]] || fail "the Photon sound theme is missing"
+  [[ -d /usr/share/sounds/ocean ]] || fail "the sound theme Photon inherits (ocean) is missing"
+  sound=$(as_user kreadconfig6 --file kdeglobals --group Sounds --key Theme)
+  [[ $sound == Photon ]] || fail "the sound theme is '$sound', not Photon"
+  if command -v canberra-gtk-play >/dev/null; then
+    say "INFO theme: canberra-gtk-play dialog-information: $(as_user env CANBERRA_DRIVER=null canberra-gtk-play -i dialog-information 2>&1 | head -n1; echo "exit ${PIPESTATUS[0]}")"
+  fi
+  # The login sound plays by default (D-35) and can be switched off. Since
+  # D-40 the power animations' service plays it, with its picture.
+  [[ -x /usr/bin/photon-login-sound && -x /usr/bin/photon-curtain ]] || fail "the login sound player is missing"
+  [[ ! -e /etc/xdg/autostart/photon-login-sound.desktop ]] || fail "the old login sound autostart entry is still there (it would play twice)"
+  [[ -s /usr/share/sounds/Photon/stereo/desktop-login.wav ]] || fail "the Photon sound theme has no login sound"
+  command -v pw-play >/dev/null || fail "pw-play, which plays the login sound, is missing"
+  [[ $(as_user photon-login-sound status) == true ]] || fail "the login sound is not on by default"
+  # The animated backdrop (D-36): installed, the new user's wallpaper type,
+  # and loaded without QML errors. Its two optional parts (window state,
+  # power source) may be missing on a Plasma release; that is reported.
+  grid=/usr/share/plasma/wallpapers/org.photon.grid
+  for f in metadata.json contents/ui/main.qml contents/ui/config.qml contents/ui/Windows.qml contents/ui/Power.qml \
+           contents/config/main.xml contents/images/wordmark.png; do
+    [[ -s $grid/$f ]] || fail "missing $grid/$f"
+  done
+  rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
+  wp=$(grep -m1 '^wallpaperplugin=' "$rc" 2>/dev/null | cut -d= -f2)
+  if [[ -z $wp ]]; then say "INFO theme: the desktop has not written its wallpaper type yet"
+  else [[ $wp == org.photon.grid ]] || fail "the desktop's wallpaper type is '$wp', not org.photon.grid"; fi
+  gridlog=$(journalctl -b --no-pager -o cat 2>/dev/null | grep -i 'org\.photon\.grid\|photon grid:' | sort -u | head -n 12)
+  bad=$(grep -v 'photon grid:\|Windows\.qml\|Power\.qml' <<< "$gridlog" | grep . || true)
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the grid wallpaper logged errors"; }
+  say "INFO theme: grid wallpaper log: $(tr '\n' '|' <<< "${gridlog:-none}" | cut -c1-400)"
+  icons=$(as_user kreadconfig6 --file kdeglobals --group Icons --key Theme)
+  style=$(as_user kreadconfig6 --file plasmarc --group Theme --key name)
+  deco=$(as_user kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)
+  scheme=$(as_user kreadconfig6 --file kdeglobals --group General --key ColorScheme)
+  say "INFO theme: icons=$icons plasma=$style decoration=$deco scheme=$scheme"
+  # For the Screening integration: who pulls Spectacle in (it also claims Print).
+  # Screening takes the screenshots: Spectacle and the meta package that pulls it in are not installed.
+  pacman -Qq spectacle >/dev/null 2>&1 && fail "Spectacle is installed"
+  pacman -Qq plasma-meta >/dev/null 2>&1 && fail "plasma-meta is installed (it depends on Spectacle)"
+  # No one else's outage may block OS updates (D-32): pacman.conf holds only
+  # Arch's and Photon's repositories.
+  other=$(pacman-conf --repo-list | grep -vxE 'core|extra|multilib|photon(-[a-z]+)?' | tr '\n' ' ')
+  [[ -z $other ]] || fail "third-party repository in pacman.conf: $other"
+  say "INFO theme: repositories: $(pacman-conf --repo-list | tr '\n' ' ')"
+  pacman -Q fluxer >/dev/null 2>&1 || fail "Fluxer is not installed"
+  [[ $(pacman -Qi fluxer | sed -n 's/^Packager *: //p') != *Fluxer* ]] || fail "fluxer is Fluxer's own build, not the one from [photon]"
+  [[ $(stat -c %a /opt/fluxer/chrome-sandbox 2>/dev/null) == 4755 ]] || fail "Fluxer's chrome-sandbox lost its setuid bit"
+  # Web browser (D-29).
+  pacman -Q zen-browser-bin >/dev/null 2>&1 || fail "Zen is not installed"
+  pacman -Q firefox >/dev/null 2>&1 && fail "Firefox is still installed"
+  browser=$(as_user xdg-mime query default x-scheme-handler/https)
+  [[ $browser == zen.desktop ]] || fail "web links open with '$browser', not Zen"
+  pdf=$(as_user xdg-mime query default application/pdf)
+  [[ $pdf == org.kde.okular.desktop ]] || fail "PDFs open with '$pdf', not Okular"
+  # Mouse pointer: Photon's arrow, the other shapes from Breeze.
+  [[ -s /usr/share/icons/Photon-cursors/cursors/default && -d /usr/share/icons/breeze_cursors/cursors ]] || fail "the pointer theme or the Breeze pointers it inherits are missing"
+  pointer=$(as_user kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme)
+  [[ $pointer == Photon-cursors ]] || fail "the pointer theme is '$pointer', not Photon-cursors"
+  # Boot splash: on after a fresh install, in the initramfs, and Plymouth ran with the theme.
+  [[ $(photon-boot-splash status) == "boot splash: on" ]] || fail "the boot splash is off after the install ($(photon-boot-splash status 2>&1))"
+  grep -qw splash /proc/cmdline || fail "'splash' is not on the kernel command line: $(cut -c1-160 /proc/cmdline)"
+  [[ $(plymouth-set-default-theme) == photon ]] || fail "the Plymouth theme is '$(plymouth-set-default-theme)', not photon"
+  # limine-entry-tool keeps them as /boot/<machine id>/<kernel>/initramfs.
+  n=0
+  for img in /boot/*/*/initramfs; do
+    [[ -f $img ]] || continue
+    n=$((n + 1))
+    lsinitcpio "$img" 2>/dev/null | grep -q 'plymouth/themes/photon/photon.script' || fail "the initramfs $img does not hold the splash theme"
+  done
+  (( n > 0 )) || fail "found no initramfs under /boot/*/*/ to look into: $(ls /boot /boot/*/ 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+  say "INFO theme: other images on the ESP: $(ls /boot/*.img 2>/dev/null | tr '\n' ' ')"
+  say "INFO theme: splash: $(photon-boot-splash status) plymouth-start=$(systemctl show plymouth-start.service -p ActiveState,Result --value | tr '\n' ' ') renderer: $(journalctl -b -t plymouthd --no-pager -o cat 2>/dev/null | tail -n 2 | tr '\n' ' ' | cut -c1-160)"
+  # GTK applications take their colours from the colour scheme (kde-gtk-config writes them at login).
+  home=$(getent passwd "$user" | cut -d: -f6)
+  say "INFO theme: gtk: theme=$(sed -n 's/^gtk-theme-name=//p' "$home/.config/gtk-3.0/settings.ini" 2>/dev/null) colors.css=$([[ -s $home/.config/gtk-3.0/colors.css ]] && echo yes || echo no) gtk4=$([[ -s $home/.config/gtk-4.0/colors.css ]] && echo yes || echo no)"
+  [[ $icons == Photon ]] || fail "the icon theme is '$icons', not Photon"
+  [[ $style == Photon ]] || fail "the Plasma style is '$style', not Photon"
+  [[ $deco == __aurorae__svg__Photon ]] || fail "the window decoration is '$deco'"
+  widget=$(as_user kreadconfig6 --file kdeglobals --group KDE --key widgetStyle)
+  [[ $widget == kvantum ]] || fail "the widget style is '$widget', not kvantum"
+  # Nightgrid's yellow must not be a desktop role any more.
+  grep -q '243,230,0' /usr/share/color-schemes/PhotonNightgrid.colors && fail "the colour scheme still uses the yellow accent"
+
+  open systemsettings
+  sleep 10
+  open konsole --hold -e bash -c 'printf "\033[36m// PHOTON.ORCHESTRATOR\033[0m\n\n"; ls --color=always -la /usr/share/photon/theme /usr/share/icons/Photon; printf "\n\033[35m> \033[0mready\n"'
+  sleep 10
+  say "SHOT"; sleep 8
+  as_user qdbus6 org.kde.KWin /KWin supportInformation 2>/dev/null | grep -i -m3 'decoration\|plugin:' | dump
+  journalctl -b --no-pager -g 'aurorae|kdecoration' -n 6 2>/dev/null | dump
+  for p in systemsettings konsole; do
+    pgrep -u "$user" -x "$p" >/dev/null || say "INFO theme: $p is not running"
+  done
+elif [[ $phase == files ]]; then
+  open dolphin --new-window /usr/share
+  sleep 12
+  pgrep -u "$user" -x dolphin >/dev/null || say "INFO files: dolphin is not running"
+  say "SHOT"; sleep 8
+elif [[ $phase == icons ]]; then
+  # The folder finish is a choice between icon themes: all four must be there
+  # and inherit Photon, and the picker is what the reviewer sees.
+  for t in Photon-RedTab Photon-Outline Photon-Light; do
+    [[ -s /usr/share/icons/$t/places/scalable/folder.svg ]] || fail "icon theme $t has no folder"
+    grep -q '^Inherits=Photon,' "/usr/share/icons/$t/index.theme" || fail "icon theme $t does not inherit Photon"
+  done
+  open systemsettings kcm_icons
+  sleep 14
+  pgrep -u "$user" -x systemsettings >/dev/null || say "INFO icons: System Settings is not running"
+  say "SHOT"; sleep 8
+elif [[ $phase == gtk ]]; then
+  # A GTK 3 window with the usual controls, to show what GTK applications
+  # look like (Breeze's GTK theme with the colour scheme's colours). Reported:
+  # the picture is the result, and a system without PyGObject only says so.
+  cat > /run/photon-gtk-demo.py <<'PY'
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+w = Gtk.Window(title="GTK application")
+w.set_default_size(760, 520)
+hb = Gtk.HeaderBar(title="GTK application", subtitle="Breeze GTK, Photon colours", show_close_button=True)
+hb.pack_start(Gtk.Button(label="Open"))
+w.set_titlebar(hb)
+box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=22)
+row = Gtk.Box(spacing=10)
+ok = Gtk.Button(label="Suggested"); ok.get_style_context().add_class("suggested-action")
+bad = Gtk.Button(label="Destructive"); bad.get_style_context().add_class("destructive-action")
+for b in (Gtk.Button(label="Button"), ok, bad, Gtk.ToggleButton(label="Toggled", active=True)):
+    row.pack_start(b, False, False, 0)
+box.pack_start(row, False, False, 0)
+entry = Gtk.Entry(text="Text field"); box.pack_start(entry, False, False, 0)
+row = Gtk.Box(spacing=18)
+row.pack_start(Gtk.CheckButton(label="Check box", active=True), False, False, 0)
+row.pack_start(Gtk.RadioButton(label="Radio button"), False, False, 0)
+row.pack_start(Gtk.Switch(active=True), False, False, 0)
+combo = Gtk.ComboBoxText(); combo.append_text("Drop-down list"); combo.set_active(0)
+row.pack_start(combo, False, False, 0)
+box.pack_start(row, False, False, 0)
+box.pack_start(Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1), False, False, 0)
+bar = Gtk.ProgressBar(fraction=0.6); box.pack_start(bar, False, False, 0)
+nb = Gtk.Notebook()
+store = Gtk.ListStore(str, str)
+for a, b in (("photon-theme", "Nightgrid look"), ("photon-idle", "Idle Node"), ("photon-gamemode", "Game Mode"), ("photon-boot", "Limine and snapshots")):
+    store.append([a, b])
+tree = Gtk.TreeView(model=store)
+for i, t in enumerate(("Package", "What")):
+    tree.append_column(Gtk.TreeViewColumn(t, Gtk.CellRendererText(), text=i))
+tree.get_selection().select_path(1)
+sw = Gtk.ScrolledWindow(); sw.add(tree)
+nb.append_page(sw, Gtk.Label(label="List"))
+nb.append_page(Gtk.Label(label="Second tab"), Gtk.Label(label="Tab"))
+box.pack_start(nb, True, True, 0)
+w.add(box); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()
+PY
+  chmod 644 /run/photon-gtk-demo.py
+  if as_user python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null; then
+    open python3 /run/photon-gtk-demo.py
+    sleep 12
+    pgrep -u "$user" -f photon-gtk-demo.py >/dev/null || say "INFO gtk: the demo window is not running"
+    say "INFO gtk: theme=$(as_user gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null) pointer=$(as_user gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null)"
+  else
+    say "INFO gtk: no PyGObject with GTK 3 on this system, no picture"
+  fi
+  say "SHOT"; sleep 8
+elif [[ $phase == launcher ]]; then
+  # Photon Launcher replaces Kickoff on a new user's panel, and loads without QML errors.
+  [[ -s /usr/share/plasma/plasmoids/org.photon.launcher/contents/ui/main.qml && -s /usr/share/plasma/plasmoids/org.photon.launcher/contents/ui/tokens.js ]] \
+    || fail "the Photon launcher is not installed"
+  rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
+  grep -q '^plugin=org.photon.launcher$' "$rc" || fail "the panel has no Photon launcher: $(grep -m3 '^plugin=org.kde.plasma.kick' "$rc" | tr '\n' ' ')"
+  grep -q '^plugin=org.kde.plasma.kickoff$' "$rc" && fail "Kickoff is still on the panel"
+  # Search by meaning (D-43): the KRunner service answers, and a plain
+  # question finds the right settings page first.
+  [[ -s /usr/share/krunner/dbusplugins/org.photon.search.desktop && -s /usr/share/photon-search/wordllama.safetensors ]] \
+    || fail "photon-search is not installed"
+  reply=$(as_user timeout 90 busctl --user call org.photon.search /runner org.kde.krunner1 Match s "make the screen warmer" 2>&1)
+  say "INFO launcher: search 'make the screen warmer': $(cut -c1-300 <<< "$reply")"
+  grep -qE '^a\(sssida\{sv\}\) [1-9][0-9]* "page:kcm_nightlight"' <<< "$reply" || fail "search by meaning did not put Night Light first"
+  for q in "connect my headphones" "check for updates" "take a screenshot" "lock the computer"; do
+    say "INFO launcher: search '$q': $(as_user timeout 30 photon-search --json "$q" 2>&1 | cut -c1-200)"
+  done
+  # The launcher follows the active Look (D-46): photon-look links the Look's
+  # Look.qml into the user's data folder, and the launcher reads it each time
+  # it opens. A light test Look, so the picture shows paper, not the dossier.
+  home=$(getent passwd "$user" | cut -d: -f6)
+  as_user mkdir -p "$home/.local/share/photon/look" "$home/.local/share/photon-test"
+  as_user tee "$home/.local/share/photon-test/Look.qml" > /dev/null <<'QML'
+import QtQuick
+QtObject {
+    readonly property color bg_0: "#ECEAE5"
+    readonly property color bg_1: "#E2DFD9"
+    readonly property color bg_2: "#D6D3CC"
+    readonly property color line: "#C4C0B8"
+    readonly property color text_0: "#111113"
+    readonly property color text_1: "#4E4C48"
+    readonly property color magenta: "#D11F35"
+}
+QML
+  as_user ln -sfn "$home/.local/share/photon-test/Look.qml" "$home/.local/share/photon/look/Look.qml"
+  as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
+    || say "INFO launcher: could not open the application launcher"
+  sleep 8
+  qmllog=$(journalctl -b --no-pager -o cat 2>/dev/null | grep -i 'org\.photon\.launcher' | sort -u | head -n 12)
+  say "INFO launcher: log: $(tr '\n' '|' <<< "${qmllog:-none}" | cut -c1-600)"
+  grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError|cannot read the Look' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the Photon launcher logged QML errors"; }
+  say "SHOT"; sleep 8
+  rm -f "$home/.local/share/photon/look/Look.qml"; rm -rf "$home/.local/share/photon-test"
+fi
+if [[ $phase == curtain ]]; then
+  # The power animations (D-40): installed, the service runs and holds its
+  # place before sleep, one scene plays to its end without QML errors, and a
+  # stopped frame of the login scene is on the screenshot.
+  for f in /usr/share/photon/curtain/Curtain.qml /usr/share/photon/curtain/wordmark.png \
+           /usr/share/sounds/Photon/stereo/suspend-start.wav /usr/share/sounds/Photon/stereo/suspend-resume.wav \
+           /usr/share/sounds/Photon/stereo/system-shutdown.wav; do
+    [[ -s $f ]] || fail "missing $f"
+  done
+  [[ $(as_user photon-curtain status) == true ]] || fail "the power animations are not on by default"
+  active=no
+  for _ in $(seq 20); do as_user systemctl --user -q is-active photon-curtain.service && { active=yes; break; }; sleep 1; done
+  [[ $active == yes ]] || { as_user systemctl --user status photon-curtain.service 2>&1 | tail -n 12 | dump; fail "photon-curtain.service is not running"; }
+  held=no
+  for _ in $(seq 10); do systemd-inhibit --list 2>/dev/null | grep -q 'Photon Orchestrator' && { held=yes; break; }; sleep 1; done
+  [[ $held == yes ]] || { systemd-inhibit --list 2>&1 | dump; fail "the service does not hold its place before sleep"; }
+  played=$(as_user timeout 25 photon-curtain wake 2>&1)
+  grep -q 'played wake' <<< "$played" || { dump <<< "$played"; journalctl -b --no-pager -n 600 2>/dev/null | grep -iE 'qml|curtain' | tail -n 15 | cut -c1-300 | dump; fail "the wake scene did not play"; }
+  qmlbin=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
+  as_user env QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell "$qmlbin" /usr/share/photon/curtain/Curtain.qml -- scene=login freeze=1.0 > /run/photon-curtain-test.log 2>&1 &
+  sleep 6
+  grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log || { dump < /run/photon-curtain-test.log; fail "the stopped login scene did not start"; }
+  bad=$(grep -v 'PHOTON_CURTAIN_' /run/photon-curtain-test.log | grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign' || true)
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the login scene logged QML errors"; }
+  say "INFO curtain: wake played; stopped login scene up: $(grep -c PHOTON_CURTAIN_ /run/photon-curtain-test.log) marks; log: $(grep -v PHOTON_CURTAIN_ /run/photon-curtain-test.log | head -n 4 | tr '\n' '|' | cut -c1-300)"
+  say "SHOT"; sleep 9
+  pkill -u "$user" -f Curtain.qml || true
+fi
+say "PASS $phase"

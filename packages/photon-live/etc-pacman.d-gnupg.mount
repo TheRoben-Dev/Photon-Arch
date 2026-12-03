@@ -1,0 +1,9 @@
+[Unit]
+Description=Temporary pacman keyring directory for the live session
+ConditionKernelCommandLine=archisobasedir
+
+[Mount]
+What=tmpfs
+Where=/etc/pacman.d/gnupg
+Type=tmpfs
+Options=mode=0755,noswap

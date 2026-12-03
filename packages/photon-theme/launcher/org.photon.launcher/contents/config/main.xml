@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+    <group name="General">
+        <entry name="icon" type="String">
+            <label>Icon of the panel button. Empty: Photon's own mark, drawn by the launcher.</label>
+            <default></default>
+        </entry>
+        <entry name="favorites" type="StringList">
+            <label>Pinned apps for a new launcher, moved into the activity database on first start. Menu ids, preferred:// URLs or document URLs.</label>
+            <default>preferred://browser,org.kde.dolphin.desktop,org.kde.konsole.desktop,steam.desktop,dev.nightgrid.Nightgrid.desktop,lightcone.desktop,org.photon.ControlCenter.desktop</default>
+        </entry>
+        <entry name="favoritesPortedToKAstats" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="favoritesClient" type="String">
+            <label>Activity-database client that holds the pinned apps. Set when this launcher replaced Kickoff, so its pins carry over. Empty: this launcher's own.</label>
+            <default></default>
+        </entry>
+        <entry name="showRecent" type="Bool">
+            <label>Show recently used apps and files under the pinned apps</label>
+            <default>true</default>
+        </entry>
+        <entry name="pin" type="Bool">
+            <label>Keep the launcher open when another window is activated</label>
+            <default>false</default>
+        </entry>
+    </group>
+</kcfg>

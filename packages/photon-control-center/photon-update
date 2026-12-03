@@ -1,0 +1,238 @@
+#!/usr/bin/python3
+"""photon-update: what Photon's Updates page shows and does (D-24).
+
+  photon-update status [--json]   channel, waiting updates, last update, restart needed
+  photon-update check [--json]    the same, after refreshing the package lists (checkupdates)
+  photon-update install           install everything in a terminal window (pacman -Syu, then Flatpak)
+  photon-update channel NAME      switch channel (stable, testing, dev), then check
+  photon-update history [--json]  the last updates from pacman's log
+
+Reading needs no root: checkupdates syncs a private copy of the package
+lists. Installing and switching channel go through pkexec, in a visible
+terminal, so pacman's questions and output are never hidden.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PACMAN_LOG = Path("/var/log/pacman.log")
+PHOTON_REPOS = ("photon", "photon-testing", "photon-dev")
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "photon" / "updates.json"
+
+
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+def out(*cmd, timeout=120):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return -1, ""
+
+
+def channel():
+    code, text = out("photon-channel", "get", timeout=10)
+    return text.strip() if code == 0 and text.strip() else "none"
+
+
+def channels():
+    try:
+        for line in Path("/usr/share/photon/channels.conf").read_text().splitlines():
+            m = re.match(r'^CHANNELS="([^"]*)"', line)
+            if m:
+                return m.group(1).split()
+    except OSError:
+        pass
+    return ["stable", "testing", "dev"]
+
+
+def photon_names():
+    code, text = out("pacman", "-Slq", *PHOTON_REPOS, timeout=20)
+    return set(text.split()) if text else set()
+
+
+def pending(refresh):
+    """[{name, from, to, photon}] from checkupdates (refresh) or the cache."""
+    if not refresh and CACHE.exists():
+        try:
+            data = json.loads(CACHE.read_text())
+            return data["packages"], data["checked"], data.get("error", "")
+        except (OSError, ValueError, KeyError):
+            pass
+    pkgs, error = [], ""
+    if not have("checkupdates"):
+        error = "checkupdates is not installed (pacman-contrib)"
+    else:
+        code, text = out("checkupdates", "--nocolor", timeout=300)
+        # 0: updates, 2: none, other: failure (offline, a mirror down)
+        if code not in (0, 2):
+            error = "could not reach the package servers"
+        mine = photon_names()
+        for line in text.splitlines():
+            m = re.match(r"^(\S+)\s+(\S+)\s+->\s+(\S+)", line)
+            if m:
+                pkgs.append({"name": m.group(1), "from": m.group(2), "to": m.group(3),
+                             "photon": m.group(1) in mine})
+    checked = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    if not error:
+        try:
+            CACHE.parent.mkdir(parents=True, exist_ok=True)
+            CACHE.write_text(json.dumps({"packages": pkgs, "checked": checked}))
+        except OSError:
+            pass
+    return pkgs, checked, error
+
+
+def history(limit=10):
+    """Last pacman transactions: [{at, upgraded, installed, removed, full}]."""
+    runs, cur = [], None
+    try:
+        lines = PACMAN_LOG.read_text(errors="replace").splitlines()[-20000:]
+    except OSError:
+        return []
+    for line in lines:
+        m = re.match(r"^\[([^\]]+)\] \[ALPM\] (transaction started|transaction completed|upgraded|installed|removed) ?(\S*)", line)
+        if m:
+            when, what, name = m.groups()
+            if what == "transaction started":
+                cur = {"at": when, "upgraded": 0, "installed": 0, "removed": 0, "full": False, "packages": []}
+            elif what == "transaction completed" and cur:
+                runs.append(cur)
+                cur = None
+            elif cur:
+                cur[what] += 1
+                if len(cur["packages"]) < 40:
+                    cur["packages"].append(name)
+        elif "starting full system upgrade" in line and cur is None:
+            # the next transaction is a full upgrade
+            runs.append({"marker": True})
+    out_runs, full_next = [], False
+    for r in runs:
+        if r.get("marker"):
+            full_next = True
+            continue
+        r["full"] = full_next
+        full_next = False
+        out_runs.append(r)
+    return out_runs[-limit:][::-1]
+
+
+def reboot_needed():
+    # The running kernel's modules are gone once a newer kernel is installed.
+    return not Path("/usr/lib/modules", os.uname().release).is_dir()
+
+
+def flatpak_updates():
+    if not have("flatpak"):
+        return None
+    code, text = out("flatpak", "remote-ls", "--updates", "--columns=application", timeout=60)
+    return len([l for l in text.splitlines() if l.strip()]) if code == 0 else None
+
+
+def status(refresh, with_flatpak=False):
+    pkgs, checked, error = pending(refresh)
+    last_full = next((h["at"] for h in history(50) if h["full"]), "")
+    data = {
+        "channel": channel(),
+        "channels": channels(),
+        "pending": {"total": len(pkgs), "photon": sum(1 for p in pkgs if p["photon"]), "packages": pkgs},
+        "checked": checked,
+        "error": error,
+        "lastUpdate": last_full,
+        "rebootNeeded": reboot_needed(),
+    }
+    if with_flatpak:
+        data["flatpak"] = flatpak_updates()
+    return data
+
+
+def print_status(data):
+    p = data["pending"]
+    print(f"channel:  {data['channel']}")
+    print(f"updates:  {p['total']} ({p['photon']} from Photon)" if p["total"] else "updates:  none")
+    for pkg in p["packages"][:50]:
+        print(f"  {pkg['name']} {pkg['from']} -> {pkg['to']}")
+    print(f"last full update: {data['lastUpdate'] or 'never'}")
+    if data["rebootNeeded"]:
+        print("restart needed: a new kernel is installed")
+    if data["error"]:
+        print(f"note: {data['error']}")
+
+
+def terminal(script, title):
+    """Run a shell script in a terminal the user can watch and answer."""
+    if have("konsole"):
+        cmd = ["konsole", "--hold", "-p", f"tabtitle={title}", "-e", "bash", "-c", script]
+    else:
+        cmd = ["bash", "-c", script]
+    return subprocess.call(cmd)
+
+
+def install():
+    steps = ["echo '// Photon updates'; echo",
+             "pkexec pacman -Syu",
+             "s=$?"]
+    if have("flatpak"):
+        steps += ["echo; echo '// Flatpak apps'", "flatpak update -y --noninteractive"]
+    steps += ["echo", "if [ $s -eq 0 ]; then echo 'Done. You can close this window.'; else echo 'pacman did not finish (code '$s').'; fi",
+              f"rm -f '{CACHE}'"]
+    return terminal("; ".join(steps), "Photon updates")
+
+
+def set_channel(name):
+    if name not in channels():
+        sys.exit(f"photon-update: unknown channel '{name}' (one of: {', '.join(channels())})")
+    code = subprocess.call(["pkexec", "photon-channel", "set", name])
+    if code != 0:
+        sys.exit(code)
+    try:
+        CACHE.unlink()
+    except OSError:
+        pass
+    print(f"Channel is now {name}. Checking for updates...")
+    print_status(status(True))
+    return 0
+
+
+def main(argv):
+    cmd = argv[0] if argv else "status"
+    as_json = "--json" in argv
+    if cmd in ("status", "check"):
+        data = status(cmd == "check", "--flatpak" in argv)
+        if as_json:
+            print(json.dumps(data))
+        else:
+            print_status(data)
+        return 0
+    if cmd == "install":
+        return install()
+    if cmd == "channel":
+        if len(argv) < 2:
+            print(channel())
+            return 0
+        return set_channel(argv[1])
+    if cmd == "history":
+        h = history(20)
+        if as_json:
+            print(json.dumps(h))
+        else:
+            for r in h:
+                kind = "full update" if r["full"] else "change"
+                print(f"{r['at']}  {kind}: {r['upgraded']} upgraded, {r['installed']} installed, {r['removed']} removed")
+        return 0
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -9,7 +9,7 @@ The distro is Photon Orchestrator, with the package and repo prefix `photon` (D-
 | App | What it is | Stack | Linux release artifact today | Package | In default install |
 |---|---|---|---|---|---|
 | Nightgrid | Homelab command center over SSH | Tauri 2, Rust, Svelte 5, Go sidecar | `.deb`, `.rpm`, AppImage on GitHub Releases | `nightgrid-bin` | Yes |
-| Lightcone | "Your home cinema app" | None yet | None. The repo holds only a README and LICENSE | None yet | No |
+| Lightcone | Controller-first media hub (local, Jellyfin, Plex) | Godot 4.7.2 (.NET 8), embedded libmpv | `Lightcone-linux-x86_64.tar.gz` + `SHA256SUMS` (test builds so far) | `lightcone-bin` | Yes |
 | Luma Modman | Controller-first mod manager | Godot 4.7.2 (.NET 8) | `Luma-linux-x86_64.tar.gz` + `SHA256SUMS` | `luma-modman-bin` | Yes (gaming) |
 | Scanline | Controller-first emulator frontend | Godot 4 (.NET), C++ Vulkan layer | `Scanline-linux-x86_64.tar.gz` + `SHA256SUMS` | `scanline-bin` | Yes (gaming) |
 | Savefile (repo `Cnema`) | Game clip recorder and library | Avalonia 11, .NET 8, libVLC, ffmpeg | `Savefile-v<ver>-linux-x64.tar.gz` on `Cnema-releases` | `savefile-bin` | Yes, with interim capture through `gpu-screen-recorder` (D-16) |
@@ -19,8 +19,8 @@ All six repos are public and MIT licensed, so CI needs no access token to fetch 
 
 Three findings change the brief's assumptions and need Roben's input:
 
-1. **Lightcone is empty.** There is nothing to analyze or package. The brief's Lightcone items (MIME defaults, Game Mode shortcut) are parked until it has code.
-2. **Cnema is not a media player.** It is Savefile, a clip recorder. It should not become the default video handler. Its Linux screen capture uses ffmpeg `x11grab`, which does not capture a Plasma Wayland session.
+1. **Lightcone** had no code at the first read. Its source landed later the same day and is analyzed below: it is the media player, so the brief's Lightcone items apply to it.
+2. **Cnema is not a media player.** It is Savefile, a clip recorder. It should not become the default video handler. Its Linux screen capture uses ffmpeg `x11grab`, which does not capture a Plasma Wayland session. A fix is in progress app-side (see `upstream-requests/savefile.md`).
 3. **Every app updates itself in place.** A file owned by pacman must not be rewritten by the app. Each app needs a way to turn its updater off when it is installed from a package. Until then the packages work, but the in-app updater has to be neutralized in the package or by a default setting.
 
 ## Cross-cutting rules
@@ -72,9 +72,25 @@ Three findings change the brief's assumptions and need Roben's input:
 
 ## Lightcone
 
-The repo contains only `README.md` ("Your home cinema app.") and an MIT `LICENSE`, committed 2026-11-26. No code, no releases.
+Re-read on 2026-11-29 after the source landed on `main` (0.12, test builds).
 
-**Integration.** None possible yet. Reserved: package name `lightcone-bin`, and the brief's plan (default handler for video MIME types if it turns out to be a player or client, non-Steam shortcut for Game Mode). Until then the default video player is a stock one chosen in `photon-desktop` (proposal: Haruna or mpv, decided at M2). No package directory is scaffolded for it.
+**What it is.** A controller-first media hub: movies, shows and music from local folders and from Jellyfin or Plex, played through an embedded libmpv. Controller mode for Game Mode and TVs, desktop mode elsewhere, picked automatically. The repo also holds Lightcone Server (a headless Jellyfin plus companion, installed with Docker on a separate Ubuntu or Debian machine), and TV clients for Samsung Tizen and Android TV. Only the native app concerns the distro.
+
+**Stack.** Godot 4.7.2 .NET 8, the same foundation as Luma Modman: `Lightcone.App` (Godot), `Lightcone.Core`, `Lightcone.Host`, `Lightcone.Playback` (libmpv binding through mpv's render API, drawn into a Godot texture on an EGL context), and a CLI `lightcone`.
+
+**Build and release.** `ci.yml` builds the native app. Stable releases are tagged `v<version>` and test builds `v<version>-test.<run>` (pre-releases). `tools/release/package.sh` produces `Lightcone-linux-x86_64.tar.gz` (a `Lightcone/` folder with `Lightcone.x86_64`, `lightcone`, `steam-art/`, `install.sh`) and `SHA256SUMS`. `install.sh` installs to `~/Applications/Lightcone`, writes a desktop entry and adds a Steam shortcut. Updates install in-app with one-step rollback. Server and TV releases use other tags, which the package must ignore.
+
+**Runtime dependencies.** .NET and libmpv are bundled (an LGPL build: mpv with `-Dgpl=false`, FFmpeg LGPL v3, libplacebo; notices in `tools/libmpv/NOTICE.txt`). A different libmpv can be selected with `LIGHTCONE_LIBMPV=<path>`. Needs GL/EGL drivers, and VA-API drivers for hardware decoding on AMD and Intel.
+
+**Integration.**
+
+- Package `lightcone-bin`: tree in `/opt/lightcone/`, `/usr/bin/lightcone` launcher, desktop entry, icon, AppStream metainfo. The package `license` lists MIT plus the LGPL components, and ships `NOTICE.txt`. Pin a specific `v*` tag and checksum. Until a stable `v*` release exists, the package tracks a named test build and lives in the testing channel only.
+- **Default media handler.** It is a player, so the brief's plan applies: register it for video and audio MIME types. Blocker: no way was found to hand it a file or URL on the command line (`--open=` only opens a settings screen). Upstream request: `lightcone <file-or-URL>` plays it, in a running instance if there is one. Until then a stock player (proposal: Haruna or mpv) stays the default handler and Lightcone is the library and couch app.
+- **Game Mode.** `lightcone steam-add` adds the Steam shortcut with artwork. Run it from the first-login migration, as for Luma and Scanline. Controller mode is selected automatically in Game Mode.
+- **NVIDIA hardware decoding.** The hwdec policy asks for VA-API first, and the bundled libmpv is built with automatic features off, with no NVDEC or CUDA option visible in `tools/libmpv/build.sh`. On the NVIDIA desktop this likely means CPU decoding. Two options, to test at M8 with `Lightcone --bench`: point the launcher at Arch's own libmpv (`LIGHTCONE_LIBMPV=/usr/lib/libmpv.so.2`, package `mpv`, which supports NVDEC), or request NVDEC in the bundled build. The first needs no app change but swaps an LGPL-only build for Arch's GPL build, which is fine for a system package.
+- **Pinned** next to Nightgrid in the panel, and present in the default Steam library through the shortcut.
+- **Updater.** Same packaged-install switch as the other apps.
+- **Lightcone Server** is not installed on the desktop. It targets a separate server and manages Docker itself. Nightgrid is the tool for looking after that machine.
 
 ## Luma Modman
 
@@ -136,6 +152,20 @@ The repo contains only `README.md` ("Your home cinema app.") and an MIT `LICENSE
 **Stack and release.** Rust workspace, static musl binaries for five architectures, published as `nightgrid-node-<ver>-<arch>-linux` with a manifest, checksums and optional minisign signatures. Installation is `sudo ./nightgrid-node-… install`, which copies itself to `/usr/local/bin`, creates a system account with `systemd-sysusers`, writes `/etc/nightgrid-node/config.toml` and its units, and is normally driven by the Nightgrid app over SSH. It also upgrades itself with checksum verification and automatic rollback.
 
 **Integration.** Recommendation: **do not package it and do not install it by default.** It is meant for servers, the desktop is the machine running the app, and its self-install and self-upgrade model would conflict with pacman ownership. If Roben wants this desktop monitored from another device, Nightgrid can install the node here over SSH exactly as on any other host, into `/usr/local/bin`, which is outside pacman's tree. The firewall and sshd defaults in `photon-settings` should not block that.
+
+## State at M5 (2026-11-29)
+
+Checked against the release artifacts themselves, downloaded and unpacked.
+
+| Package | Version | Installed by | Notes |
+|---|---|---|---|
+| `nightgrid-bin` | 1.27.1 | `photon-desktop` | From the `.deb`: `/usr/bin/nightgrid`, `nightgrid-tailnet`, `Nightgrid.desktop`, icons. `ldd` shows no OpenSSL; depends are WebKitGTK 4.1, GTK 3, libayatana-appindicator, D-Bus. No updater switch upstream yet |
+| `lightcone-bin` | 0.12.0-test.83 | `photon-desktop` | `/opt/lightcone`, launchers `lightcone` (CLI) and `lightcone-app`. Tracks a test build: there is no stable release. No updater switch and no file argument upstream yet |
+| `savefile-bin` | 0.54.0 | `photon-desktop` | `/opt/savefile`. The release ships its own launcher, desktop entry, icon and AppStream file, reads `/usr/share/savefile/packaged`, and records through `gpu-screen-recorder` on Wayland |
+| `luma-modman-bin` | 0.25.2 | Nothing yet (M7, `photon-gaming`) | `/opt/luma`, launchers `luma` (CLI, the path Steam launch options use) and `luma-modman`, `nxm` link handler |
+| `scanline-bin` | 0.13.3 | Nothing yet (M7, `photon-gaming`) | `/opt/scanline`, Vulkan layers kept private, lsfg-vk licence and source pointer shipped |
+
+Not verified yet: that each app starts on the installed system (needs a look at a screen), and Savefile recording on real hardware.
 
 ## Follow-ups for M5
 

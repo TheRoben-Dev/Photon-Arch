@@ -1,0 +1,15 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+  <qresource prefix="/welcome">
+    <file>qml/Main.qml</file>
+    <file>qml/Step.qml</file>
+    <file>qml/Missing.qml</file>
+    <file>qml/StepHello.qml</file>
+    <file>qml/StepSteam.qml</file>
+    <file>qml/StepMusic.qml</file>
+    <file>qml/StepPeripherals.qml</file>
+    <file>qml/StepRemote.qml</file>
+    <file>qml/StepComputer.qml</file>
+    <file>qml/StepDone.qml</file>
+  </qresource>
+</RCC>

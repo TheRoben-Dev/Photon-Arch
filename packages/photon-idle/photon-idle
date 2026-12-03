@@ -1,0 +1,233 @@
+#!/usr/bin/bash
+# Idle Node and Wake-on-LAN on Photon Orchestrator.
+#
+#   photon-idle on            enter Idle Node: desktop or Game Mode frozen, screen off,
+#                             power-saver profile; SSH and the network stay up
+#   photon-idle off           leave it (so does any key, mouse or controller button)
+#   photon-idle status        what is on (--json for programs)
+#   photon-idle wol on|off    Wake-on-LAN on wired networks (default: on)
+#   photon-idle auto          Idle Node by itself when the computer is unused: what is set,
+#                             and what holds it back right now (--json for programs)
+#   photon-idle auto on|off   switch that on or off (default: off)
+#   photon-idle auto set KEY VALUE
+#                             minutes 1..1440 | schedule on|off | from HH:MM | to HH:MM |
+#                             audio, games, network, busy, ssh on|off | network_kbps N
+#   photon-idle sleep         suspend now (wake: power button, keyboard, or a magic packet)
+#   photon-idle measure [s]   average CPU and graphics card power over s seconds (default 10)
+#   photon-idle diagnose [s]  what keeps the processor busy: settings, sleep states, busiest
+#                             programs and interrupts over s seconds (default 10)
+set -u
+run=/run/photon-idle
+wol_default=/usr/lib/NetworkManager/conf.d/50-photon-wol.conf
+wol_override=/etc/NetworkManager/conf.d/50-photon-wol.conf
+die() { printf 'photon-idle: %s\n' "$*" >&2; exit 1; }
+
+# Changing things needs root: without a password for whoever sits at the
+# computer (polkit), with sudo from anywhere else.
+as_root() {
+  [[ $EUID -eq 0 ]] && return 0
+  if [[ -n ${XDG_SESSION_ID:-} && $(loginctl show-session "$XDG_SESSION_ID" -p Remote --value 2>/dev/null) == no ]]; then
+    exec pkexec /usr/bin/photon-idle "$@"
+  fi
+  exec sudo /usr/bin/photon-idle "$@"
+}
+
+active() { systemctl -q is-active photon-idle.service 2>/dev/null; }
+wol_setting() {
+  local f=$wol_default v
+  [[ -e $wol_override ]] && f=$wol_override
+  v=$(sed -n 's/^ethernet\.wake-on-lan=//p' "$f" 2>/dev/null | tail -n1)
+  [[ $v == 64 ]] && echo on || echo off
+}
+wired() { # "<interface> <mac> <enabled|disabled|unknown>" per line
+  local d n
+  for d in /sys/class/net/*; do
+    n=${d##*/}
+    [[ -e $d/device && ! -d $d/wireless && $(cat "$d/type" 2>/dev/null) == 1 ]] || continue
+    echo "$n $(cat "$d/address" 2>/dev/null) $(cat "$d/device/power/wakeup" 2>/dev/null || echo unknown)"
+  done
+}
+json_str() { local s=${1//\\/\\\\}; printf '"%s"' "${s//\"/\\\"}"; }
+
+case ${1:-status} in
+  on)
+    as_root "$@"
+    active && { echo "Idle Node is already on."; exit 0; }
+    # Not waited for: when this is run from the desktop, this very shell is
+    # about to be frozen with it.
+    systemctl start --no-block photon-idle.service || die "could not start Idle Node"
+    echo "Idle Node is starting. Any key, mouse button or controller button brings the computer back; so does 'photon-idle off'." ;;
+  off)
+    as_root "$@"
+    systemctl stop photon-idle.service || die "could not stop Idle Node (systemctl status photon-idle)"
+    echo "Idle Node is off." ;;
+  status)
+    if [[ ${2:-} == --json ]]; then
+      printf '{"active":%s,"since":%s,"profile":%s,"wol":{"setting":%s,"interfaces":[' \
+        "$(active && echo true || echo false)" \
+        "$(json_str "$(cat "$run/since" 2>/dev/null)")" \
+        "$(json_str "$(powerprofilesctl get 2>/dev/null)")" \
+        "$(json_str "$(wol_setting)")"
+      sep=
+      while read -r n mac w; do
+        [[ -n $n ]] || continue
+        printf '%s{"name":%s,"mac":%s,"wakeup":%s}' "$sep" "$(json_str "$n")" "$(json_str "$mac")" "$(json_str "$w")"; sep=,
+      done < <(wired)
+      printf ']}}\n'
+    else
+      if active; then echo "idle node: on since $(cat "$run/since" 2>/dev/null)"; else echo "idle node: off"; fi
+      echo "profile:   $(powerprofilesctl get 2>/dev/null || echo unknown)"
+      echo "wake-on-lan: $(wol_setting)"
+      while read -r n mac w; do [[ -n $n ]] && echo "  $n  $mac  wake-up $w"; done < <(wired)
+    fi ;;
+  wol)
+    case ${2:-status} in
+      on|off)
+        as_root "$@"
+        if [[ $2 == on ]]; then rm -f "$wol_override"
+        else
+          mkdir -p "$(dirname "$wol_override")"
+          printf '%s\n' '# Written by "photon-idle wol off". Remove this file, or run "photon-idle wol on", to turn Wake-on-LAN back on.' \
+            '[connection-photon-wol]' 'match-device=type:ethernet' 'ethernet.wake-on-lan=0' > "$wol_override"
+        fi
+        nmcli general reload conf >/dev/null 2>&1 || true
+        echo "Wake-on-LAN is $2 for wired networks. It applies the next time the network connects (or after a restart)." ;;
+      status|--get) wol_setting ;;
+      *) die "usage: photon-idle wol on|off" ;;
+    esac ;;
+  auto)
+    conf=/etc/photon/idle-auto.conf
+    declare -A cur=([minutes]=30 [schedule]=off [from]=23:00 [to]=07:00 [audio]=on [games]=on [network]=on
+                    [network_kbps]=250 [busy]=on [ssh]=off)
+    order=(minutes schedule from to audio games network network_kbps busy ssh)
+    if [[ -r $conf ]]; then
+      while IFS='=' read -r k v; do
+        k=${k//[[:space:]]/}; v=${v//[[:space:]]/}
+        [[ -n $k && $k != \#* && -n ${cur[$k]+x} ]] && cur[$k]=$v
+      done < "$conf"
+    fi
+    write_conf() {
+      mkdir -p "${conf%/*}"
+      { echo '# Idle Node by itself (photon-idle auto). Written by "photon-idle auto set"; see photon-idle --help.'
+        for k in "${order[@]}"; do echo "$k=${cur[$k]}"; done; } > "$conf.new" && mv "$conf.new" "$conf"
+    }
+    enabled() { systemctl -q is-enabled photon-idle-auto.service 2>/dev/null; }
+    case ${2:-status} in
+      on)
+        as_root "$@"
+        [[ -e $conf ]] || write_conf
+        systemctl enable --now photon-idle-auto.service >/dev/null 2>&1 || die "could not switch it on (systemctl status photon-idle-auto)"
+        echo "Idle Node now starts by itself after ${cur[minutes]} minutes without use, unless something is running that it would interrupt." ;;
+      off)
+        as_root "$@"
+        systemctl disable --now photon-idle-auto.service >/dev/null 2>&1 || die "could not switch it off"
+        echo "Idle Node no longer starts by itself." ;;
+      set)
+        k=${3:-}; v=${4:-}
+        case $k in
+          minutes) [[ $v =~ ^[0-9]+$ ]] && (( v >= 1 && v <= 1440 )) || die "minutes: a number from 1 to 1440" ;;
+          network_kbps) [[ $v =~ ^[0-9]+$ ]] && (( v >= 10 && v <= 1000000 )) || die "network_kbps: a number from 10 to 1000000" ;;
+          from|to) [[ $v =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die "$k: a time such as 23:00" ;;
+          schedule|audio|games|network|busy|ssh) [[ $v == on || $v == off ]] || die "$k: on or off" ;;
+          *) die "usage: photon-idle auto set minutes|schedule|from|to|audio|games|network|network_kbps|busy|ssh VALUE" ;;
+        esac
+        as_root "$@"
+        cur[$k]=$v; write_conf
+        echo "$k is $v." ;;
+      status|--json)
+        state=$(cat /run/photon-idle-auto/state.json 2>/dev/null)
+        if [[ ${2:-} == --json || ${3:-} == --json ]]; then
+          b() { [[ ${cur[$1]} == on ]] && echo true || echo false; }
+          printf '{"enabled":%s,"running":%s,"minutes":%d,"schedule":%s,"from":%s,"to":%s,"audio":%s,"games":%s,"network":%s,"network_kbps":%d,"busy":%s,"ssh":%s,"state":%s}\n' \
+            "$(enabled && echo true || echo false)" \
+            "$(systemctl -q is-active photon-idle-auto.service 2>/dev/null && echo true || echo false)" \
+            "${cur[minutes]}" "$(b schedule)" "$(json_str "${cur[from]}")" "$(json_str "${cur[to]}")" \
+            "$(b audio)" "$(b games)" "$(b network)" "${cur[network_kbps]}" "$(b busy)" "$(b ssh)" "${state:-null}"
+        else
+          echo "by itself: $(enabled && echo on || echo off), after ${cur[minutes]} minutes without use"
+          [[ ${cur[schedule]} == on ]] && echo "only between ${cur[from]} and ${cur[to]}"
+          hold=; for k in audio games network busy ssh; do [[ ${cur[$k]} == on ]] && hold+="$k "; done
+          echo "held back by: ${hold:-nothing }(always: package updates, programs that ask the system to stay awake)"
+          [[ -n $state ]] && echo "now: $state"
+        fi ;;
+      *) die "usage: photon-idle auto [on|off|set KEY VALUE|--json]" ;;
+    esac ;;
+  sleep)
+    systemctl suspend || die "could not suspend" ;;
+  measure)
+    as_root "$@"
+    secs=${2:-10}; [[ $secs =~ ^[0-9]+$ ]] && (( secs >= 2 && secs <= 600 )) || die "usage: photon-idle measure [seconds, 2 to 600]"
+    declare -A e0
+    for z in /sys/class/powercap/*-rapl:[0-9]; do [[ -r $z/energy_uj ]] && e0[$z]=$(<"$z/energy_uj"); done
+    gpu=0; n=0
+    for _ in $(seq "$secs"); do
+      if command -v nvidia-smi >/dev/null && p=$(nvidia-smi --query-gpu=power.draw --format=csv,noheader,nounits 2>/dev/null | head -n1) && [[ $p =~ ^[0-9.]+$ ]]; then
+        gpu=$(awk -v a="$gpu" -v b="$p" 'BEGIN{print a+b}'); n=$((n + 1))
+      fi
+      sleep 1
+    done
+    echo "Average over $secs s$(active && echo ' (Idle Node on)'):"
+    for z in "${!e0[@]}"; do
+      e1=$(<"$z/energy_uj"); max=$(cat "$z/max_energy_range_uj" 2>/dev/null || echo 0)
+      awk -v a="${e0[$z]}" -v b="$e1" -v m="$max" -v s="$secs" -v name="$(cat "$z/name" 2>/dev/null)" \
+        'BEGIN{d=b-a; if(d<0)d+=m; printf "  CPU (%s): %.1f W\n", name, d/1e6/s}'
+    done
+    (( ${#e0[@]} )) || echo "  CPU: no power counter available on this processor"
+    if (( n > 0 )); then awk -v g="$gpu" -v n="$n" 'BEGIN{printf "  Graphics card: %.1f W\n", g/n}'
+    else echo "  Graphics card: no reading (nvidia-smi not available)"; fi
+    echo "  Mainboard, memory, drives, fans and power supply losses are not included: the whole computer needs a meter at the wall socket." ;;
+  diagnose)
+    as_root "$@"
+    secs=${2:-10}; [[ $secs =~ ^[0-9]+$ ]] && (( secs >= 2 && secs <= 120 )) || die "usage: photon-idle diagnose [seconds, 2 to 120]"
+    c0=/sys/devices/system/cpu/cpu0/cpufreq
+    echo "Idle Node: $(active && echo "on since $(cat "$run/since" 2>/dev/null)" || echo off)"
+    if [[ -r $run/units ]]; then
+      while read -r u; do [[ -n $u ]] && echo "  $u: $(systemctl show "$u" -p FreezerState --value 2>/dev/null)"; done < "$run/units"
+    fi
+    echo "Processor: $(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1), $(nproc) threads"
+    echo "  driver $(cat $c0/scaling_driver 2>/dev/null || echo ?)$( [[ -r /sys/devices/system/cpu/amd_pstate/status ]] && echo " ($(cat /sys/devices/system/cpu/amd_pstate/status))" ), governor $(cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null | sort -u | tr '\n' ' ')"
+    echo "  energy preference: $(cat /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference 2>/dev/null | sort | uniq -c | awk '{printf "%s x%s  ", $2, $1}')"
+    echo "  profile: $(powerprofilesctl get 2>/dev/null || echo unknown); platform profile: $(cat /sys/firmware/acpi/platform_profile 2>/dev/null || echo none); boost: $(cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null || echo ?)"
+    echo "  deepest sleep state offered: $(cat "$(ls -d /sys/devices/system/cpu/cpu0/cpuidle/state* 2>/dev/null | sort -V | tail -n1)/name" 2>/dev/null || echo none); PCIe link saving: $(cat /sys/module/pcie_aspm/parameters/policy 2>/dev/null || echo ?)"
+    usb_on=$(grep -lx on /sys/bus/usb/devices/*/power/control 2>/dev/null | wc -l); usb_all=$(ls /sys/bus/usb/devices/*/power/control 2>/dev/null | wc -l)
+    echo "  USB devices kept awake: $usb_on of $usb_all"
+    snap() { # "<pid> <ticks> <name>" per process; C-state times; interrupt counts
+      for f in /proc/[0-9]*/stat; do
+        { read -r line < "$f"; } 2>/dev/null || continue
+        pid=${line%% *}; name=${line#*(}; name=${name%)*}; rest=${line##*) }
+        set -- $rest; echo "P $pid $(( ${12} + ${13} )) $name"
+      done
+      for d in /sys/devices/system/cpu/cpu[0-9]*/cpuidle/state*; do
+        [[ -r $d/time ]] && echo "C $(<"$d/name") $(<"$d/time")"
+      done
+      awk 'NR > 1 { n = 0; for (i = 2; i <= NF && $i ~ /^[0-9]+$/; i++) n += $i; label = ""; for (; i <= NF; i++) label = label " " $i; print "I " $1 label "\t" n }' /proc/interrupts
+    }
+    declare -A e0
+    for z in /sys/class/powercap/*-rapl:[0-9]; do [[ -r $z/energy_uj ]] && e0[$z]=$(<"$z/energy_uj"); done
+    a=$(snap); sleep "$secs"; b=$(snap)
+    echo "Over $secs s:"
+    for z in "${!e0[@]}"; do
+      awk -v a="${e0[$z]}" -v b="$(<"$z/energy_uj")" -v m="$(cat "$z/max_energy_range_uj" 2>/dev/null || echo 0)" -v s="$secs" \
+        'BEGIN { d = b - a; if (d < 0) d += m; printf "  processor package: %.1f W\n", d / 1e6 / s }'
+    done
+    command -v nvidia-smi >/dev/null && echo "  graphics card: $(nvidia-smi --query-gpu=power.draw,utilization.gpu --format=csv,noheader 2>/dev/null | head -n1)"
+    tck=$(getconf CLK_TCK)
+    echo "  time in sleep states (all threads together):"
+    { echo "$a"; echo ---; echo "$b"; } | awk -v s="$secs" -v n="$(nproc)" '
+      $0 == "---" { second = 1; next }
+      $1 == "C" { if (second) d[$2] += $3; else d[$2] -= $3 }
+      END { for (k in d) printf "    %-10s %5.1f %%\n", k, d[k] / 1e6 / s / n * 100 }' | sort -k2 -nr
+    echo "  busiest programs (100 % = one thread):"
+    { echo "$a"; echo ---; echo "$b"; } | awk -v s="$secs" -v tck="$tck" '
+      $0 == "---" { second = 1; next }
+      $1 == "P" { name = $4; for (i = 5; i <= NF; i++) name = name " " $i
+                  if (second) { if ($2 in t) u[$2 " " name] = ($3 - t[$2]) } else t[$2] = $3 }
+      END { for (k in u) if (u[k] > 0) printf "    %6.2f %%  %s\n", u[k] / tck / s * 100, k }' | sort -nr | head -n 10
+    echo "  most frequent interrupts (per second):"
+    { echo "$a"; echo ---; echo "$b"; } | awk -F'\t' -v s="$secs" '
+      $0 == "---" { second = 1; next }
+      /^I / { if (second) d[$1] += $2; else d[$1] -= $2 }
+      END { for (k in d) if (d[k] > 0) printf "    %8.0f  %s\n", d[k] / s, substr(k, 3) }' | sort -nr | head -n 8 ;;
+  -h|--help|help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (try --help)" ;;
+esac

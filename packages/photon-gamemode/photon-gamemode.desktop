@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+GenericName=Return to Game Mode
+Comment=Leave the desktop and start the full-screen Steam session
+Exec=photon-gamemode switch game
+Icon=org.photon.GameMode
+Terminal=false
+StartupNotify=false
+Categories=Game;
+Keywords=steam;gamescope;big picture;console;
+Actions=BootGame;BootDesktop;
+
+[Desktop Action BootGame]
+Name=Start in Game Mode at every boot
+Exec=photon-gamemode boot game
+
+[Desktop Action BootDesktop]
+Name=Start in the desktop at every boot
+Exec=photon-gamemode boot desktop

@@ -4,22 +4,24 @@ name: Build and verify
 # from a clean Arch container that the repository installs, switches channel,
 # upgrades and runs migrations.
 #
-# Nothing is published from main for now. main still holds the first
-# milestone's packages, while the dev channel is published from the work
-# branch (claude/project-thread-sbgrva) by that branch's copy of this file.
-# A push or the nightly run here used to overwrite dev and testing with those
-# old packages (Roben, 2026-12-02: go ahead and stop that). The publish job
-# below is switched off and the nightly schedule is gone; both come back with
-# the current workflow when the work branch is merged.
+# Publishing happens only with the real signing key (secret
+# PHOTON_GPG_PRIVATE_KEY), and only:
+#   - push to main            -> dev
+#   - push to the work branch -> dev (Roben, 2026-11-30: test installs follow
+#     dev and get fixes as updates before a merge; remove when PR #1 merges)
+#   - nightly schedule (main) -> testing
+#   - manual run on main      -> the channel picked (dev or testing)
 # Stable is never published here; see promote.yml.
 
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       publish:
-        description: Channel to publish to (main branch only)
+        description: Channel to publish to (main; dev also from the publishing branch, as updates.yml does)
         type: choice
         default: none
         options: [none, dev, testing]
@@ -27,9 +29,11 @@ on:
 permissions:
   contents: read
 
+# A newer run waits for the one in progress instead of cancelling it: the ISO
+# boot test is the slow part and its result is worth keeping.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -77,6 +81,13 @@ jobs:
           ver=$(photon_pkgver)
           echo "pkgver=$ver" >> "$GITHUB_OUTPUT"
           ci/build-packages.sh out/pkgs
+      - name: Cache vendored AUR and app package builds
+        uses: actions/cache@v4
+        with:
+          path: out/vendored-cache
+          key: vendored-${{ hashFiles('packages/aur-vendored/**', 'packages/*-bin/**') }}
+      - name: Build vendored AUR and app packages
+        run: ci/build-vendored.sh out/vendored-cache out/pkgs
       - name: Build the next version for the upgrade test
         run: |
           . ci/lib.sh
@@ -111,14 +122,170 @@ jobs:
       - name: Install, switch channel, upgrade, migrate
         run: bash ci/verify-repo.sh upgrade "file://$PWD/out/site"
 
+  iso:
+    name: Live ISO, build, boot and install
+    needs: [build, verify]
+    # Branch pushes are covered by their pull request run; main always builds.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: repos
+          path: out
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+      - name: Build the ISO (privileged Arch container)
+        run: |
+          docker run --rm --privileged -v "$PWD:/src" -w /src \
+            -e PHOTON_PKGVER="${{ needs.build.outputs.pkgver }}" \
+            archlinux:base-devel bash -c '
+              set -euo pipefail
+              pacman -Syu --noconfirm --needed archiso sbsigntools systemd-ukify openssl libarchive >/dev/null
+              ci/build-iso.sh out/publish/stable out/iso'
+          sudo chown -R "$USER" out/iso
+          {
+            echo "### Live ISO"
+            echo '```'
+            ls -lh out/iso | tail -n +2
+            cat out/iso/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Boot it headless
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf socat >/dev/null
+          echo "KVM device: $(ls -l /dev/kvm 2>&1)"
+          rc=0
+          sudo bash ci/smoke-iso.sh out/iso/photon-orchestrator-*.iso out/smoke || rc=$?
+          sudo chown -R "$USER" out/smoke
+          {
+            echo "### Headless boot"
+            echo '```'
+            cat out/smoke/result.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: Boot it with Secure Boot on (reported, not enforced)
+        run: |
+          rc=0
+          sudo apt-get install -y -qq python3-pip >/dev/null
+          sudo pip install --quiet --break-system-packages virt-firmware || true
+          if [ -f out/iso/PHOTON-MOK.cer ]; then
+            sudo SMOKE_SECUREBOOT="$PWD/out/iso/PHOTON-MOK.cer" bash ci/smoke-iso.sh out/iso/photon-orchestrator-*.iso out/smoke-sb || rc=$?
+            sudo chown -R "$USER" out/smoke-sb || true
+          else
+            mkdir -p out/smoke-sb; echo "result=skipped (the medium was built without shim)" > out/smoke-sb/result.txt
+          fi
+          {
+            echo "### Headless boot with Secure Boot on (exit $rc, not enforced)"
+            echo '```'
+            cat out/smoke-sb/result.txt 2>/dev/null || echo "no result"
+            tail -n 25 out/smoke-sb/serial-tail.txt 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install to a virtual disk and boot the result
+        run: |
+          rc=0
+          sudo bash ci/install-test.sh out/iso/photon-orchestrator-*.iso out/site out/install || rc=$?
+          sudo chown -R "$USER" out/install
+          {
+            echo "### Install test"
+            echo '```'
+            cat out/install/result.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: Upload the boot logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test
+          path: |
+            out/smoke
+            out/smoke-sb
+            out/install
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-iso
+          path: |
+            out/iso/*.iso
+            out/iso/SHA256SUMS
+            out/iso/pkglist.txt
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 7
+      # The artifacts above need a signed-in browser. For a review without one,
+      # the screenshots that show the theme are also printed into the log,
+      # scaled down and base64-encoded between PHOTON_SHOT markers.
+      - name: Screenshots for review
+        if: always()
+        run: |
+          for f in out/smoke/screen.png out/install/rollback-theme.png out/install/rollback-files.png out/install/rollback-launcher.png out/install/rollback-gtk.png out/install/rollback-icons.png out/install/rollback-curtain.png out/install/rollback-integrations.png out/install/splash.png out/install/boot.png; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f" .png)
+            if command -v convert >/dev/null; then
+              convert "$f" -resize '1280x1280>' -quality 86 "/tmp/$name.jpg" && f="/tmp/$name.jpg"
+            fi
+            echo "PHOTON_SHOT_BEGIN $name ${f##*.} $(stat -c %s "$f")"
+            base64 -w 120 "$f"
+            echo "PHOTON_SHOT_END $name"
+          done
+      - name: Boot result
+        if: always()
+        run: |
+          cat out/smoke/result.txt 2>/dev/null || echo "no boot result"
+          echo "--- install test"
+          cut -c1-300 out/install/result.txt 2>/dev/null || echo "no install result"
+          # The serial log is long. Print its end only when something failed.
+          if grep -qsx 'result=ok' out/smoke/result.txt && grep -qsx 'result=ok' out/install/result.txt; then
+            exit 0
+          fi
+          echo "--- end of the serial log"
+          if [ -f out/install/serial-tail.txt ]; then
+            tail -n 40 out/install/serial-tail.txt | cut -c1-200
+          else
+            tail -n 40 out/smoke/serial-tail.txt | cut -c1-200 2>/dev/null || true
+          fi
+
+  search:
+    name: Search model matches WordLlama
+    # photon-search reimplements WordLlama's tokenizer and pooling in numpy;
+    # this checks both against the real package, and runs the search tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Compare with wordllama and run the search tests
+        run: |
+          pip install --quiet 'wordllama==0.4.0.post1' numpy
+          wl=$(python -c 'import wordllama, os; print(os.path.dirname(wordllama.__file__))')
+          mkdir -p /tmp/model
+          ln -s "$wl/weights/l2_supercat_256.safetensors" /tmp/model/wordllama.safetensors
+          ln -s "$wl/tokenizers/l2_supercat_tokenizer_config.json" /tmp/model/tokenizer.json
+          python packages/photon-search/test_search.py /tmp/model --verbose
+
   publish:
     name: Publish
     needs: [build, verify]
-    # "false &&": switched off, see the top of this file.
     if: >-
-      false && needs.build.outputs.ephemeral == '0' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' ||
-       (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))
+      needs.build.outputs.ephemeral == '0' &&
+      ((github.ref == 'refs/heads/main' &&
+        (github.event_name == 'push' || github.event_name == 'schedule' ||
+         (github.event_name == 'workflow_dispatch' && inputs.publish != 'none'))) ||
+       (github.ref == 'refs/heads/claude/project-thread-sbgrva' &&
+        (github.event_name == 'push' ||
+         (github.event_name == 'workflow_dispatch' && inputs.publish == 'dev'))))
     runs-on: ubuntu-latest
     permissions:
       contents: write

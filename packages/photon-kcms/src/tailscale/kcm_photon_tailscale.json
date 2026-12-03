@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Tailscale",
+        "Description": "Your private network: reach this computer from your own devices anywhere, and reach them from here",
+        "Icon": "photon-tailscale",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "tailscale,vpn,tailnet,mesh,wireguard,exit node,magicdns,remote,devices",
+    "X-Photon-Section": "network",
+    "X-Photon-Order": 8
+}

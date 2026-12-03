@@ -1,0 +1,392 @@
+#!/usr/bin/bash
+# photon-install: install Photon Orchestrator to a disk. Run from the live
+# medium, as root.
+#
+#   photon-install                    ask the questions, then install
+#   photon-install --config <file>    unattended, settings from <file>
+#   photon-install --help
+#
+# THE CHOSEN DISK IS ERASED COMPLETELY. Dual boot and keeping existing
+# partitions are not supported by this installer.
+#
+# Config file: shell KEY=value lines.
+#   DISK=/dev/nvme0n1        required
+#   WIPE=yes                 required in unattended mode
+#   USERNAME=roben           required
+#   PASSWORD=...             or PASSWORD_HASH=<crypt(3) hash>
+#   HOSTNAME=photon
+#   AUTOLOGIN=no             yes: log USERNAME in at boot without a password
+#   GAMING=yes               no: leave out Steam, Game Mode and the gaming tools
+#   SPLASH=yes               no: show kernel messages instead of the boot splash
+#   NVIDIA=auto              yes or no: install the NVIDIA driver (photon-nvidia); auto looks at the graphics card
+#   TIMEZONE, XKB_LAYOUT, CONSOLE_KEYMAP, SYSTEM_LANG, FORMAT_LOCALE
+#                            default: /usr/share/photon/defaults/locale
+#   ESP_SIZE=4G              EFI system partition; it holds the kernels of
+#                            every bootable snapshot, so keep it large
+#   KERNELS="linux-zen linux-lts"
+#   EXTRA_PACKAGES="..."
+#   KERNEL_CMDLINE_EXTRA="..."
+#   REPO_BASE_URL=...        fetch the Photon repos from here instead of
+#                            from the installation medium (mirrors, CI)
+set -euo pipefail
+
+TARGET=/mnt/photon-target
+LOG=/var/log/photon-install.log
+DEFAULTS=/usr/share/photon/defaults
+ISO_REPO=/usr/share/photon/iso-repo
+
+die() { printf '\nphoton-install: %s\n' "$*" >&2; exit 1; }
+step() { printf '\n==> %s\n' "$*"; }
+
+usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "$0"; }
+
+config=
+case ${1:-} in
+  -h|--help) usage; exit 0 ;;
+  --config) config=${2:?--config needs a file} ;;
+  '') ;;
+  *) usage >&2; exit 2 ;;
+esac
+[[ $EUID -eq 0 ]] || die "run as root: sudo photon-install"
+
+# Defaults, then the distro's locale defaults, then the config file.
+DISK=; WIPE=no; USERNAME=; PASSWORD=; PASSWORD_HASH=; HOSTNAME=photon; AUTOLOGIN=no; GAMING=yes; NVIDIA=auto; SPLASH=yes
+XKB_LAYOUT=us; CONSOLE_KEYMAP=us; TIMEZONE=UTC; SYSTEM_LANG=en_US.UTF-8; FORMAT_LOCALE=
+ESP_SIZE=4G; KERNELS="linux-zen linux-lts"; EXTRA_PACKAGES=; KERNEL_CMDLINE_EXTRA=; REPO_BASE_URL=
+# shellcheck source=/dev/null
+[[ -r $DEFAULTS/locale ]] && . "$DEFAULTS/locale"
+if [[ -n $config ]]; then
+  [[ -r $config ]] || die "cannot read $config"
+  # shellcheck source=/dev/null
+  . "$config"
+fi
+
+# ---------------------------------------------------------------- questions
+
+list_disks() { lsblk -dnpo NAME,SIZE,MODEL,TRAN -e 7,11 | grep -v -e zram -e '/dev/loop' || true; }
+
+ask() { # ask <variable> <prompt> [default]
+  local reply
+  read -r -p "$2${3:+ [$3]}: " reply
+  printf -v "$1" '%s' "${reply:-${3:-}}"
+}
+
+if [[ -z $config ]]; then
+  echo "Photon Orchestrator installer"
+  echo
+  echo "The disk you choose is erased completely."
+  echo
+  echo "Disks:"
+  list_disks | sed 's/^/  /'
+  echo
+  ask DISK "Disk to install to (for example /dev/nvme0n1)"
+  ask HOSTNAME "Computer name" "$HOSTNAME"
+  ask USERNAME "User name (lower case)"
+  while :; do
+    read -r -s -p "Password for $USERNAME: " PASSWORD; echo
+    read -r -s -p "Again: " again; echo
+    [[ -n $PASSWORD && $PASSWORD == "$again" ]] && break
+    echo "Empty or not the same, try again."
+  done
+  ask AUTOLOGIN "Log in automatically at boot (yes/no)" "$AUTOLOGIN"
+  ask GAMING "Install Steam, Game Mode and the gaming tools (yes/no)" "$GAMING"
+  ask TIMEZONE "Time zone" "$TIMEZONE"
+  ask XKB_LAYOUT "Keyboard layout" "$XKB_LAYOUT"
+  ask CONSOLE_KEYMAP "Console keymap" "$CONSOLE_KEYMAP"
+fi
+
+# ------------------------------------------------------------------- checks
+
+[[ -d /sys/firmware/efi ]] || die "this system was not booted in UEFI mode; BIOS installs are not supported"
+[[ -n $DISK && -b $DISK ]] || die "'$DISK' is not a disk"
+[[ $(lsblk -dno TYPE "$DISK") == disk ]] || die "'$DISK' is not a whole disk"
+[[ $USERNAME =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "user name '$USERNAME' is not valid (lower case letters, digits, - and _)"
+[[ $USERNAME != root && $USERNAME != live ]] || die "user name '$USERNAME' is reserved"
+[[ -n $PASSWORD || -n $PASSWORD_HASH ]] || die "no password given"
+[[ $HOSTNAME =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,62})$ ]] || die "computer name '$HOSTNAME' is not valid"
+[[ -e /usr/share/zoneinfo/$TIMEZONE ]] || die "unknown time zone '$TIMEZONE'"
+[[ $ESP_SIZE =~ ^[0-9]+[MG]$ ]] || die "ESP_SIZE must look like 4G or 2048M"
+for tool in pacstrap arch-chroot sfdisk mkfs.fat mkfs.btrfs btrfs; do
+  command -v "$tool" >/dev/null || die "$tool is missing"
+done
+# Never the medium we are running from, and nothing that is in use.
+live_src=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
+if [[ -n $live_src ]]; then
+  live_disk=$(lsblk -npo PKNAME "$live_src" 2>/dev/null | head -n1 || true)
+  [[ $DISK != "$live_src" && $DISK != "${live_disk:-none}" ]] || die "$DISK is the live medium"
+fi
+if lsblk -nro MOUNTPOINTS "$DISK" | grep -q .; then
+  die "$DISK has mounted partitions; unmount them first"
+fi
+size=$(lsblk -bdno SIZE "$DISK")
+(( size >= 24 * 1024 * 1024 * 1024 )) || die "$DISK is smaller than 24 GiB"
+
+# NVIDIA: the open driver supports GTX 16xx / RTX 20xx and newer, which are
+# the PCI device ids from 0x1e00 up. Older cards stay on the kernel's driver.
+nvidia_card=
+for dev in /sys/bus/pci/devices/*; do
+  [[ $(cat "$dev/vendor" 2>/dev/null) == 0x10de && $(cat "$dev/class" 2>/dev/null) == 0x03* ]] || continue
+  id=$(cat "$dev/device")
+  if (( id >= 0x1e00 )); then nvidia_card=supported; break; fi
+  nvidia_card=legacy
+done
+case $NVIDIA in
+  auto) [[ $nvidia_card == supported ]] && NVIDIA=yes || NVIDIA=no ;;
+  yes|no) ;;
+  *) die "NVIDIA must be auto, yes or no" ;;
+esac
+
+echo
+echo "About to install Photon Orchestrator:"
+echo "  disk       $DISK  ($(lsblk -dno SIZE,MODEL "$DISK" | tr -s ' '))   ALL DATA ON IT IS ERASED"
+echo "  computer   $HOSTNAME"
+echo "  user       $USERNAME$([[ $AUTOLOGIN == yes ]] && echo '  (automatic login)')"
+echo "  time zone  $TIMEZONE, keyboard $XKB_LAYOUT ($CONSOLE_KEYMAP), language $SYSTEM_LANG${FORMAT_LOCALE:+, formats $FORMAT_LOCALE}"
+echo "  kernels    $KERNELS"
+echo "  gaming     $([[ $GAMING == yes ]] && echo "Steam, Game Mode and gaming tools" || echo "not installed")"
+if [[ $NVIDIA == yes ]]; then
+  echo "  graphics   NVIDIA driver (open modules)"
+elif [[ $nvidia_card == legacy ]]; then
+  echo "  graphics   this NVIDIA card is too old for the packaged driver; it will use the kernel's nouveau driver"
+fi
+if [[ -z $config ]]; then
+  read -r -p "Type 'erase' to continue: " reply
+  [[ $reply == erase ]] || die "cancelled, nothing was changed"
+else
+  [[ $WIPE == yes ]] || die "unattended mode needs WIPE=yes in the config file"
+fi
+
+exec > >(tee -a "$LOG") 2>&1
+echo "photon-install started $(date -u +%FT%TZ)"
+
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  if mountpoint -q "$TARGET"; then
+    mkdir -p "$TARGET/var/log" 2>/dev/null && cp "$LOG" "$TARGET/var/log/photon-install.log" 2>/dev/null || true
+    sync
+    umount -R "$TARGET" 2>/dev/null || umount -Rl "$TARGET" 2>/dev/null || true
+  fi
+  if (( rc != 0 )); then printf '\nphoton-install: FAILED (exit %d). Log: %s\n' "$rc" "$LOG" >&2; fi
+  exit "$rc"
+}
+trap cleanup EXIT
+
+# -------------------------------------------------------------- repositories
+
+if [[ -n $REPO_BASE_URL ]]; then
+  step "Using the Photon repositories at $REPO_BASE_URL"
+  install -d /etc/photon
+  echo "$REPO_BASE_URL" > /etc/photon/repo-base-url
+  channel=$(photon-channel get); [[ $channel == none ]] && channel=stable
+  photon-channel set "$channel" >/dev/null
+fi
+
+# --------------------------------------------------------------------- disk
+
+step "Partitioning $DISK"
+swapoff -a 2>/dev/null || true
+wipefs -af "$DISK" >/dev/null
+sfdisk --wipe always --wipe-partitions always "$DISK" <<P
+label: gpt
+size=${ESP_SIZE}iB, type=uefi, name="photon-esp"
+type=linux, name="photon-root"
+P
+udevadm settle
+partprobe "$DISK" 2>/dev/null || true
+udevadm settle
+mapfile -t parts < <(lsblk -lnpo NAME,TYPE "$DISK" | awk '$2 == "part" { print $1 }')
+[[ ${#parts[@]} -eq 2 ]] || die "expected 2 partitions on $DISK, found ${#parts[@]}"
+esp=${parts[0]}; root=${parts[1]}
+
+step "Creating file systems"
+mkfs.fat -F 32 -n PHOTON_ESP "$esp" >/dev/null
+mkfs.btrfs -f -L photon "$root" >/dev/null
+esp_uuid=$(blkid -s UUID -o value "$esp")
+root_uuid=$(blkid -s UUID -o value "$root")
+
+# Subvolume -> mount point. Only @ is part of a root snapshot.
+subvols=(@:/ @home:/home @snapshots:/.snapshots @var_log:/var/log @cache:/var/cache @games:/games)
+opts=rw,noatime,compress=zstd:1
+
+mkdir -p "$TARGET"
+mount "$root" "$TARGET"
+for sv in "${subvols[@]}"; do btrfs subvolume create "$TARGET/${sv%%:*}" >/dev/null; done
+umount "$TARGET"
+
+mount -o "$opts,subvol=/@" "$root" "$TARGET"
+for sv in "${subvols[@]:1}"; do
+  mkdir -p "$TARGET${sv#*:}"
+  mount -o "$opts,subvol=/${sv%%:*}" "$root" "$TARGET${sv#*:}"
+done
+chmod 750 "$TARGET/.snapshots"
+mkdir -p "$TARGET/boot"
+mount -o umask=0077 "$esp" "$TARGET/boot"
+
+# ---------------------------------------------------- files needed up front
+# The kernel packages build the initramfs and the boot entries from pacman
+# hooks, so these must exist before the packages are installed.
+
+step "Preparing the system configuration"
+install -d "$TARGET/etc/kernel" "$TARGET/etc/photon"
+echo "root=UUID=$root_uuid rw rootflags=subvol=/@ quiet${KERNEL_CMDLINE_EXTRA:+ $KERNEL_CMDLINE_EXTRA}" > "$TARGET/etc/kernel/cmdline"
+echo "KEYMAP=$CONSOLE_KEYMAP" > "$TARGET/etc/vconsole.conf"
+systemd-machine-id-setup --root="$TARGET" >/dev/null 2>&1 || true
+[[ -n $REPO_BASE_URL ]] && echo "$REPO_BASE_URL" > "$TARGET/etc/photon/repo-base-url"
+
+# ----------------------------------------------------------------- packages
+
+step "Installing packages (this downloads about 2 GB)"
+headers=()
+for k in $KERNELS; do headers+=("$k-headers"); done
+providers=()
+[[ -r $DEFAULTS/desktop-providers ]] && mapfile -t providers < <(grep -v -e '^#' -e '^[[:space:]]*$' "$DEFAULTS/desktop-providers")
+# Where the Photon packages come from: REPO_BASE_URL if given, otherwise the
+# signed copy on the live medium, so that a medium installs exactly the
+# version it was built from. The published channel is the last resort. The
+# installed system follows its channel for updates in every case.
+pacconf=/etc/pacman.conf
+if [[ -z $REPO_BASE_URL && -f $ISO_REPO/photon.db ]]; then
+  echo "Photon packages: from the installation medium ($ISO_REPO)"
+  pacconf=$(mktemp /run/photon-install-pacman.XXXXXX)
+  awk -v dir="$ISO_REPO" '
+    $0 == "Include = /etc/pacman.d/photon-repos.conf" { next }
+    !done && /^\[[^]]+\]/ && $0 != "[options]" {
+      print "[photon]"; print "SigLevel = Required"; print "Server = file://" dir; print ""
+      done = 1
+    }
+    { print }' /etc/pacman.conf > "$pacconf"
+  grep -q '^\[photon\]' "$pacconf" || die "could not prepare the pacman configuration"
+else
+  echo "Photon packages: from ${REPO_BASE_URL:-the published channel}"
+fi
+# Gaming: Steam and the 32-bit libraries live in Arch's multilib repository,
+# which the live system may not have switched on. (The installed system gets
+# it from migration 0004-multilib.)
+gaming=()
+if [[ $GAMING == yes ]]; then
+  gaming=(photon-gaming photon-gamemode)
+  [[ -r $DEFAULTS/gaming-providers ]] && mapfile -t -O "${#gaming[@]}" gaming < <(grep -v -e '^#' -e '^[[:space:]]*$' "$DEFAULTS/gaming-providers")
+  if ! grep -Eq '^[[:space:]]*\[multilib\]' "$pacconf"; then
+    if [[ $pacconf == /etc/pacman.conf ]]; then
+      pacconf=$(mktemp /run/photon-install-pacman.XXXXXX)
+      cat /etc/pacman.conf > "$pacconf"
+    fi
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacconf"
+  fi
+fi
+nvidia=()
+if [[ $NVIDIA == yes ]]; then
+  nvidia=(photon-nvidia)
+  [[ $GAMING == yes ]] && nvidia+=(lib32-nvidia-utils)
+fi
+pacman --config "$pacconf" -Sy >/dev/null
+# -K: the new system gets its own pacman keyring instead of a copy of the
+# live session's.
+# shellcheck disable=SC2086
+pacstrap -C "$pacconf" -K "$TARGET" base $KERNELS "${headers[@]}" linux-firmware amd-ucode intel-ucode \
+  photon-desktop photon-boot "${providers[@]}" "${gaming[@]}" "${nvidia[@]}" $EXTRA_PACKAGES
+
+# The package database that pacstrap synced may come from the medium. The
+# channel's database is a different file with its own signature, and pacman
+# would keep the newer-looking local copy next to the channel's signature and
+# then reject it. Start the installed system without one.
+rm -f "$TARGET"/var/lib/pacman/sync/photon*.db "$TARGET"/var/lib/pacman/sync/photon*.db.sig \
+      "$TARGET"/var/lib/pacman/sync/photon*.files "$TARGET"/var/lib/pacman/sync/photon*.files.sig
+
+# ------------------------------------------------------------ configuration
+
+step "Configuring the system"
+in_target() { arch-chroot "$TARGET" "$@"; }
+
+{
+  echo "# Written by photon-install. Subvolumes are named, never numbered: a"
+  echo "# rollback replaces @ with a new subvolume that has another id."
+  for sv in "${subvols[@]}"; do
+    printf 'UUID=%s  %-12s  btrfs  %s,subvol=/%s  0 0\n' "$root_uuid" "${sv#*:}" "$opts" "${sv%%:*}"
+  done
+  printf 'UUID=%s  %-12s  vfat   rw,umask=0077  0 2\n' "$esp_uuid" /boot
+} > "$TARGET/etc/fstab"
+
+echo "$HOSTNAME" > "$TARGET/etc/hostname"
+ln -sf "/usr/share/zoneinfo/$TIMEZONE" "$TARGET/etc/localtime"
+in_target hwclock --systohc 2>/dev/null || true
+
+# Locales: the system language, and the regional formats if they differ.
+for l in "$SYSTEM_LANG" $FORMAT_LOCALE; do
+  sed -i "s/^#\(${l//./\\.} \)/\1/" "$TARGET/etc/locale.gen"
+  grep -q "^${l//./\\.} " "$TARGET/etc/locale.gen" || die "locale '$l' is not in /etc/locale.gen"
+done
+in_target locale-gen >/dev/null
+{
+  echo "LANG=$SYSTEM_LANG"
+  if [[ -n $FORMAT_LOCALE && $FORMAT_LOCALE != "$SYSTEM_LANG" ]]; then
+    for c in LC_TIME LC_MEASUREMENT LC_PAPER LC_MONETARY LC_ADDRESS LC_TELEPHONE; do echo "$c=$FORMAT_LOCALE"; done
+  fi
+} > "$TARGET/etc/locale.conf"
+
+# Keyboard: console (vconsole.conf, written above), Plasma for every user
+# (kxkbrc), and the X11 keymap that the login screen reads.
+install -d "$TARGET/etc/X11/xorg.conf.d"
+cat > "$TARGET/etc/X11/xorg.conf.d/00-keyboard.conf" <<K
+# Written by photon-install; change it with: localectl set-x11-keymap <layout>
+Section "InputClass"
+        Identifier "system-keyboard"
+        MatchIsKeyboard "on"
+        Option "XkbLayout" "$XKB_LAYOUT"
+EndSection
+K
+if [[ $XKB_LAYOUT != se ]]; then
+  # The package default is Swedish; another choice is local configuration.
+  install -d "$TARGET/etc/xdg"
+  printf '[Layout]\nUse=true\nLayoutList=%s\n' "$XKB_LAYOUT" > "$TARGET/etc/xdg/kxkbrc"
+fi
+
+# User: administrator through the wheel group. root has no password.
+in_target useradd -m -G wheel -s /usr/bin/bash "$USERNAME"
+if [[ -n $PASSWORD_HASH ]]; then
+  printf '%s:%s\n' "$USERNAME" "$PASSWORD_HASH" | in_target chpasswd -e
+else
+  printf '%s:%s\n' "$USERNAME" "$PASSWORD" | in_target chpasswd
+fi
+in_target passwd -l root >/dev/null
+install -d "$TARGET/etc/plasmalogin.conf.d"
+if [[ $AUTOLOGIN == yes ]]; then
+  printf '[Autologin]\nUser=%s\nSession=plasma\n' "$USERNAME" > "$TARGET/etc/plasmalogin.conf.d/10-autologin.conf"
+fi
+in_target chown "$USERNAME:$USERNAME" /games
+
+# Snapshots of / through snapper. The config is written directly: snapper's
+# create-config insists on creating /.snapshots itself, and it is already a
+# mounted subvolume here.
+install -Dm640 "$TARGET$DEFAULTS/snapper-root" "$TARGET/etc/snapper/configs/root"
+if [[ -f $TARGET/etc/conf.d/snapper ]]; then
+  sed -i 's/^SNAPPER_CONFIGS=.*/SNAPPER_CONFIGS="root"/' "$TARGET/etc/conf.d/snapper"
+else
+  install -d "$TARGET/etc/conf.d"; echo 'SNAPPER_CONFIGS="root"' > "$TARGET/etc/conf.d/snapper"
+fi
+
+# Boot splash: the theme is chosen and the initramfs rebuilt with Plymouth in
+# it (the packages built it without, before the theme could be selected).
+if [[ $SPLASH == yes && -x $TARGET/usr/bin/photon-boot-splash ]]; then
+  step "Setting up the boot splash"
+  in_target photon-boot-splash on || echo "warning: could not set up the boot splash (later: photon-boot-splash on)"
+fi
+
+step "Installing the boot loader"
+in_target limine-install --fallback
+in_target limine-update
+[[ -s $TARGET/boot/limine.conf ]] || die "the boot loader configuration was not written"
+# Boot menu colours and wallpaper (the package hook ran before limine.conf existed).
+if [[ -x $TARGET/usr/lib/photon/photon-limine-theme ]]; then
+  in_target /usr/lib/photon/photon-limine-theme || echo "warning: could not theme the boot menu"
+fi
+
+step "Taking the first snapshot"
+in_target snapper --no-dbus -c root create --description "Fresh install" --cleanup-algorithm number --userdata important=yes \
+  || echo "warning: could not create the first snapshot"
+in_target limine-snapper-sync || echo "warning: could not sync snapshots to the boot menu (it is retried at boot)"
+
+step "Done"
+echo "Photon Orchestrator is installed on $DISK."
+echo "Remove the installation medium and reboot."

@@ -1,0 +1,14 @@
+# Installed as /etc/xdg/autostart/dev.nightgrid.Nightgrid.desktop: Nightgrid
+# starts in the tray at login, so its alerts and tunnels run from the start.
+# Same file name as Nightgrid's own "Start at login" switch, which turns this
+# off per user (Hidden=true in ~/.config/autostart).
+[Desktop Entry]
+Type=Application
+Name=Nightgrid
+Comment=Homelab alerts and tunnels in the tray
+Exec=nightgrid --hidden
+TryExec=nightgrid
+Icon=dev.nightgrid.Nightgrid
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-phase=2

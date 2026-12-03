@@ -1,0 +1,89 @@
+#!/usr/bin/python3
+"""Wait until someone uses this computer, then exit 0.
+
+Used by Idle Node: the compositor is frozen, so this reads the input devices
+directly. It returns on
+  - a key or button press (keyboard, mouse button, controller button, touch),
+  - sustained mouse movement (a nudge of the desk is not enough),
+  - a new input device (a wireless controller being switched on).
+Analog sticks and sensors are ignored: they report noise while untouched.
+"""
+import glob
+import os
+import select
+import struct
+import sys
+import time
+
+EVENT = struct.Struct("llHHi")  # struct input_event on 64-bit
+EV_KEY, EV_REL = 1, 2
+GRACE = 3.0          # ignore everything for this long after start
+MOVES, WINDOW = 12, 1.0  # this many relative-motion events within this many seconds
+RESCAN = 2.0
+
+
+def open_new(known):
+    added = []
+    for path in sorted(glob.glob("/dev/input/event*")):
+        if path in known:
+            continue
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        known[path] = fd
+        added.append(path)
+    return added
+
+
+def main():
+    start = time.monotonic()
+    known = {}
+    open_new(known)
+    moves = []
+    last_scan = start
+    while True:
+        fds = list(known.values())
+        try:
+            ready, _, _ = select.select(fds, [], [], RESCAN)
+        except (OSError, ValueError):
+            ready = []
+        now = time.monotonic()
+        armed = now - start >= GRACE
+        for fd in ready:
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except BlockingIOError:
+                continue
+            except OSError:
+                # Unplugged.
+                for path, known_fd in list(known.items()):
+                    if known_fd == fd:
+                        del known[path]
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                continue
+            if not armed:
+                continue
+            for off in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                _, _, etype, _, value = EVENT.unpack_from(data, off)
+                if etype == EV_KEY and value == 1:
+                    return 0
+                if etype == EV_REL:
+                    moves.append(now)
+        moves = [t for t in moves if now - t <= WINDOW]
+        if len(moves) >= MOVES:
+            return 0
+        if now - last_scan >= RESCAN:
+            last_scan = now
+            if open_new(known) and armed:
+                return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(0)

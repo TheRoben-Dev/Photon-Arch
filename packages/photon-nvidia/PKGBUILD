@@ -1,0 +1,24 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# NVIDIA graphics: the open kernel modules through DKMS, so one driver
+# package serves every installed kernel (D-03), plus the settings Wayland,
+# suspend and video decoding need. Installed by photon-install when it finds
+# a card the open driver supports, and part of the live medium.
+pkgname=photon-nvidia
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: NVIDIA driver (open modules, DKMS) and its settings'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('nvidia-open-dkms' 'nvidia-utils' 'egl-wayland' 'libva-nvidia-driver' 'vulkan-icd-loader' 'dkms')
+optdepends=('lib32-nvidia-utils: 32-bit games (installed with photon-gaming by the installer)'
+            'nvidia-settings: NVIDIA control panel')
+install=photon-nvidia.install
+source=('photon-nvidia.modprobe' 'photon-nvidia.install' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 photon-nvidia.modprobe "$pkgdir/usr/lib/modprobe.d/photon-nvidia.conf"
+}

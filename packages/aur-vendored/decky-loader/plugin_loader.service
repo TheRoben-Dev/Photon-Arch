@@ -1,0 +1,21 @@
+[Unit]
+Description=Decky Loader (plugins for Steam's Game Mode)
+Documentation=https://github.com/SteamDeckHomebrew/decky-loader
+After=network.target
+# Written by whoever starts it (on Photon: photon-session-helper decky-start):
+# UNPRIVILEGED_USER, UNPRIVILEGED_PATH and PRIVILEGED_PATH.
+ConditionPathExists=/run/decky-loader/env
+
+[Service]
+Type=simple
+User=root
+Restart=on-failure
+RestartSec=3
+KillMode=process
+TimeoutStopSec=15
+EnvironmentFile=/run/decky-loader/env
+Environment=LOG_LEVEL=INFO
+# Decky's own updater would otherwise write /etc/systemd/system/plugin_loader.service.
+Environment=KEEP_SYSTEMD_SERVICE=1
+ExecStart=/usr/lib/decky-loader/decky-loader-run
+# Not enabled: started when Game Mode starts, stopped when it ends.

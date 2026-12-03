@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "About this computer",
+        "Description": "Photon version, update channel and hardware, with a report to copy",
+        "Icon": "help-about",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "about,version,system,hardware,report,kernel,cpu,gpu,memory",
+    "X-Photon-Section": "about",
+    "X-Photon-Order": 10
+}

@@ -1,0 +1,160 @@
+#!/usr/bin/bash
+# Root half of photon-apple (D-25), run through pkexec. Only the changes below
+# are possible, and every value is checked again here.
+#
+#   photon-apple-root keyboard KEY=VALUE...   hid_apple options, now and at boot
+#   photon-apple-root mac-shortcuts on|off    the keyd remap
+#   photon-apple-root airpods on|off          BlueZ DeviceID for LibrePods
+#   photon-apple-root install pim|rclone|airpods  optional parts, on demand
+set -euo pipefail
+umask 022
+
+MODPROBE=${PHOTON_APPLE_MODPROBE:-/etc/modprobe.d/photon-apple.conf}
+PARAMS=${PHOTON_APPLE_SYS:-/sys}/module/hid_apple/parameters
+KEYD_DIR=${PHOTON_APPLE_KEYD_DIR:-/etc/keyd}
+TEMPLATE=${PHOTON_APPLE_TEMPLATE:-/usr/share/photon/apple/keyd-mac.conf}
+SYSTEMCTL=${PHOTON_APPLE_SYSTEMCTL:-systemctl}
+
+die() { echo "photon-apple-root: $*" >&2; exit 1; }
+
+valid() {
+  case $1 in
+    fnmode) [[ $2 =~ ^[0-3]$ ]] ;;
+    swap_opt_cmd|swap_fn_leftctrl) [[ $2 =~ ^[01]$ ]] ;;
+    iso_layout) [[ $2 =~ ^(-1|0|1)$ ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+keyboard() {
+  (( $# )) || die 'keyboard KEY=VALUE...'
+  declare -A want=()
+  # Keep what is already set at boot, then apply the new values on top.
+  if [[ -f $MODPROBE ]]; then
+    for kv in $(sed -n 's/^options hid_apple //p' "$MODPROBE"); do
+      valid "${kv%%=*}" "${kv#*=}" && want[${kv%%=*}]=${kv#*=}
+    done
+  fi
+  for kv in "$@"; do
+    [[ $kv == *=* ]] && valid "${kv%%=*}" "${kv#*=}" || die "bad setting '$kv'"
+    want[${kv%%=*}]=${kv#*=}
+  done
+  local line='options hid_apple'
+  for k in fnmode swap_opt_cmd swap_fn_leftctrl iso_layout; do
+    [[ -n ${want[$k]:-} ]] && line+=" $k=${want[$k]}"
+  done
+  mkdir -p "$(dirname "$MODPROBE")"
+  printf '# Written by photon-apple (Control Center, Apple devices). Do not edit.\n%s\n' "$line" > "$MODPROBE.tmp"
+  mv "$MODPROBE.tmp" "$MODPROBE"
+  # Apply now when the driver is loaded; hid_apple reads these on each key.
+  if [[ -d $PARAMS ]]; then
+    for kv in "$@"; do
+      [[ -w $PARAMS/${kv%%=*} ]] && echo "${kv#*=}" > "$PARAMS/${kv%%=*}" || true
+    done
+  fi
+}
+
+mac_shortcuts() {
+  case ${1:-} in
+    on)
+      [[ -f $TEMPLATE ]] || die "missing $TEMPLATE"
+      mkdir -p "$KEYD_DIR"
+      install -m644 "$TEMPLATE" "$KEYD_DIR/photon-mac.conf"
+      $SYSTEMCTL enable --now keyd.service >/dev/null 2>&1 || die 'could not start keyd'
+      command -v keyd >/dev/null && keyd reload >/dev/null 2>&1 || true
+      ;;
+    off)
+      rm -f "$KEYD_DIR/photon-mac.conf"
+      # Leave keyd running if someone added their own configuration.
+      if compgen -G "$KEYD_DIR/*.conf" >/dev/null; then
+        command -v keyd >/dev/null && keyd reload >/dev/null 2>&1 || true
+      else
+        $SYSTEMCTL disable --now keyd.service >/dev/null 2>&1 || true
+      fi
+      ;;
+    *) die 'mac-shortcuts on|off' ;;
+  esac
+}
+
+# Optional parts, installed when the user turns the feature on.
+install_feature() {
+  local pkgs
+  case ${1:-} in
+    pim) pkgs=(akonadi kdepim-runtime kdepim-addons merkuro) ;;
+    rclone) pkgs=(rclone fuse3) ;;
+    airpods) pkgs=(librepods) ;;
+    ipad) pkgs=(krfb) ;;
+    airdrop) pkgs=(opendrop-rs) ;;
+    sidra) pkgs=(sidra-bin) ;;
+    *) die 'install pim|rclone|airpods|ipad|airdrop|sidra' ;;
+  esac
+  pacman -S --needed --noconfirm "${pkgs[@]}" || die "could not install ${pkgs[*]}"
+}
+
+# AirPods' own protocol answers only to a device that says it is Apple's:
+# BlueZ's DeviceID (LibrePods' instructions). BlueZ has no drop-in folder for
+# main.conf, so the line goes in with a marker line above it and comes out the
+# same way.
+BT_CONF=${PHOTON_APPLE_BT_CONF:-/etc/bluetooth/main.conf}
+MARK='# photon-apple: AirPods features (D-25). Remove both lines, or switch off in Control Center.'
+airpods() {
+  [[ -f $BT_CONF ]] || die "missing $BT_CONF"
+  # Always start from a file without Photon's lines.
+  awk -v m="$MARK" '$0 == m { skip = 1; next } skip { skip = 0; next } { print }' "$BT_CONF" > "$BT_CONF.tmp"
+  case ${1:-} in
+    on)
+      if grep -qE '^[[:space:]]*DeviceID[[:space:]]*=' "$BT_CONF.tmp"; then
+        rm -f "$BT_CONF.tmp"; die "$BT_CONF already sets its own DeviceID; not changing it"
+      fi
+      awk -v m="$MARK" '{ print } /^\[General\][[:space:]]*$/ && !done { print m; print "DeviceID = bluetooth:004C:0000:0000"; done = 1 }' \
+        "$BT_CONF.tmp" > "$BT_CONF.new"
+      grep -qxF "$MARK" "$BT_CONF.new" || { rm -f "$BT_CONF.tmp" "$BT_CONF.new"; die "no [General] section in $BT_CONF"; }
+      mv "$BT_CONF.new" "$BT_CONF"; rm -f "$BT_CONF.tmp"
+      ;;
+    off) mv "$BT_CONF.tmp" "$BT_CONF" ;;
+    *) rm -f "$BT_CONF.tmp"; die 'airpods on|off' ;;
+  esac
+  chmod 644 "$BT_CONF"
+  $SYSTEMCTL try-restart bluetooth.service >/dev/null 2>&1 || true
+}
+
+# The iPad display's VNC port, on the home network only (like AirPlay, D-08).
+ipad_firewall() {
+  command -v firewall-cmd >/dev/null || return 0
+  # One writer at a time, shared with photon-airplay and photon-ssh (D-39).
+  exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
+  case ${1:-} in
+    on) firewall-cmd --permanent --zone=home --add-service=photon-ipad-display >/dev/null ;;
+    off) firewall-cmd --permanent --zone=home --remove-service=photon-ipad-display >/dev/null 2>&1 || true ;;
+    *) die 'ipad-firewall on|off' ;;
+  esac
+  firewall-cmd --reload >/dev/null 2>&1 || true
+  flock -u 9
+  sync -f /etc/firewalld 2>/dev/null || true
+}
+
+# AirDrop's link on a Wi-Fi adapter that is not the one the PC is online with.
+airdrop() {
+  case ${1:-} in
+    start)
+      local dev=${2:-}
+      [[ $dev =~ ^[a-zA-Z0-9_.-]{1,15}$ && -d /sys/class/net/$dev/wireless ]] || die "'$dev' is not a Wi-Fi adapter"
+      local route; route=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+      [[ $route != "$dev" ]] || die "$dev is how this computer is online; AirDrop would cut the connection. Use Ethernet or another adapter."
+      $SYSTEMCTL stop 'photon-airdrop-link@*.service' >/dev/null 2>&1 || true
+      $SYSTEMCTL start "photon-airdrop-link@$dev.service" || die "could not start AirDrop on $dev"
+      ;;
+    stop) $SYSTEMCTL stop 'photon-airdrop-link@*.service' >/dev/null 2>&1 || true ;;
+    *) die 'airdrop start DEVICE|stop' ;;
+  esac
+}
+
+case ${1:-} in
+  keyboard) shift; keyboard "$@" ;;
+  airdrop) shift; airdrop "$@" ;;
+  ipad-firewall) shift; ipad_firewall "$@" ;;
+  airpods) shift; airpods "$@" ;;
+  install) shift; install_feature "$@" ;;
+  mac-shortcuts) shift; mac_shortcuts "$@" ;;
+  *) die 'usage: photon-apple-root keyboard KEY=VALUE... | mac-shortcuts on|off | airpods on|off | ipad-firewall on|off | airdrop start DEV|stop | install pim|rclone|airpods|ipad|airdrop' ;;
+esac

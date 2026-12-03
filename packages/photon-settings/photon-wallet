@@ -1,0 +1,266 @@
+#!/usr/bin/python3
+"""Open the KDE wallet at login without asking (D-41).
+
+Plasma opens the wallet from the password typed at the login screen
+(kwallet-pam). A login without a password, which is what automatic login and
+the way back from Game Mode are, gives it nothing to open the wallet with, so
+the first program that wants a saved password makes it ask.
+
+  photon-wallet status     what is set up
+  photon-wallet remember   ask for the wallet's password once and keep its key
+  photon-wallet forget     stop: the wallet asks again
+  photon-wallet unlock     at login (photon-wallet.service): hand the key over
+
+What is kept is the key kwallet-pam derives from the password (PBKDF2-SHA512
+with the wallet's salt), never the password, in a file only this user can
+read. Handing it over uses the wallet service's own login interface
+(--pam-login), the one kwallet-pam uses. Be clear about what this is worth:
+whoever can read this user's files can open the wallet, exactly as with an
+automatic login to the desktop itself.
+
+A new user who logs in without a password and has no wallet yet gets one with
+a random password, kept beside the key, so nothing ever asks.
+"""
+import hashlib, os, pwd, secrets, socket, subprocess, sys, time
+
+HOME = pwd.getpwuid(os.getuid()).pw_dir
+DATA = os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share"
+WALLET_DIR = DATA + "/kwalletd"
+SALT = WALLET_DIR + "/kdewallet.salt"
+WALLET = WALLET_DIR + "/kdewallet.kwl"
+KEY_DIR = DATA + "/photon"
+KEY = KEY_DIR + "/wallet.key"            # 56 bytes
+PASS = KEY_DIR + "/wallet.password"      # only for a wallet Photon made itself
+RUN = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+KEYSIZE = SALTSIZE = 56                  # kwallet-pam: KWALLET_PAM_KEYSIZE, _SALTSIZE
+ITERATIONS = 50000                       # KWALLET_PAM_ITERATIONS
+SERVICES = ("ksecretd", "kwalletd6")
+
+
+def say(text):
+    print("photon-wallet: " + text, file=sys.stderr)
+
+
+def write_private(path, data):
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    tmp = path + ".new"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def derive(password):
+    """The key kwallet-pam would make from this password; makes the salt if there is none."""
+    try:
+        salt = open(SALT, "rb").read()
+    except OSError:
+        salt = b""
+    if len(salt) != SALTSIZE:
+        salt = secrets.token_bytes(SALTSIZE)
+        write_private(SALT, salt)
+    return hashlib.pbkdf2_hmac("sha512", password.encode(), salt, ITERATIONS, KEYSIZE)
+
+
+def running():
+    for name in SERVICES:
+        if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", name], capture_output=True).returncode == 0:
+            return name
+    return None
+
+
+def bus(*args):
+    r = subprocess.run(["busctl", "--user", "--timeout=5", *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def is_open():
+    """Whether the wallet is unlocked, by the Secret Service's own account of it.
+
+    Not org.kde.kwalletd6: on a current kwallet that name is a thin layer
+    over the Secret Service, and its isOpen only knows the wallets programs
+    opened through it, so it says no for a wallet that will not ask.
+    """
+    if bus("get-property", "org.freedesktop.secrets", "/org/freedesktop/secrets/collection/kdewallet",
+           "org.freedesktop.Secret.Collection", "Locked") == "b false":
+        return True
+    if not os.access("/usr/bin/ksecretd", os.X_OK):     # an older kwallet: kwalletd6 is the service
+        return bus("call", "org.kde.kwalletd6", "/modules/kwalletd6", "org.kde.KWallet", "isOpen", "s", "kdewallet") == "b true"
+    return False
+
+
+def session_environment():
+    """This process's environment plus the session's, waiting a little for the compositor's socket to be in it."""
+    env = dict(os.environ)
+    for _ in range(50):
+        r = subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            k, sep, v = line.partition("=")
+            if sep and not v.startswith("$'"):
+                env.setdefault(k, v)
+        if env.get("WAYLAND_DISPLAY") or env.get("DISPLAY"):
+            break
+        time.sleep(0.2)
+    return env
+
+
+def hand_over(key):
+    """Start the wallet service the way kwallet-pam does, with this key."""
+    binary = next((p for p in ("/usr/bin/ksecretd", "/usr/bin/kwalletd6") if os.access(p, os.X_OK)), None)
+    if not binary:
+        say("no wallet service installed")
+        return False
+    path = RUN + "/photon-wallet.socket"
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(path)
+    listener.listen(5)
+    r, w = os.pipe()
+    env = session_environment()
+    env["PAM_KWALLET5_LOGIN"] = path
+    pid = os.fork()
+    if pid == 0:
+        os.close(w)
+        os.setsid()
+        if os.fork() != 0:
+            os._exit(0)
+        os.set_inheritable(r, True)
+        os.set_inheritable(listener.fileno(), True)
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):     # the service outlives us: it must not hold our caller's pipes open
+            os.dup2(null, fd)
+        try:
+            os.execve(binary, [binary, "--pam-login", str(r), str(listener.fileno())], env)
+        finally:
+            os._exit(127)
+    os.close(r)
+    os.waitpid(pid, 0)
+    os.write(w, key)
+    os.close(w)
+    listener.close()
+    # The service now waits for the session's environment, as it does for pam_kwallet_init.
+    for _ in range(50):
+        try:
+            c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            c.connect(path)
+            break
+        except OSError:
+            c.close()
+            time.sleep(0.1)
+    else:
+        say("the wallet service did not listen")
+        return False
+    lines = "".join("%s=%s\n" % (k, v) for k, v in env.items() if "\n" not in v and len(k) + len(v) < 900)
+    c.sendall(lines.encode())
+    c.close()
+    for _ in range(80):
+        if is_open():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def unlock():
+    if subprocess.run(["kreadconfig6", "--file", "photonrc", "--group", "Wallet", "--key", "Remember", "--default", "true"],
+                      capture_output=True, text=True).stdout.strip() == "false":
+        return 0
+    if running():
+        return 0            # a login with a password: kwallet-pam has it
+    try:
+        key = open(KEY, "rb").read()
+    except OSError:
+        key = b""
+    if len(key) != KEYSIZE:
+        if os.path.exists(WALLET):
+            return 0        # a wallet with a password we were never told: "photon-wallet remember"
+        # No wallet yet and nobody typed a password: make one that never asks.
+        password = secrets.token_urlsafe(24)
+        key = derive(password)
+        write_private(PASS, (password + "\n").encode())
+        write_private(KEY, key)
+        say("made a wallet key for this user")
+    if hand_over(key):
+        say("the wallet is open")
+        return 0
+    say("the wallet did not open with the kept key")
+    return 1
+
+
+def stop_services():
+    for name in SERVICES:
+        subprocess.run(["pkill", "-u", str(os.getuid()), "-x", name], capture_output=True)
+    for _ in range(30):
+        if not running():
+            return
+        time.sleep(0.1)
+
+
+def remember(argv):
+    if not os.path.exists(WALLET):
+        print("There is no wallet yet. One that never asks is made at the next login.")
+        return 0
+    if "--password-stdin" in argv:
+        password = sys.stdin.readline().rstrip("\n")
+    elif sys.stdin.isatty():
+        import getpass
+        password = getpass.getpass("The wallet's password (the one it asks for): ")
+    else:
+        r = subprocess.run(["kdialog", "--title", "Wallet", "--password",
+                            "The wallet's password, once. After this it opens at login without asking."],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            return 1
+        password = r.stdout.rstrip("\n")
+    key = derive(password)
+    stop_services()
+    if hand_over(key):
+        write_private(KEY, key)
+        subprocess.run(["kwriteconfig6", "--file", "photonrc", "--group", "Wallet", "--key", "Remember", "true"])
+        print("Done. The wallet opens at login without asking.")
+        return 0
+    stop_services()
+    print("That did not open the wallet: wrong password? Nothing was changed.", file=sys.stderr)
+    return 1
+
+
+def forget():
+    for p in (KEY,):
+        try:
+            os.unlink(p)
+        except OSError:
+            pass
+    subprocess.run(["kwriteconfig6", "--file", "photonrc", "--group", "Wallet", "--key", "Remember", "false"])
+    print("The wallet asks for its password again." + (" Its password is in %s." % PASS if os.path.exists(PASS) else ""))
+    return 0
+
+
+def status():
+    kept = os.path.exists(KEY) and os.path.getsize(KEY) == KEYSIZE
+    print("wallet:   %s" % ("exists" if os.path.exists(WALLET) else "none yet"))
+    print("remember: %s" % ("yes" if kept else "no"))
+    print("service:  %s" % (running() or "not running"))
+    print("open:     %s" % ("yes" if running() and is_open() else "no"))
+    return 0
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "status"
+    if cmd == "status":
+        return status()
+    if cmd == "unlock":
+        return unlock()
+    if cmd == "remember":
+        return remember(argv[2:])
+    if cmd == "forget":
+        return forget()
+    print("usage: photon-wallet status|remember|forget|unlock", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

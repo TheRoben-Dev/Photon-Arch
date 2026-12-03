@@ -1,0 +1,427 @@
+#!/usr/bin/bash
+# AirPlay for Photon Orchestrator: one settings file, three features.
+#
+#   audio   receive sound       shairport-sync (AirPlay 2, PipeWire output), or
+#                               shairport-sync-classic (classic AirPlay: the
+#                               phone's pause, skip and progress work)
+#   screen  receive mirroring   UxPlay, advertised as "<name> Screen"
+#   send    play to speakers    PipeWire's RAOP discovery
+#
+# Settings, later ones win: the packaged defaults
+# (/usr/share/photon/defaults/airplay.conf), /etc/photon/airplay.conf for the
+# whole machine (optional), ~/.config/photon/airplay.conf for one user.
+# The receivers run as user services, because PipeWire runs per user.
+set -u
+
+defaults_conf=${PHOTON_AIRPLAY_DEFAULTS:-/usr/share/photon/defaults/airplay.conf}
+system_conf=${PHOTON_AIRPLAY_CONF:-/etc/photon/airplay.conf}
+# HOME is unset when the firewall step runs as a system service.
+HOME=${HOME:-/nonexistent}
+user_conf=${XDG_CONFIG_HOME:-$HOME/.config}/photon/airplay.conf
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/photon-airplay
+state=${XDG_STATE_HOME:-$HOME/.local/state}/photon-airplay
+raop_dropin=50-photon-raop-discover.conf
+# UxPlay's ports (TCP and UDP base, base+1, base+2). Away from
+# shairport-sync's 7000 and from the legacy AirPlay ports.
+screen_port=7200
+
+keys=(AIRPLAY_NAME AIRPLAY_AUDIO AIRPLAY_AUDIO_MODE AIRPLAY_SCREEN AIRPLAY_SCREEN_FULLSCREEN AIRPLAY_SCREEN_PIN AIRPLAY_SEND
+      AIRPLAY_AUDIO_OUTPUT AIRPLAY_AUDIO_FIXED_VOLUME AIRPLAY_AUDIO_OFFSET_MS
+      AIRPLAY_SCREEN_RESOLUTION AIRPLAY_SCREEN_FPS AIRPLAY_SCREEN_TAKEOVER
+      AIRPLAY_SEND_GROUP AIRPLAY_SEND_FAVOURITE)
+declare -A cfg=([AIRPLAY_NAME]='' [AIRPLAY_AUDIO]=yes [AIRPLAY_AUDIO_MODE]=airplay2 [AIRPLAY_SCREEN]=yes
+                [AIRPLAY_SCREEN_FULLSCREEN]=no [AIRPLAY_SCREEN_PIN]='' [AIRPLAY_SEND]=yes
+                [AIRPLAY_AUDIO_OUTPUT]='' [AIRPLAY_AUDIO_FIXED_VOLUME]=no [AIRPLAY_AUDIO_OFFSET_MS]=0
+                [AIRPLAY_SCREEN_RESOLUTION]=auto [AIRPLAY_SCREEN_FPS]=60 [AIRPLAY_SCREEN_TAKEOVER]=no
+                [AIRPLAY_SEND_GROUP]='' [AIRPLAY_SEND_FAVOURITE]='')
+# Built-in defaults, for values that fail validation
+declare -A builtin
+for k in "${!cfg[@]}"; do builtin[$k]=${cfg[$k]}; done
+
+die() { printf 'photon-airplay: %s\n' "$*" >&2; exit 1; }
+
+# The files are read as KEY=VALUE lines, never run as shell.
+read_conf() {
+  local line key value
+  [[ -r $1 ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line =~ ^[[:space:]]*([A-Z_]+)=(.*)$ ]] || continue
+    key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+    value=${value%$'\r'}; value=${value#\"}; value=${value%\"}
+    [[ -v cfg[$key] ]] && cfg[$key]=$value
+  done < "$1"
+}
+
+valid() { # valid KEY VALUE
+  case $1 in
+    AIRPLAY_NAME) [[ ${#2} -le 50 && $2 != *[\"\\\;$'\n']* ]] ;;
+    AIRPLAY_SCREEN_PIN) [[ -z $2 || $2 =~ ^[0-9]{4}$ ]] ;;
+    AIRPLAY_AUDIO|AIRPLAY_SCREEN|AIRPLAY_SCREEN_FULLSCREEN|AIRPLAY_SEND|AIRPLAY_AUDIO_FIXED_VOLUME|AIRPLAY_SCREEN_TAKEOVER)
+      [[ $2 == yes || $2 == no ]] ;;
+    # a PipeWire node name, or empty for the default output
+    AIRPLAY_AUDIO_OUTPUT) [[ -z $2 || $2 =~ ^[A-Za-z0-9._:@-]{1,200}$ ]] ;;
+    AIRPLAY_AUDIO_OFFSET_MS) [[ $2 =~ ^-?[0-9]{1,4}$ ]] && (( $2 >= -1000 && $2 <= 1000 )) ;;
+    AIRPLAY_SCREEN_RESOLUTION) [[ $2 == auto || $2 == 1080p || $2 == 1440p || $2 == 2160p ]] ;;
+    AIRPLAY_SCREEN_FPS) [[ $2 == 30 || $2 == 60 ]] ;;
+    AIRPLAY_AUDIO_MODE) [[ $2 == airplay2 || $2 == classic ]] ;;
+    # speaker descriptions as PipeWire shows them; the group separates them with |
+    AIRPLAY_SEND_GROUP|AIRPLAY_SEND_FAVOURITE) [[ ${#2} -le 1000 && $2 != *[\"\\\;$'\n']* ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+load() {
+  local k
+  read_conf "$defaults_conf"
+  read_conf "$system_conf"
+  read_conf "$user_conf"
+  # A broken value falls back to the built-in default instead of reaching a
+  # generated file.
+  for k in "${keys[@]}"; do
+    if ! valid "$k" "${cfg[$k]}"; then
+      printf 'photon-airplay: ignoring invalid %s\n' "$k" >&2
+      cfg[$k]=${builtin[$k]}
+    fi
+  done
+  name=${cfg[AIRPLAY_NAME]}
+  [[ -n $name ]] || name=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo Photon)
+}
+
+on() { [[ ${cfg[$1]} == yes ]]; }
+
+# A stable, locally administered MAC for UxPlay, so that it and
+# shairport-sync (which uses the network card's) are two different devices
+# to Apple clients.
+screen_mac() {
+  local h
+  h=$( { cat /etc/machine-id 2>/dev/null; echo photon-airplay-screen; } | sha256sum)
+  printf '02:%s:%s:%s:%s:%s\n' "${h:0:2}" "${h:2:2}" "${h:4:2}" "${h:6:2}" "${h:8:2}"
+}
+
+# AIRPLAY_AUDIO_OFFSET_MS as seconds with a decimal point, as shairport-sync wants
+offset_seconds() {
+  local ms=${cfg[AIRPLAY_AUDIO_OFFSET_MS]} sign=''
+  (( ms < 0 )) && { sign=-; ms=$(( -ms )); }
+  printf '%s%d.%03d' "$sign" $(( ms / 1000 )) $(( ms % 1000 ))
+}
+
+# Classic AirPlay (D-38): remote control and progress work, AirPlay 2's
+# multi-room and Home app do not. Falls back to AirPlay 2 when the classic
+# build is not installed.
+audio_binary() {
+  if [[ ${cfg[AIRPLAY_AUDIO_MODE]} == classic && -x /usr/bin/shairport-sync-classic ]]; then
+    echo /usr/bin/shairport-sync-classic
+  else
+    echo /usr/bin/shairport-sync
+  fi
+}
+
+write_audio_conf() {
+  mkdir -p "$runtime"
+  cat > "$runtime/shairport-sync.conf" <<EOF
+// Written by photon-airplay at each start. Change the settings with
+// "photon-airplay set" or in /etc/photon/airplay.conf instead.
+general = {
+  name = "$name";
+  output_backend = "pipewire";
+  ignore_volume_control = "$([[ ${cfg[AIRPLAY_AUDIO_FIXED_VOLUME]} == yes ]] && echo yes || echo no)";
+  audio_backend_latency_offset_in_seconds = $(offset_seconds);
+  // A user service cannot own a name on the system bus.
+  dbus_service_bus = "session";
+  mpris_service_bus = "session";
+  // Classic AirPlay's UDP ports, away from 6001 and up, which PipeWire's
+  // AirPlay sender uses (AirPlay 2 does not use these).
+  udp_port_base = 6101;
+  udp_port_range = 10;
+};
+pipewire = {
+  application_name = "AirPlay";
+  node_name = "AirPlay";$([[ -n ${cfg[AIRPLAY_AUDIO_OUTPUT]} ]] && printf '\n  sink_target = "%s";' "${cfg[AIRPLAY_AUDIO_OUTPUT]}")
+};
+EOF
+}
+
+screen_args() {
+  mkdir -p "$state"
+  args=(-n "$name Screen" -nh -p "$screen_port" -m "$(screen_mac)" -key "$state/uxplay.pem")
+  on AIRPLAY_SCREEN_FULLSCREEN && args+=(-fs)
+  local fps=${cfg[AIRPLAY_SCREEN_FPS]}
+  case ${cfg[AIRPLAY_SCREEN_RESOLUTION]} in
+    1080p) args+=(-s "1920x1080@$fps") ;;
+    1440p) args+=(-s "2560x1440@$fps") ;;
+    2160p) args+=(-s "3840x2160@$fps") ;;
+  esac
+  args+=(-fps "$fps")
+  on AIRPLAY_SCREEN_TAKEOVER && args+=(-nohold)
+  # D-22: devices that connected before are let in; a new device has to
+  # enter the PIN once. UxPlay keeps the register of devices that did.
+  : >> "$state/uxplay.register"
+  args+=(-pin "$(screen_pin)" -reg "$state/uxplay.register")
+}
+
+# The PIN new devices enter: the user's own, or one made once for this user
+# and kept, so it can be shown in the settings and does not change.
+screen_pin() {
+  if [[ -n ${cfg[AIRPLAY_SCREEN_PIN]} ]]; then
+    printf '%s\n' "${cfg[AIRPLAY_SCREEN_PIN]}"
+    return
+  fi
+  local f=$state/screen-pin pin
+  pin=$(cat "$f" 2>/dev/null || true)
+  if ! [[ $pin =~ ^[0-9]{4}$ ]]; then
+    mkdir -p "$state"
+    pin=$(od -An -N2 -tu2 /dev/urandom | tr -d ' ')
+    pin=$(printf '%04d' $((pin % 10000)))
+    (umask 077; printf '%s\n' "$pin" > "$f")
+  fi
+  printf '%s\n' "$pin"
+}
+
+# PipeWire reads the system drop-in that loads RAOP discovery. An empty file
+# of the same name in the user's configuration switches it off. Returns 10
+# when something changed (PipeWire then needs a restart).
+sync_send() {
+  local dir=${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d
+  local override=${dir:?}/${raop_dropin:?}
+  if on AIRPLAY_SEND; then
+    if [[ -e $override ]]; then unlink "$override"; return 10; fi
+  else
+    if [[ ! -e $override ]]; then
+      mkdir -p "$dir"
+      echo '# AirPlay sending is off (photon-airplay). Remove this file to turn it on.' > "$override"
+      return 10
+    fi
+  fi
+  return 0
+}
+
+unit_state() { systemctl --user is-active "$1" 2>/dev/null || true; }
+
+cmd_status() {
+  load
+  printf 'name:    %s\n' "$name"
+  printf 'audio:   %-3s  service %s\n' "${cfg[AIRPLAY_AUDIO]}" "$(unit_state photon-airplay-audio.service)"
+  printf 'screen:  %-3s  service %s  ("%s Screen", ports %s-%s, new devices enter PIN %s)\n' "${cfg[AIRPLAY_SCREEN]}" \
+    "$(unit_state photon-airplay-screen.service)" "$name" "$screen_port" "$((screen_port + 2))" "$(screen_pin)"
+  printf 'send:    %s\n' "${cfg[AIRPLAY_SEND]}"
+  printf 'nqptp:   %s\n' "$(systemctl is-active nqptp.service 2>/dev/null || true)"
+  printf 'avahi:   %s\n' "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
+  cmd_home status | sed 's/^/network: /'
+}
+
+# One JSON object for the System Settings page (kcm_photon_airplay). Values
+# are validated by load(), and a name cannot hold quotes or backslashes, so
+# plain printf is safe here.
+cmd_status_json() {
+  load
+  local host fw=no
+  host=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo Photon)
+  [[ -s /var/lib/photon/airplay-firewall-v2 ]] && fw=yes
+  b() { [[ $1 == yes ]] && echo true || echo false; }
+  printf '{"name":"%s","configuredName":"%s","hostname":"%s",' "$name" "${cfg[AIRPLAY_NAME]}" "$host"
+  printf '"audio":%s,"screen":%s,"fullscreen":%s,"send":%s,"pin":"%s",' \
+    "$(b "${cfg[AIRPLAY_AUDIO]}")" "$(b "${cfg[AIRPLAY_SCREEN]}")" "$(b "${cfg[AIRPLAY_SCREEN_FULLSCREEN]}")" \
+    "$(b "${cfg[AIRPLAY_SEND]}")" "${cfg[AIRPLAY_SCREEN_PIN]}"
+  printf '"screenPorts":"%s-%s","firewall":%s,' "$screen_port" "$((screen_port + 2))" "$(b $fw)"
+  printf '"audioOutput":"%s","fixedVolume":%s,"offsetMs":%s,' "${cfg[AIRPLAY_AUDIO_OUTPUT]}" \
+    "$(b "${cfg[AIRPLAY_AUDIO_FIXED_VOLUME]}")" "${cfg[AIRPLAY_AUDIO_OFFSET_MS]}"
+  printf '"audioMode":"%s","classicInstalled":%s,' "${cfg[AIRPLAY_AUDIO_MODE]}" \
+    "$([[ -x /usr/bin/shairport-sync-classic ]] && echo true || echo false)"
+  printf '"screenResolution":"%s","screenFps":%s,"screenTakeover":%s,' "${cfg[AIRPLAY_SCREEN_RESOLUTION]}" \
+    "${cfg[AIRPLAY_SCREEN_FPS]}" "$(b "${cfg[AIRPLAY_SCREEN_TAKEOVER]}")"
+  printf '"sendGroup":"%s","sendFavourite":"%s",' "${cfg[AIRPLAY_SEND_GROUP]}" "${cfg[AIRPLAY_SEND_FAVOURITE]}"
+  local paired=0
+  [[ -s $state/uxplay.register ]] && paired=$(grep -c . "$state/uxplay.register")
+  printf '"screenPairedDevices":%s,"effectivePin":"%s",' "$paired" "$(screen_pin)"
+  # Networks this computer is on, and whether each is marked as home (D-08)
+  local line rest zone id sep='' nets=''
+  while IFS= read -r line; do
+    rest=${line#*:}; rest=${rest#*:}; zone=${rest##*:}; id=${rest%:*}
+    id=${id//\\/\\\\}; id=${id//\"/\\\"}
+    nets+=$(printf '%s{"name":"%s","home":%s}' "$sep" "$id" "$([[ $zone == home ]] && echo true || echo false)")
+    sep=,
+  done < <(active_networks)
+  printf '"networks":[%s],' "$nets"
+  printf '"services":{"audio":"%s","screen":"%s","nqptp":"%s","avahi":"%s"}}\n' \
+    "$(unit_state photon-airplay-audio.service)" "$(unit_state photon-airplay-screen.service)" \
+    "$(systemctl is-active nqptp.service 2>/dev/null || true)" "$(systemctl is-active avahi-daemon.service 2>/dev/null || true)"
+}
+
+cmd_set() {
+  [[ $# -eq 2 ]] || die 'usage: photon-airplay set KEY VALUE'
+  [[ -v cfg[$1] ]] || die "unknown setting '$1' (one of: ${keys[*]})"
+  valid "$1" "$2" || die "'$2' is not a valid value for $1"
+  mkdir -p "$(dirname "$user_conf")"
+  touch "$user_conf"
+  local tmp
+  tmp=$(mktemp "$user_conf.XXXXXX") || die "cannot write $user_conf"
+  grep -v "^[[:space:]]*$1=" "$user_conf" > "$tmp" || true
+  printf '%s=%s\n' "$1" "$2" >> "$tmp"
+  mv "$tmp" "$user_conf"
+}
+
+cmd_apply() {
+  load
+  local svc
+  for svc in audio screen; do
+    systemctl --user stop "photon-airplay-$svc.service" 2>/dev/null
+    systemctl --user reset-failed "photon-airplay-$svc.service" 2>/dev/null
+    # ExecCondition in the unit decides whether it really starts.
+    systemctl --user start --no-block "photon-airplay-$svc.service" 2>/dev/null
+  done
+  systemctl --user restart photon-airplay-send-watch.service 2>/dev/null
+  sync_send
+  if [[ $? -eq 10 ]]; then
+    systemctl --user restart pipewire.service 2>/dev/null
+  fi
+  return 0
+}
+
+cmd_settings() {
+  # The AirPlay page in Control Center (D-24); without it, the page in a
+  # window of its own (System Settings opened its overview instead in CI).
+  if command -v photon-control-center >/dev/null; then
+    exec photon-control-center airplay
+  fi
+  if [[ -e /usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_photon_airplay.so ]] && command -v kcmshell6 >/dev/null; then
+    exec kcmshell6 kcm_photon_airplay
+  fi
+  command -v kdialog >/dev/null || die 'kdialog is not installed'
+  load
+  local picked new_name pin k
+  picked=$(kdialog --title 'AirPlay' --separate-output --checklist 'AirPlay on this computer' \
+    AIRPLAY_AUDIO 'Receive audio (appears as a speaker)' "$(on AIRPLAY_AUDIO && echo on || echo off)" \
+    AIRPLAY_SCREEN 'Receive screen mirroring' "$(on AIRPLAY_SCREEN && echo on || echo off)" \
+    AIRPLAY_SCREEN_FULLSCREEN 'Show mirrored screens full screen' "$(on AIRPLAY_SCREEN_FULLSCREEN && echo on || echo off)" \
+    AIRPLAY_SEND 'Show AirPlay speakers as sound outputs' "$(on AIRPLAY_SEND && echo on || echo off)") || exit 0
+  new_name=$(kdialog --title 'AirPlay' --inputbox 'Name shown on Apple devices (empty: the host name)' "${cfg[AIRPLAY_NAME]}") || exit 0
+  pin=$(kdialog --title 'AirPlay' --inputbox 'PIN a new device enters once before it may mirror: four digits, or empty for one made for this computer ('"$(screen_pin)"')' "${cfg[AIRPLAY_SCREEN_PIN]}") || exit 0
+  valid AIRPLAY_NAME "$new_name" || { kdialog --error 'That name cannot be used.'; exit 1; }
+  valid AIRPLAY_SCREEN_PIN "$pin" || { kdialog --error 'The PIN must be four digits.'; exit 1; }
+  for k in AIRPLAY_AUDIO AIRPLAY_SCREEN AIRPLAY_SCREEN_FULLSCREEN AIRPLAY_SEND; do
+    if grep -qx "$k" <<<"$picked"; then cmd_set "$k" yes; else cmd_set "$k" no; fi
+  done
+  cmd_set AIRPLAY_NAME "$new_name"
+  cmd_set AIRPLAY_SCREEN_PIN "$pin"
+  cmd_apply
+  kdialog --title 'AirPlay' --passivepopup 'AirPlay settings applied.' 4 2>/dev/null || true
+}
+
+# Root, once: AirPlay is let through firewalld's "home" zone only, and the
+# network this computer is on at that moment is taken to be the home network
+# (Roben, 2026-11-30: "only devices connected to the same home network").
+# A zone is bound to the network connection, not to address ranges, so an
+# iPhone with a public IPv6 address on the home network is covered, and a
+# network joined later stays in the default zone until it is marked with
+# "photon-airplay home on". Recorded in a state file so that changing the
+# rules or the zone by hand sticks.
+old_sources=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fe80::/10 fc00::/7)
+cmd_firewall() {
+  [[ $EUID -eq 0 ]] || die 'firewall: run as root'
+  local mark=/var/lib/photon/airplay-firewall-v2 src fam uuid marked=0
+  [[ -s $mark && ${1:-} != --force ]] && exit 0
+  command -v firewall-cmd >/dev/null || exit 0
+  firewall-cmd --state >/dev/null 2>&1 || die 'firewalld is not running; will retry at the next boot'
+  # One writer at a time for the permanent firewall configuration (D-39).
+  exec 9>/run/photon-firewall.lock && flock -w 60 9 || die 'could not get the firewall lock'
+  # The first version of this step accepted every private source address.
+  for src in "${old_sources[@]}"; do
+    fam=ipv4; [[ $src == *:* ]] && fam=ipv6
+    firewall-cmd --permanent --remove-rich-rule="rule family=\"$fam\" source address=\"$src\" service name=\"photon-airplay\" accept" >/dev/null 2>&1 || true
+  done
+  firewall-cmd --permanent --zone=home --add-service=photon-airplay >/dev/null \
+    || die 'could not add AirPlay to the home zone'
+  firewall-cmd --reload >/dev/null
+  flock -u 9
+  firewall-cmd --state >/dev/null 2>&1 || die 'firewalld stopped working after the change; will retry at the next boot'
+  local dev
+  while read -r uuid dev; do
+    [[ -n $uuid ]] || continue
+    nmcli connection modify "$uuid" connection.zone home 2>/dev/null || continue
+    marked=$((marked + 1))
+    # Now, not at the next connect.
+    nmcli device reapply "$dev" >/dev/null 2>&1 || firewall-cmd --zone=home --change-interface="$dev" >/dev/null 2>&1 || true
+  done < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active 2>/dev/null | awk -F: '$2 ~ /ethernet|wireless/ { print $1, $3 }')
+  # Without a network there is nothing to mark yet: try again at the next boot.
+  (( marked > 0 )) || die 'no active network connection to mark as the home network; will retry at the next boot'
+  # Written to disk now: a power cut soon after the first boot otherwise
+  # leaves this mark, or the zone file, empty (D-39).
+  mkdir -p "$(dirname "$mark")" && date -u +%FT%TZ > "$mark"
+  sync -f "$mark" /etc/firewalld /etc/NetworkManager 2>/dev/null || sync
+}
+
+# The active connections and their firewall zone, one "uuid:device:name:zone" per line.
+active_networks() {
+  local uuid dev
+  while read -r uuid dev; do
+    [[ -n $uuid ]] || continue
+    printf '%s:%s:%s:%s\n' "$uuid" "$dev" "$(nmcli -g connection.id connection show "$uuid" 2>/dev/null)" \
+      "$(nmcli -g connection.zone connection show "$uuid" 2>/dev/null)"
+  done < <(nmcli -t -f UUID,TYPE,DEVICE connection show --active 2>/dev/null | awk -F: '$2 ~ /ethernet|wireless/ { print $1, $3 }')
+}
+
+# home [status|on|off]: is the network this computer is on the home network?
+cmd_home() {
+  local line uuid rest zone id rc=0
+  case ${1:-status} in
+    status)
+      while IFS= read -r line; do
+        rest=${line#*:}; rest=${rest#*:}; zone=${rest##*:}; id=${rest%:*}
+        printf '%s: %s\n' "$id" "$([[ $zone == home ]] && echo 'home network, AirPlay allowed' || echo 'not marked as home, AirPlay blocked')"
+      done < <(active_networks)
+      ;;
+    on|off)
+      while IFS= read -r line; do
+        uuid=${line%%:*}; rest=${line#*:}
+        nmcli connection modify "$uuid" connection.zone "$([[ $1 == on ]] && echo home)" || rc=1
+        nmcli device reapply "${rest%%:*}" >/dev/null 2>&1 || true
+      done < <(active_networks)
+      return $rc
+      ;;
+    *) die 'usage: photon-airplay home [status|on|off]' ;;
+  esac
+}
+
+case ${1:-status} in
+  status) if [[ ${2:-} == --json ]]; then cmd_status_json; else cmd_status; fi ;;
+  set) shift; cmd_set "$@" ;;
+  apply) cmd_apply ;;
+  settings) cmd_settings ;;
+  firewall) shift; cmd_firewall "$@" ;;
+  home) shift; cmd_home "$@" ;;
+  enabled) # for ExecCondition: exit 0 when the feature is on
+    load
+    case ${2:-} in
+      audio) on AIRPLAY_AUDIO ;;
+      screen) on AIRPLAY_SCREEN ;;
+      send) on AIRPLAY_SEND ;;
+      *) die 'usage: photon-airplay enabled audio|screen|send' ;;
+    esac ;;
+  run) # the user services
+    load
+    case ${2:-} in
+      audio) write_audio_conf; exec "$(audio_binary)" -c "$runtime/shairport-sync.conf" ;;
+      screen) screen_args; exec /usr/bin/uxplay "${args[@]}" ;;
+      *) die 'usage: photon-airplay run audio|screen' ;;
+    esac ;;
+  print) # what "run" would start, for tests and curiosity
+    load
+    case ${2:-} in
+      audio) write_audio_conf; cat "$runtime/shairport-sync.conf" ;;
+      screen) screen_args; printf '%s\n' "uxplay ${args[*]}" ;;
+      *) die 'usage: photon-airplay print audio|screen' ;;
+    esac ;;
+  sync-send) load; sync_send; exit 0 ;;
+  forget-screen-devices) # devices that entered the PIN have to enter it again
+    load; mkdir -p "$state"; : > "$state/uxplay.register"
+    systemctl --user try-restart photon-airplay-screen.service 2>/dev/null; exit 0 ;;
+  disconnect) # end the current audio session
+    busctl --user call org.gnome.ShairportSync /org/gnome/ShairportSync org.gnome.ShairportSync DropSession >/dev/null 2>&1 \
+      || systemctl --user restart photon-airplay-audio.service ;;
+  speakers) shift; exec /usr/lib/photon/photon-airplay-speakers "$@" ;;
+  get) # one setting's value, for photon-airplay-speakers
+    load; [[ -v cfg[${2:-}] ]] || die "unknown setting '${2:-}'"; printf '%s\n' "${cfg[$2]}" ;;
+  -h|--help|help)
+    echo 'usage: photon-airplay [status [--json] | set KEY VALUE | get KEY | apply | settings | print audio|screen | speakers list|volume|default|watch | disconnect | forget-screen-devices]' ;;
+  *) die "unknown command '$1' (try --help)" ;;
+esac

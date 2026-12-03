@@ -1,0 +1,41 @@
+#!/usr/bin/bash
+# Plays the sound theme's login sound once the desktop is up.
+#
+# Plasma 6 has a login sound in its themes but does not play it unless the
+# user finds and switches on that notification. Photon's login sound is its
+# signature (D-35), so it plays by default. Off with:
+#   photon-login-sound off        (on again: photon-login-sound on)
+# It also stays silent when notification sounds are off in System Settings.
+set -u
+rc=photonrc
+case ${1:-play} in
+  on|off)
+    kwriteconfig6 --file "$rc" --group Sounds --key LoginSound "$([[ $1 == on ]] && echo true || echo false)"
+    echo "Login sound is $1."; exit 0 ;;
+  status)
+    kreadconfig6 --file "$rc" --group Sounds --key LoginSound --default true; exit 0 ;;
+  play|--now) ;;
+  *) echo "usage: photon-login-sound [on|off|status|--now]" >&2; exit 2 ;;
+esac
+
+if [[ ${1:-play} != --now ]]; then
+  [[ $(kreadconfig6 --file "$rc" --group Sounds --key LoginSound --default true 2>/dev/null) == false ]] && exit 0
+  [[ $(kreadconfig6 --file kdeglobals --group Sounds --key Enable --default true 2>/dev/null) == false ]] && exit 0
+fi
+theme=$(kreadconfig6 --file kdeglobals --group Sounds --key Theme --default Photon 2>/dev/null)
+file=
+for t in "${theme:-Photon}" Photon; do
+  for ext in wav oga ogg; do
+    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/share; do
+      [[ -z $file && -r $dir/sounds/$t/stereo/desktop-login.$ext ]] && file=$dir/sounds/$t/stereo/desktop-login.$ext
+    done
+  done
+done
+[[ -n $file ]] || exit 0
+command -v pw-play >/dev/null || exit 0
+# The sound server may still be starting when the session's autostart runs.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  pw-play --media-role=Event "$file" 2>/dev/null && exit 0
+  sleep 1
+done
+exit 0

@@ -1,0 +1,13 @@
+[Unit]
+Description=Photon Orchestrator boot marker for automated VM tests
+# Runs only in a virtual machine, and only on the live medium or when the VM
+# was started with the system credential "photon.smoke".
+ConditionVirtualization=vm
+ConditionKernelCommandLine=|archisobasedir
+ConditionCredential=|photon.smoke
+After=photon-live-setup.service
+
+[Service]
+Type=simple
+ImportCredential=photon.smoke*
+ExecStart=/usr/lib/photon/photon-smoke

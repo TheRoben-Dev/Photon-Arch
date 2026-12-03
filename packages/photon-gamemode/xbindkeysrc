@@ -1,0 +1,6 @@
+# Photon Orchestrator: keys that work inside Game Mode (gamescope), read by
+# gamescope-xbindkeys.service. The desktop does not use this file.
+
+# Leave Game Mode for the desktop, also when Steam is not signed in or hangs.
+"photon-gamemode switch desktop"
+  Control+Alt + BackSpace

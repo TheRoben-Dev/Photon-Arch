@@ -1,0 +1,28 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Tailscale, built into the desktop (D-44). Tailscale itself is Arch's own
+# package from [extra], so it updates with the rest of the system and no
+# outside repository is involved (D-32). This adds what makes it part of
+# Photon: photon-tailscale (the back end of Control Center's Tailscale page),
+# a password-once polkit action, DNS through systemd-resolved, and the tailnet
+# in the firewall's home zone. tailscaled stays off until it is turned on.
+pkgname=photon-tailscale
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: Tailscale set up for the desktop'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('tailscale' 'bash' 'jq' 'curl' 'systemd' 'polkit' 'util-linux' 'coreutils' 'grep' 'procps-ng')
+optdepends=('firewalld: the tailnet in the home zone'
+            'networkmanager: DNS through systemd-resolved')
+source=('photon-tailscale' 'org.photon.tailscale.policy' '50-photon-tailscale.conf' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 photon-tailscale "$pkgdir/usr/bin/photon-tailscale"
+  install -Dm644 org.photon.tailscale.policy "$pkgdir/usr/share/polkit-1/actions/org.photon.tailscale.policy"
+  # Only read when systemd-resolved runs, which "photon-tailscale on" starts.
+  install -Dm644 50-photon-tailscale.conf "$pkgdir/usr/lib/systemd/resolved.conf.d/50-photon-tailscale.conf"
+}

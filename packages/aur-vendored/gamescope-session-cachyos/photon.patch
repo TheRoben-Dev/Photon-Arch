@@ -1,0 +1,92 @@
+diff --git a/usr/lib/steamos/gamescope-session b/usr/lib/steamos/gamescope-session
+--- a/usr/lib/steamos/gamescope-session
++++ b/usr/lib/steamos/gamescope-session
+@@ -35,7 +35,14 @@
+ # and Gamescope will use for now.
+ export GAMESCOPE_NV12_COLORSPACE=k_EStreamColorspace_BT601
+ 
+-export STEAM_GAMESCOPE_HDR_SUPPORTED=1
++# Photon Orchestrator: HDR in Game Mode is a setting ("photon-gamemode hdr").
++# By default it follows the desktop; upstream always offers it, and Steam
++# then switches every HDR-capable screen to HDR.
++if [[ $(photon-gamemode hdr --get 2>/dev/null || echo on) == off ]]; then
++	export STEAM_GAMESCOPE_HDR_SUPPORTED=0
++else
++	export STEAM_GAMESCOPE_HDR_SUPPORTED=1
++fi
+ 
+ # Workaround older versions of vkd3d-proton setting this
+ # too low (desc.BufferCount), resulting in symptoms that are potentially like
+@@ -184,31 +191,12 @@
+ ulimit -n 524288
+ 
+ # 1048576 = 1M - passing it like that omits the 'M' suffix - xargs removes whitespace
++# Photon Orchestrator: SteamOS deletes the least recently used games here when
++# less than 500 MB is free. On a desktop that is not acceptable, so the
++# session only warns.
+ free_disk_space_megs=$(df ~/ --output=avail -B1048576 | sed -n '2 p' | xargs)
+-minimum_free_disk_space_needed_megs=500
+-
+-if [[ "$free_disk_space_megs" -lt "$minimum_free_disk_space_needed_megs" ]]; then
+-	echo >&2 "gamescope-session: not enough disk space to proceed, trying to find game to delete"
+-
+-	find ~/.local/share/Steam/steamapps/common/ -mindepth 1 -maxdepth 1 -type d -printf "%T@ %p\0" | sort -n -z | while IFS= read -r -d $'\0' line; do
+-		timestamp=${line%% *}
+-                game_folder=${line#* }
+-
+-		[[ -d $game_folder ]]  || continue
+-
+-		acf=$(grep -F -- "$(basename -- "$game_folder")" ~/.local/share/Steam/steamapps/*.acf | grep \"installdir\" | cut -d: -f1)
+-		[[ -e "$acf" ]] || continue
+-
+-		echo >&2 "gamescope-session: deleting $(basename "$game_folder")"
+-		appid=$(basename "$acf" | cut -d_ -f2 | cut -d. -f1)
+-
+-		# TODO leave a note for Steam to display UI to explain what happened, if this logic stays
+-		# intentionally leave compatdata; could be unclouded save files there
+-		rm -rf --one-file-system -- "$game_folder" "$acf" ~/.local/share/Steam/steamapps/shadercache/"$appid"
+-
+-		free_disk_space_megs=$(df ~/ --output=avail -B1048576 | sed -n '2 p' | xargs)
+-		[[ "$free_disk_space_megs" -lt "$minimum_free_disk_space_needed_megs" ]] || break
+-	done
++if [[ "${free_disk_space_megs:-0}" -lt 500 ]]; then
++	echo >&2 "gamescope-session: less than 500 MB free in the home directory; Steam may fail to start"
+ fi
+ 
+ export GAMESCOPE_STATS="$stats"
+@@ -242,6 +230,11 @@
+ # Spawned in parallel to read values from gamescope
+ (read_gamescope_env &)
+ 
++# Photon Orchestrator: the output mode follows "photon-gamemode output". With
++# the NVIDIA driver a 4K mode shows garbage whenever Steam animates (scattered
++# scanout buffers, CachyOS/gamescope-session#29), so there the default is
++# half the native size. Empty means: gamescope picks the display's own mode.
++
+ exec gamescope \
+ 	--generate-drm-mode "${DRM_MODE:-fixed}" \
+ 	--xwayland-count "${XWAYLAND_COUNT:-2}" \
+@@ -249,5 +242,6 @@
+ 	--hide-cursor-delay "${HIDE_CURSOR_DELAY_MS:-3000}" \
+ 	--max-scale "${MAX_SCALE:-2}" \
+ 	--fade-out-duration "${FADE_OUT_DURATION_MS:-200}" \
++	$(photon-gamemode output --args 2>/dev/null) \
+ 	-e -R "$socket" -T "$stats" \
+ 	-O "${OUTPUT_CONNECTOR:-*,eDP-1}" \
+diff --git a/usr/lib/steamos/steam-set-session b/usr/lib/steamos/steam-set-session
+--- a/usr/lib/steamos/steam-set-session
++++ b/usr/lib/steamos/steam-set-session
+@@ -13,6 +13,13 @@
+ # Session, gamescope or plasma
+ SESSION="${1:-gamescope-session.desktop}"
+ 
++# Photon Orchestrator: any local user may run this helper as root (see the
++# polkit action), so the argument must not be able to add lines or keys.
++if [[ ! $SESSION =~ ^[A-Za-z0-9._-]+$ ]]; then
++    echo >&2 "steam-set-session: invalid session name"
++    exit 1
++fi
++
+ if [[ ! -d "$(dirname "$CONF_FILE")" ]]; then
+     mkdir -p "$(dirname "$CONF_FILE")"
+ fi

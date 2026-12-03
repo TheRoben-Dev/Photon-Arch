@@ -1,0 +1,22 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Handler for Windows programs opened from the file manager (D-15).
+pkgname=photon-winapps
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: open .exe, .msi and .bat files with Bottles or Proton, after asking'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'coreutils' 'sed' 'kdialog' 'konsole' 'flatpak' 'umu-launcher')
+source=('photon-winapps' 'photon-winapps.desktop' 'kde-mimeapps.list' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 photon-winapps "$pkgdir/usr/bin/photon-winapps"
+  install -Dm644 photon-winapps.desktop "$pkgdir/usr/share/applications/photon-winapps.desktop"
+  # Default handler in Plasma. plasma-desktop owns the list of the same name
+  # in /usr/share/applications; the one in /etc/xdg is read before it.
+  install -Dm644 kde-mimeapps.list "$pkgdir/etc/xdg/kde-mimeapps.list"
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Luma's command line (luma help). The app writes this path into Steam launch options.
+exec /opt/luma/luma "$@"

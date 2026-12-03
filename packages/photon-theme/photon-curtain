@@ -1,0 +1,141 @@
+#!/usr/bin/bash
+# The power animations (D-40): login, wake, sleep and power off, each drawn
+# over the whole screen on the beat of its own sound.
+#
+#   photon-curtain login|wake|sleep|shutdown   play one now (sound and picture)
+#   photon-curtain on|off|status               the pictures (the sounds follow
+#                                              the sound settings)
+#   photon-curtain daemon                      the session service: login at
+#                                              start, then sleep and wake
+#
+# The picture is one Qt Quick scene (/usr/share/photon/curtain/Curtain.qml)
+# that waits in its first state; this script starts the sound and tells the
+# scene to go in the same moment, so the two stay together.
+set -u
+rc=photonrc
+run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+scene_file=/usr/share/photon/curtain/Curtain.qml
+log() { echo "photon-curtain: $*" >&2; }
+
+declare -A sound=([login]=desktop-login [wake]=suspend-resume [sleep]=suspend-start [shutdown]=system-shutdown)
+declare -A length=([login]=4.3 [wake]=1.7 [sleep]=1.8 [shutdown]=3.1)
+
+read_rc() { kreadconfig6 --file "$1" --group "$2" --key "$3" --default "$4" 2>/dev/null || echo "$4"; }
+
+pictures_on() {
+  [[ $(read_rc "$rc" Animations Power true) != false ]] || return 1
+  # Animations switched off for the whole desktop: no picture here either.
+  [[ $(read_rc kdeglobals KDE AnimationDurationFactor 1) != 0 ]] || return 1
+  [[ -r $scene_file && -n ${WAYLAND_DISPLAY:-} ]] || return 1
+  qml=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
+  [[ -x $qml ]]
+}
+
+sound_file() { # sound_file <scene> -> path, or nothing when it should stay silent
+  [[ $(read_rc kdeglobals Sounds Enable true) != false ]] || return 0
+  [[ $1 != login || $(read_rc "$rc" Sounds LoginSound true) != false ]] || return 0
+  command -v pw-play >/dev/null || return 0
+  local theme t ext dir
+  theme=$(read_rc kdeglobals Sounds Theme Photon)
+  for t in "${theme:-Photon}" Photon; do
+    for ext in wav oga ogg; do
+      for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/share; do
+        [[ -r $dir/sounds/$t/stereo/${sound[$1]}.$ext ]] && { echo "$dir/sounds/$t/stereo/${sound[$1]}.$ext"; return 0; }
+      done
+    done
+  done
+}
+
+end_held() { # a closing scene that is still up (black): take it away
+  local pid
+  [[ -r $run/photon-curtain.hold ]] || return 0
+  read -r pid < "$run/photon-curtain.hold"; rm -f "$run/photon-curtain.hold"
+  [[ $pid =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null
+  return 0
+}
+
+desktop_up() { busctl --user status org.kde.plasmashell >/dev/null 2>&1; }
+
+play() { # play <scene>
+  local scene=$1 file go out pid='' i ready=0
+  file=$(sound_file "$scene")
+  go=$run/photon-curtain.$$.go; out=$run/photon-curtain.$$.log
+  rm -f "$go" "$out"
+  if pictures_on; then
+    # Qt writes to the journal when it has no terminal; the marks are read from this file.
+    QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 \
+    QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell QML_XHR_ALLOW_FILE_READ=1 \
+      "$qml" "$scene_file" -- "scene=$scene" "go=$go" > "$out" 2>&1 &
+    pid=$!
+    for i in $(seq 250); do      # up to 5 s for the first frame
+      grep -q PHOTON_CURTAIN_READY "$out" 2>/dev/null && { ready=1; break; }
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.02
+    done
+    if (( ! ready )); then
+      log "no picture for '$scene': $(tail -n 3 "$out" 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
+      kill "$pid" 2>/dev/null; pid=''
+    fi
+  fi
+  if [[ $scene == login ]]; then
+    # Black until the desktop behind it is there, then a moment for its wallpaper.
+    for i in $(seq 100); do desktop_up && break; sleep 0.2; done
+    sleep 0.8
+  fi
+  # An opening scene takes over from a closing one that is still black.
+  [[ $scene == login || $scene == wake ]] && { [[ -n $pid ]] && sleep 0.05; end_held; }
+  echo go > "$go"
+  if [[ -n $file ]]; then
+    pw-play --media-role=Event "$file" 2>/dev/null &
+  fi
+  if [[ $scene == sleep || $scene == shutdown ]]; then
+    # Stay black until the computer is asleep or off; the scene ends itself
+    # if that does not happen.
+    [[ -n $pid ]] && echo "$pid" > "$run/photon-curtain.hold"
+    sleep "${length[$scene]}"
+  else
+    if [[ -n $pid ]]; then wait "$pid" 2>/dev/null; else [[ -n $file ]] && sleep "${length[$scene]}"; fi
+  fi
+  [[ -n $pid ]] && grep -q PHOTON_CURTAIN_GO "$out" 2>/dev/null && log "played $scene"
+  rm -f "$go" "$out"
+  return 0
+}
+
+daemon() {
+  # Not in Photon's VM test (the system credential photon.smoke), where the
+  # login scene would cover the screenshots; the test plays the scenes itself.
+  local smoke=/run/credentials/@system/photon.smoke lock='' line i
+  for i in $(seq 50); do       # the compositor's socket reaches the service manager a moment after it starts
+    [[ -n ${WAYLAND_DISPLAY:-} ]] && break
+    eval "$(systemctl --user show-environment 2>/dev/null | grep -E '^(WAYLAND_DISPLAY|DISPLAY)=' | sed 's/^/export /')"
+    sleep 0.2
+  done
+  [[ -e $smoke ]] || play login
+  take_lock() {
+    systemd-inhibit --what=sleep --mode=delay --who='Photon Orchestrator' --why='Sleep animation' sleep infinity &
+    lock=$!
+  }
+  drop_lock() { [[ -n $lock ]] && { pkill -P "$lock" 2>/dev/null; kill "$lock" 2>/dev/null; lock=''; }; }
+  trap 'drop_lock; pkill -P $$ 2>/dev/null; exit 0' TERM INT
+  take_lock
+  while read -r line; do
+    case $line in
+      *PrepareForSleep*true*) play sleep; drop_lock ;;
+      *PrepareForSleep*false*) take_lock; play wake ;;
+    esac
+  done < <(gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 2>/dev/null)
+}
+
+case ${1:-} in
+  login|wake|sleep|shutdown) play "$1" ;;
+  stop)
+    # The session is ending (logout, restart, power off). Not when it only
+    # changes to Game Mode, which asks for this by leaving a note.
+    if [[ -e $run/photon-curtain.skip ]]; then rm -f "$run/photon-curtain.skip"; else play shutdown; fi ;;
+  daemon) daemon ;;
+  on|off)
+    kwriteconfig6 --file "$rc" --group Animations --key Power "$([[ $1 == on ]] && echo true || echo false)"
+    echo "Power animations are $1." ;;
+  status) [[ $(read_rc "$rc" Animations Power true) != false ]] && echo true || echo false ;;
+  *) echo 'usage: photon-curtain login|wake|sleep|shutdown | on|off|status | daemon' >&2; exit 2 ;;
+esac

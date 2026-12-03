@@ -1,0 +1,36 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# OpenLogi (AprilNEA/OpenLogi): open-source settings for Logitech mice and
+# keyboards over HID++ (buttons, DPI, SmartShift), Unifying and Bolt
+# receivers and Bluetooth. Repackaged from the Arch package on its GitHub
+# release, so it comes signed from [photon]. Not installed by default: Photon
+# Welcome offers it when a Logitech device is connected (PLAN.md, Welcome).
+# To update: set pkgver and the sha256 from the release's SHA256SUMS.
+pkgname=openlogi-bin
+pkgver=0.9.0
+pkgrel=1
+pkgdesc='Logitech mouse and keyboard settings (HID++): buttons, DPI, SmartShift. Open-source Logi Options+ alternative'
+arch=('x86_64')
+url='https://github.com/AprilNEA/OpenLogi'
+license=('Apache-2.0 OR MIT')
+depends=('dbus' 'fontconfig' 'gcc-libs' 'glibc' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11'
+         'vulkan-icd-loader' 'wayland' 'systemd' 'hicolor-icon-theme')
+provides=("openlogi=$pkgver")
+# Both want the same HID++ devices (upstream: quit Solaar before OpenLogi).
+conflicts=('openlogi' 'solaar')
+options=('!strip' '!debug')
+source=("openlogi-v$pkgver-linux-amd64.pkg.tar.zst::$url/releases/download/v$pkgver/openlogi-v$pkgver-linux-amd64.pkg.tar.zst")
+noextract=("openlogi-v$pkgver-linux-amd64.pkg.tar.zst")
+sha256sums=('ba428a1d8043e7ef82c9576e9fa1d37c31be781cca304e59d655af4a0ab045d4')
+
+package() {
+  bsdtar -xf "openlogi-v$pkgver-linux-amd64.pkg.tar.zst" -C "$pkgdir" --exclude '.PKGINFO' --exclude '.MTREE' --exclude '.INSTALL' --exclude '.BUILDINFO'
+  # Packaged udev rules belong in /usr/lib/udev/rules.d; /etc is the admin's.
+  install -d "$pkgdir/usr/lib/udev/rules.d"
+  mv "$pkgdir/etc/udev/rules.d/"*.rules "$pkgdir/usr/lib/udev/rules.d/"
+  rm -rf "$pkgdir/etc"
+  # The agent runs for each user once installed; the link does what
+  # "systemctl --global enable" would.
+  install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
+  ln -s ../openlogi-agent.service "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants/openlogi-agent.service"
+}

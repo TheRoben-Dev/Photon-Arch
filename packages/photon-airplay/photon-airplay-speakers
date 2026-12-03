@@ -1,0 +1,253 @@
+#!/usr/bin/python3
+"""AirPlay speakers on the network, as PipeWire's RAOP discovery shows them.
+
+  photon-airplay speakers list               JSON: [{name, description, volume, muted, default, group?}]
+  photon-airplay speakers outputs            JSON: every other sound output [{name, description}]
+  photon-airplay speakers volume NAME PCT    set one speaker's volume (0-150)
+  photon-airplay speakers default NAME       play through this output
+  photon-airplay speakers local              play on this computer again, whatever the speakers do
+  photon-airplay speakers watch              keep the speaker group and the favourite speaker
+                                             (photon-airplay-send-watch.service)
+
+Speakers are matched by their description ("Kitchen"), because their PipeWire
+names contain the speaker's IP address, which changes. The group is a
+PipeWire combine sink, "AirPlay group", made of the group's speakers that are
+present; it is rebuilt as speakers come and go.
+"""
+import json
+import subprocess
+import sys
+import time
+
+GROUP_SINK = "photon_airplay_group"
+GROUP_DESC = "AirPlay group"
+
+
+def pactl(*args, check=True):
+    r = subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=10)
+    if check and r.returncode != 0:
+        raise SystemExit(f"pactl {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def sinks():
+    try:
+        return json.loads(pactl("-f", "json", "list", "sinks") or "[]")
+    except json.JSONDecodeError:
+        return []
+
+
+def default_sink():
+    return pactl("get-default-sink", check=False).strip()
+
+
+def volume_pct(sink):
+    vols = sink.get("volume", {})
+    vals = [int(str(v.get("value_percent", "0")).rstrip("%")) for v in vols.values()] or [0]
+    return round(sum(vals) / len(vals))
+
+
+def is_raop(sink):
+    return sink.get("name", "").startswith("raop_sink")
+
+
+def local_addresses():
+    try:
+        r = subprocess.run(["ip", "-j", "addr"], capture_output=True, text=True, timeout=5)
+        return {a["local"] for i in json.loads(r.stdout or "[]") for a in i.get("addr_info", []) if "local" in a}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return set()
+
+
+def is_self(sink, local=None):
+    """This computer's own AirPlay receiver, seen on the network. Playing to it
+    sends the sound back into this computer in a loop and blocks the receiver
+    for everyone (Roben, 2026-12-01), so it is never offered as a speaker."""
+    props = sink.get("properties", {})
+    ip = str(props.get("raop.ip", ""))
+    if ip and ip in (local if local is not None else local_addresses()):
+        return True
+    name = setting("AIRPLAY_NAME") or subprocess.run(["hostname"], capture_output=True, text=True).stdout.strip()
+    return bool(name) and sink.get("description", "") in (name, f"{name} Screen")
+
+
+def speakers(all_sinks=None):
+    local = local_addresses()
+    return [s for s in (all_sinks if all_sinks is not None else sinks()) if is_raop(s) and not is_self(s, local)]
+
+
+def setting(key):
+    r = subprocess.run(["photon-airplay", "get", key], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def cmd_list():
+    d = default_sink()
+    out = [{"name": s["name"], "description": s.get("description", s["name"]), "volume": volume_pct(s),
+            "muted": bool(s.get("mute")), "default": s["name"] == d}
+           for s in speakers()]
+    out.sort(key=lambda x: x["description"].lower())
+    for s in sinks():  # the speaker group, when it exists, goes first
+        if s["name"] == GROUP_SINK:
+            out.insert(0, {"name": s["name"], "description": s.get("description", "AirPlay group"),
+                           "volume": volume_pct(s), "muted": bool(s.get("mute")),
+                           "default": s["name"] == d, "group": True})
+    print(json.dumps(out))
+
+
+def cmd_outputs():
+    out = [{"name": s["name"], "description": s.get("description", s["name"])}
+           for s in sinks() if not is_raop(s) and s["name"] != GROUP_SINK and not s["name"].startswith("AirPlay")]
+    print(json.dumps(out))
+
+
+def local_output(all_sinks=None):
+    """This computer's own output to use: the chosen AirPlay output if it is
+    there, else the default if it is a local one, else the one PipeWire ranks
+    highest."""
+    all_sinks = all_sinks if all_sinks is not None else sinks()
+    own = [s for s in all_sinks if not is_raop(s) and s["name"] != GROUP_SINK and not s["name"].startswith("AirPlay")]
+    if not own:
+        return None
+    want = setting("AIRPLAY_AUDIO_OUTPUT")
+    pick = next((s for s in own if s["name"] == want), None) or next((s for s in own if s["name"] == default_sink()), None)
+    if pick is None:
+        def prio(s):
+            try:
+                return int(s.get("properties", {}).get("priority.session", 0))
+            except (TypeError, ValueError):
+                return 0
+        pick = max(own, key=prio)
+    return pick
+
+
+def keep_receiver_local():
+    """Sound received over AirPlay plays on this computer, never on an AirPlay
+    speaker: with a speaker as the default output, the receiver followed it,
+    and a speaker that stalls (a Mac's receiver, for one) stalled receiving
+    too (Roben, 2026-12-01). Moves the receiver's stream back when it lands
+    on a speaker."""
+    try:
+        inputs = json.loads(pactl("-f", "json", "list", "sink-inputs", check=False) or "[]")
+    except json.JSONDecodeError:
+        return
+    all_sinks = sinks()
+    by_index = {s.get("index"): s for s in all_sinks}
+    for i in inputs:
+        props = i.get("properties", {})
+        if props.get("node.name") != "AirPlay" and props.get("application.name") != "AirPlay":
+            continue
+        sink = by_index.get(i.get("sink"))
+        if sink is None or not (is_raop(sink) or sink["name"] == GROUP_SINK):
+            continue
+        pick = local_output(all_sinks)
+        if pick:
+            pactl("move-sink-input", str(i.get("index")), pick["name"], check=False)
+
+
+def cmd_local():
+    """Back to this computer's own output. Every stream moves with it, so
+    nothing stays on a speaker that hangs or went away."""
+    pick = local_output()
+    if pick is None:
+        raise SystemExit("no output of this computer's own was found")
+    pactl("set-default-sink", pick["name"])
+    for line in pactl("list", "short", "sink-inputs", check=False).splitlines():
+        idx = line.split("\t", 1)[0]
+        if idx.isdigit():
+            pactl("move-sink-input", idx, pick["name"], check=False)
+    print(pick.get("description", pick["name"]))
+
+
+def by_desc(all_sinks, desc):
+    return [s for s in speakers(all_sinks) if s.get("description") == desc]
+
+
+def sync_group(wanted, state):
+    """Rebuild the combine sink when the set of present members changed."""
+    all_sinks = sinks()
+    members = sorted({s["name"] for d in wanted for s in by_desc(all_sinks, d)})
+    if members == state.get("members") and any(s["name"] == GROUP_SINK for s in all_sinks):
+        return
+    if state.get("module"):
+        pactl("unload-module", state["module"], check=False)
+        state["module"] = None
+    state["members"] = members
+    if len(members) < 2:
+        return
+    was_default = default_sink() == GROUP_SINK or state.get("was_default", False)
+    mod = pactl("load-module", "module-combine-sink", f"sink_name={GROUP_SINK}",
+                f'sink_properties=device.description="{GROUP_DESC}"', "slaves=" + ",".join(members),
+                check=False).strip()
+    state["module"] = mod or None
+    if was_default and mod:
+        pactl("set-default-sink", GROUP_SINK, check=False)
+
+
+def sync_favourite(fav, state):
+    present = bool(fav and by_desc(sinks(), fav))
+    if present and not state.get("fav_present"):
+        # Just appeared: play through it (or through the group when it is in one).
+        group = [d for d in setting("AIRPLAY_SEND_GROUP").split("|") if d]
+        if fav in group and state.get("module"):
+            pactl("set-default-sink", GROUP_SINK, check=False)
+        else:
+            pactl("set-default-sink", by_desc(sinks(), fav)[0]["name"], check=False)
+    state["fav_present"] = present
+
+
+def cmd_watch():
+    group = [d for d in setting("AIRPLAY_SEND_GROUP").split("|") if d]
+    fav = setting("AIRPLAY_SEND_FAVOURITE")
+    state = {}
+    # Wait for PipeWire's pulse server
+    for _ in range(30):
+        if subprocess.run(["pactl", "info"], capture_output=True).returncode == 0:
+            break
+        time.sleep(2)
+    while True:
+        sync_group(group, state)
+        sync_favourite(fav, state)
+        keep_receiver_local()
+        # Block until a sink appears or goes away, a stream starts or moves,
+        # or the default output changes, then look again.
+        try:
+            p = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, text=True)
+            for line in p.stdout:
+                if "on sink #" in line and ("'new'" in line or "'remove'" in line):
+                    break
+                if "on sink-input #" in line and ("'new'" in line or "'change'" in line):
+                    keep_receiver_local()
+                if "on server" in line and "'change'" in line:
+                    keep_receiver_local()
+            p.terminate()
+        except OSError:
+            time.sleep(10)
+        time.sleep(1)
+
+
+def main(argv):
+    cmd = argv[0] if argv else "list"
+    if cmd == "list":
+        cmd_list()
+    elif cmd == "outputs":
+        cmd_outputs()
+    elif cmd == "volume" and len(argv) == 3:
+        pct = max(0, min(150, int(argv[2])))
+        pactl("set-sink-volume", argv[1], f"{pct}%")
+    elif cmd == "default" and len(argv) == 2:
+        if any(s["name"] == argv[1] and is_raop(s) and is_self(s) for s in sinks()):
+            raise SystemExit("that is this computer's own AirPlay receiver; playing to it would loop")
+        pactl("set-default-sink", argv[1])
+    elif cmd == "local":
+        cmd_local()
+    elif cmd == "watch":
+        cmd_watch()
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

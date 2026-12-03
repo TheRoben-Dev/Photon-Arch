@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.theroben_dev.Lightcone</id>
+  <name>Lightcone</name>
+  <summary>Controller-first media hub</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND LGPL-2.1-or-later AND LGPL-3.0-or-later</project_license>
+  <description>
+    <p>Movies, shows and music from local folders and from Jellyfin or Plex, with a controller layout for the couch and a desktop layout for mouse and keyboard.</p>
+  </description>
+  <launchable type="desktop-id">lightcone.desktop</launchable>
+  <url type="homepage">https://github.com/TheRoben-Dev/Lightcone</url>
+  <developer id="io.github.theroben_dev"><name>TheRoben</name></developer>
+  <categories><category>AudioVideo</category><category>Video</category><category>Player</category></categories>
+  <content_rating type="oars-1.1"/>
+</component>

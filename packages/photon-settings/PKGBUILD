@@ -1,0 +1,59 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+pkgname=photon-settings
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator system defaults'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed' 'polkit' 'findutils' 'coreutils' 'python' 'kconfig')
+source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults'
+        'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'photon-ssh' 'photon-ssh-firewall.service'
+        'sshd-photon.conf' '50-photon-firewalld-read.rules' 'photon-firewall-heal'
+        'photon-firewall-heal.service' 'photon-firewall-repair.service' 'photon-wallet' 'photon-wallet.service' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 80-photon.preset "$pkgdir/usr/lib/systemd/system-preset/80-photon.preset"
+  install -Dm644 photon-presets.hook "$pkgdir/usr/share/libalpm/hooks/photon-presets.hook"
+  install -Dm755 photon-apply-presets "$pkgdir/usr/lib/photon/photon-apply-presets"
+  # Default keyboard layout: Swedish. kxkbrc is the system-wide Plasma
+  # default (a user's own choice in System Settings overrides it); the
+  # defaults/locale file is what the live session and the installer read for
+  # the console keymap and time zone, which only files in /etc can hold.
+  install -Dm644 kxkbrc "$pkgdir/etc/xdg/kxkbrc"
+  install -Dm644 locale-defaults "$pkgdir/usr/share/photon/defaults/locale"
+  # sudo for the wheel group. The directory mode matches the sudo package.
+  install -dm750 "$pkgdir/etc/sudoers.d"
+  install -Dm440 sudoers-wheel "$pkgdir/etc/sudoers.d/10-photon-wheel"
+  # Remote login (D-23): the helper, no root logins, and SSH on the home
+  # network only. sshd itself is not enabled.
+  install -Dm755 photon-ssh "$pkgdir/usr/bin/photon-ssh"
+  install -Dm644 sshd-photon.conf "$pkgdir/etc/ssh/sshd_config.d/10-photon.conf"
+  install -Dm644 photon-ssh-firewall.service "$pkgdir/usr/lib/systemd/system/photon-ssh-firewall.service"
+  # Reading firewalld's state needs no password for wheel at the computer;
+  # changes still ask. Directory owner and mode as the polkit package has them.
+  install -d -o root -g 102 -m 750 "$pkgdir/usr/share/polkit-1/rules.d"
+  install -m644 50-photon-firewalld-read.rules "$pkgdir/usr/share/polkit-1/rules.d/50-photon-firewalld-read.rules"
+  # Firewall repair (D-39): empty zone files are removed before firewalld
+  # starts, and Photon's rules are put back after it. Both hang on
+  # firewalld.service, so they run whenever it starts.
+  install -Dm755 photon-firewall-heal "$pkgdir/usr/lib/photon/photon-firewall-heal"
+  install -Dm644 photon-firewall-heal.service "$pkgdir/usr/lib/systemd/system/photon-firewall-heal.service"
+  install -Dm644 photon-firewall-repair.service "$pkgdir/usr/lib/systemd/system/photon-firewall-repair.service"
+  install -d "$pkgdir/usr/lib/systemd/system/firewalld.service.wants"
+  ln -s ../photon-firewall-heal.service "$pkgdir/usr/lib/systemd/system/firewalld.service.wants/photon-firewall-heal.service"
+  ln -s ../photon-firewall-repair.service "$pkgdir/usr/lib/systemd/system/firewalld.service.wants/photon-firewall-repair.service"
+  # The wallet at a login without a password (D-41).
+  install -Dm755 photon-wallet "$pkgdir/usr/bin/photon-wallet"
+  install -Dm644 photon-wallet.service "$pkgdir/usr/lib/systemd/user/photon-wallet.service"
+  install -d "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants"
+  ln -s ../photon-wallet.service "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants/photon-wallet.service"
+  # Boot marker for the automated VM tests. Inert outside a VM, and on an
+  # installed system unless the VM passes the credential "photon.smoke".
+  install -Dm755 photon-smoke "$pkgdir/usr/lib/photon/photon-smoke"
+  install -Dm644 photon-smoke.service "$pkgdir/usr/lib/systemd/system/photon-smoke.service"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../photon-smoke.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/photon-smoke.service"
+}

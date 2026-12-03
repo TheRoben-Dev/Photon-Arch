@@ -1,0 +1,39 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Meta package: the gaming stack. Needs Arch's multilib repository (switched
+# on by migration 0004-multilib and by the installer). The Game Mode session
+# is photon-gamemode.
+pkgname=photon-gaming
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator gaming: Steam, gamescope, Proton tools, overlays and mod tools'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=(
+  # Steam (pulls steam-devices: controller udev rules) and its micro-compositor
+  'steam' 'gamescope'
+  # 32-bit graphics and audio for AMD and Intel; NVIDIA's are in photon-nvidia
+  'lib32-mesa' 'lib32-vulkan-radeon' 'lib32-vulkan-intel' 'lib32-pipewire' 'vulkan-tools'
+  # Overlay and performance governor, for 64 and 32-bit games
+  'mangohud' 'lib32-mangohud' 'gamemode' 'lib32-gamemode'
+  # The system Proton (D-20): Steam lists it as "Proton-GE", umu uses it
+  # through PROTONPATH. Nothing is fetched into the home directory for it.
+  'proton-ge-custom-bin'
+  # Proton outside Steam, and winetricks for Proton prefixes
+  'umu-launcher' 'protontricks'
+  # Roben's tools: mod manager and frame generation
+  'luma-modman-bin' 'scanline-bin'
+  # Double-click handler for Windows programs
+  'photon-winapps'
+)
+optdepends=('lutris: launcher for games from other stores'
+            'photon-gamemode: full-screen Steam session')
+source=('LICENSE' '60-photon-proton.conf' 'photon-ntsync.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 60-photon-proton.conf "$pkgdir/usr/lib/environment.d/60-photon-proton.conf"
+  install -Dm644 photon-ntsync.conf "$pkgdir/usr/lib/modules-load.d/photon-ntsync.conf"
+}

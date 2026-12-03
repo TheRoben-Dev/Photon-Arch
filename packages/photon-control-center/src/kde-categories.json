@@ -1,0 +1,52 @@
+{
+  "comment": "Where KDE's System Settings pages go in Control Center. KDE's categories (X-KDE-System-Settings-Parent-Category, walked up through /usr/share/systemsettings/categories) map to Photon sections; 'pages' places single pages; 'hidden' leaves pages out. Anything unmatched goes to 'fallback'. Check with: photon-control-center --list",
+  "fallback": "system",
+  "categories": {
+    "network": "network",
+    "networksettings": "network",
+    "connected-devices": "devices",
+    "bluetooth": "devices",
+    "hardware": "devices",
+    "display": "devices",
+    "input-devices": "devices",
+    "pointing-devices": "devices",
+    "hardware-input-touchscreen": "devices",
+    "keyboard": "devices",
+    "audio-and-video": "devices",
+    "audio": "devices",
+    "removable-storage": "devices",
+    "printers": "devices",
+    "powermanagement": "power",
+    "power-management": "power",
+    "appearance": "appearance",
+    "personalization": "appearance",
+    "themes": "appearance",
+    "font": "appearance",
+    "colors": "appearance",
+    "applications": "apps",
+    "applications-defaults": "apps",
+    "applications-permissions": "apps",
+    "windowmanagement": "apps",
+    "window-management": "apps",
+    "workspace": "apps",
+    "workspacebehavior": "apps",
+    "desktopbehavior": "apps",
+    "session": "apps",
+    "notifications": "apps",
+    "security-privacy": "system",
+    "regionalsettings": "system",
+    "language": "system",
+    "accessibility": "system",
+    "system-administration": "system"
+  },
+  "pages": {
+    "kcm_about-distro": "about",
+    "kcm_powerdevilprofilesconfig": "power",
+    "kcm_energyinfo": "power",
+    "kcm_updates": "updates",
+    "kcm_firewall": "network"
+  },
+  "hidden": [
+    "kcm_landingpage"
+  ]
+}

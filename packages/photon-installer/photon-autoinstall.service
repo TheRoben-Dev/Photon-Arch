@@ -1,0 +1,13 @@
+[Unit]
+Description=Photon Orchestrator unattended install (automated VM test)
+# Live medium, virtual machine, and an explicit credential: all three.
+ConditionKernelCommandLine=archisobasedir
+ConditionVirtualization=vm
+ConditionCredential=photon.autoinstall
+Wants=network-online.target
+After=network-online.target photon-live-setup.service photon-live-pacman-init.service
+
+[Service]
+Type=oneshot
+ImportCredential=photon.autoinstall
+ExecStart=/usr/lib/photon/photon-autoinstall

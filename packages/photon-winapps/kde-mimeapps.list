@@ -1,0 +1,11 @@
+# Photon Orchestrator defaults for the Plasma session. A user's own choice in
+# System Settings (~/.config/mimeapps.list) wins.
+[Default Applications]
+application/x-ms-dos-executable=photon-winapps.desktop
+application/x-msdownload=photon-winapps.desktop
+application/vnd.microsoft.portable-executable=photon-winapps.desktop
+application/x-dosexec=photon-winapps.desktop
+application/x-msi=photon-winapps.desktop
+application/x-ms-installer=photon-winapps.desktop
+application/x-bat=photon-winapps.desktop
+application/x-msdos-program=photon-winapps.desktop

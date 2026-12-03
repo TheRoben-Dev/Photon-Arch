@@ -1,0 +1,10 @@
+# Distro defaults for a new system. Read by photon-live and by the installer;
+# the installer lets the user change them.
+# XKB layout (graphical sessions) and console keymap (virtual consoles).
+XKB_LAYOUT=se
+CONSOLE_KEYMAP=sv-latin1
+TIMEZONE=Europe/Stockholm
+SYSTEM_LANG=en_US.UTF-8
+# Regional formats (dates, 24-hour clock, metric units, paper size, currency).
+# Empty means: same as SYSTEM_LANG.
+FORMAT_LOCALE=sv_SE.UTF-8

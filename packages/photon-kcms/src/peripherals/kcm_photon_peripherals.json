@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Peripherals",
+        "Description": "Apps for the mice, keyboards, headsets and lights connected now",
+        "Icon": "input-gaming",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "peripherals,mouse,keyboard,headset,rgb,logitech,razer,corsair,steelseries,stream deck,openrgb",
+    "X-Photon-Section": "devices",
+    "X-Photon-Order": 5
+}

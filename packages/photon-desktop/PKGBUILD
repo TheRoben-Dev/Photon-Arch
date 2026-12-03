@@ -1,0 +1,77 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Meta package: the desktop. Adding a dependency here installs it on every
+# system at the next update. Grows with later milestones (theme, apps,
+# printing, codecs).
+pkgname=photon-desktop
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator desktop: Plasma and everyday applications'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=(
+  # Distro core
+  'photon-keyring' 'photon-release' 'photon-migrate' 'photon-settings' 'photon-theme'
+  # Plasma (Wayland) and its login manager: plasma-meta's own list (Arch,
+  # read 2026-11-30 by ci/probe.sh) without Spectacle, which Screening
+  # replaces. When Plasma adds a component, add it here.
+  'aurorae' 'bluedevil' 'breeze' 'breeze-gtk' 'discover' 'drkonqi' 'flatpak-kcm'
+  'kactivitymanagerd' 'kde-cli-tools' 'kde-gtk-config' 'kdecoration' 'kdeplasma-addons'
+  'kglobalacceld' 'kinfocenter' 'kmenuedit' 'knighttime' 'kpipewire' 'krdp' 'kscreen'
+  'kscreenlocker' 'ksshaskpass' 'ksystemstats' 'kup' 'kwallet-pam' 'kwayland' 'kwin' 'kwrited'
+  'layer-shell-qt' 'libkscreen' 'libksysguard' 'libplasma' 'milou' 'ocean-sound-theme' 'oxygen'
+  'oxygen-sounds' 'plasma-activities' 'plasma-activities-stats' 'plasma-browser-integration'
+  'plasma-desktop' 'plasma-disks' 'plasma-firewall' 'plasma-integration' 'plasma-keyboard'
+  'plasma-login-manager' 'plasma-nm' 'plasma-pa' 'plasma-systemmonitor' 'plasma-thunderbolt'
+  'plasma-vault' 'plasma-welcome' 'plasma-workspace' 'polkit-kde-agent' 'powerdevil'
+  'print-manager' 'systemsettings' 'union' 'xdg-desktop-portal-kde'
+  'qt6-multimedia-ffmpeg'
+  # Everyday applications
+  'dolphin' 'konsole' 'kate' 'ark' 'gwenview' 'okular' 'kcalc'
+  # Web browser: Zen (vendored from the AUR, D-29). Not Firefox.
+  'zen-browser-bin'
+  # Chat: Fluxer, repackaged into [photon] (D-31)
+  'fluxer'
+  # Roben's apps (packages/*-bin) and a stock player for opening media files,
+  # until Lightcone can be handed a file (docs/upstream-requests/lightcone.md)
+  'nightgrid-bin' 'lightcone-bin' 'savefile-bin' 'haruna'
+  # The apps built into Plasma: search, shortcuts, menus, update notes
+  'photon-integrations'
+  # Photon's own system apps and System Settings pages (D-21)
+  'photon-kcms' 'photon-control-center' 'photon-welcome'
+  # Search by meaning in the launcher and KRunner, on this computer (D-43)
+  'photon-search'
+  # Screenshots: Screening (Roben's app, built into [photon]) instead of
+  # Spectacle; tesseract for its Capture Text
+  'screening' 'tesseract'
+  'photon-peripherals'
+  # Idle Node and Wake-on-LAN (D-34)
+  'photon-idle'
+  # AirPlay: receive audio and screen mirroring, send to speakers
+  'photon-airplay'
+  # Tailscale, set up for the desktop and on Control Center's Network page
+  # (D-44). Off until turned on there.
+  'photon-tailscale'
+  # Audio
+  'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'pipewire-jack' 'wireplumber' 'sof-firmware'
+  # Network, Bluetooth, firewall
+  'networkmanager' 'bluez' 'bluez-utils' 'firewalld' 'openssh'
+  # Graphics for AMD and Intel; NVIDIA is photon-nvidia
+  'mesa' 'vulkan-icd-loader' 'vulkan-radeon' 'vulkan-intel'
+  # Fonts
+  'noto-fonts' 'noto-fonts-emoji' 'ttf-jetbrains-mono'
+  # Base tools
+  'xdg-desktop-portal' 'xdg-desktop-portal-kde' 'iptables' 'tesseract-data-eng' 'flatpak' 'xdg-user-dirs' 'power-profiles-daemon' 'sudo' 'nano' 'less' 'bash-completion'
+)
+source=('providers.txt' 'mimeapps.list' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  # Default applications (web browser and what the browser must not take over).
+  install -Dm644 mimeapps.list "$pkgdir/etc/xdg/mimeapps.list"
+  # Provider choices that must be explicit install targets; read by the ISO
+  # build and by the installer.
+  install -Dm644 providers.txt "$pkgdir/usr/share/photon/defaults/desktop-providers"
+}

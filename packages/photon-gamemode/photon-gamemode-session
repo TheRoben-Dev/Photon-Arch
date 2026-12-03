@@ -1,0 +1,57 @@
+#!/usr/bin/bash
+# The "Game Mode" login session: the vendored gamescope session with a way
+# back. If gamescope does not come up, the next login is the desktop, so a
+# broken Game Mode can never lock the computer into a black screen.
+set -u
+state=${XDG_STATE_HOME:-$HOME/.local/state}/photon-gamemode
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+helper=/usr/lib/photon/photon-session-helper
+mkdir -p "$state"
+marker=${state:?}/starting
+
+if [[ -e $marker ]]; then
+  # The last start never got as far as a running gamescope (hang, power cut).
+  echo "photon-gamemode: the previous Game Mode start did not finish; starting the desktop" >&2
+  unlink "$marker"
+  date -u +%FT%TZ > "$state/failed"
+  pkexec "$helper" to-desktop
+  exit 0
+fi
+date -u +%FT%TZ > "$marker"
+
+# Unless this computer boots into Game Mode, the next login is the desktop
+# from now on: Steam's "Switch to Desktop", a crash and a power cut all end
+# up there.
+[[ $(photon-gamemode boot --get) == game ]] || pkexec "$helper" to-desktop
+
+# HDR ("photon-gamemode hdr"): while it is off, gamescope gets a display
+# script that says the screen has no HDR. See gamescope-sdr.lua for why.
+gs_scripts=${XDG_CONFIG_HOME:-$HOME/.config}/gamescope/scripts
+if [[ $(photon-gamemode hdr --get) == off ]]; then
+  mkdir -p "$gs_scripts" && ln -sfn /usr/lib/photon/gamescope-sdr.lua "$gs_scripts/photon-hdr.lua"
+elif [[ -L $gs_scripts/photon-hdr.lua ]]; then
+  unlink "$gs_scripts/photon-hdr.lua"
+fi
+
+# Decky Loader (plugins), unless switched off with "photon-gamemode decky off".
+# Never in the way of the session: a failure is only logged.
+photon-gamemode decky --start || echo "photon-gamemode: Decky Loader was not started" >&2
+
+# gamescope writes this file once it is up. Then the start counts as good.
+(
+  for _ in $(seq 90); do
+    if [[ -e $runtime/gamescope-environment ]]; then unlink "$marker" 2>/dev/null; exit 0; fi
+    sleep 1
+  done
+) &
+
+start-gamescope-session
+photon-gamemode decky --stop
+
+if [[ -e $marker ]]; then
+  echo "photon-gamemode: gamescope did not come up; the next login is the desktop" >&2
+  unlink "$marker"
+  date -u +%FT%TZ > "$state/failed"
+  pkexec "$helper" to-desktop
+fi
+exit 0

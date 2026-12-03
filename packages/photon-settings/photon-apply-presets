@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+# Apply each "enable" line of the Photon preset file exactly once per unit.
+#
+# A unit is recorded once its preset has been applied, and never touched
+# again, so disabling a service by hand sticks. Units that are not installed
+# yet are skipped and picked up when their package arrives.
+set -u
+preset=${PHOTON_PRESET_FILE:-/usr/lib/systemd/system-preset/80-photon.preset}
+state=${PHOTON_STATE_DIR:-/var/lib/photon}/presets-applied
+unitdir=${PHOTON_UNIT_DIR:-/usr/lib/systemd/system}
+[[ -r $preset ]] || exit 0
+mkdir -p "$(dirname "$state")" && touch "$state" || exit 0
+while read -r action unit _; do
+  [[ $action == enable && -n $unit ]] || continue
+  grep -qxF "$unit" "$state" && continue
+  [[ -e $unitdir/$unit ]] || continue
+  if systemctl --no-reload preset "$unit" >/dev/null 2>&1; then
+    echo "$unit" >> "$state"
+    echo "enabled $unit"
+  else
+    echo "could not apply the preset for $unit; will retry" >&2
+  fi
+done < "$preset"
+exit 0

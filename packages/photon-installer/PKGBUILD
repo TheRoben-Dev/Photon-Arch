@@ -1,0 +1,28 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# The scripted installer, shipped on the live medium. A graphical installer
+# (Calamares) follows at M9 and will drive the same steps.
+pkgname=photon-installer
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator installer (live medium)'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('MIT')
+depends=('bash' 'arch-install-scripts' 'util-linux' 'dosfstools' 'btrfs-progs' 'parted' 'pacman'
+         'networkmanager' 'photon-release' 'photon-settings')
+source=('photon-install' 'photon-autoinstall' 'photon-autoinstall.service' 'gaming-providers' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  local unitdir="$pkgdir/usr/lib/systemd/system"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 photon-install "$pkgdir/usr/bin/photon-install"
+  install -Dm755 photon-autoinstall "$pkgdir/usr/lib/photon/photon-autoinstall"
+  install -Dm644 gaming-providers "$pkgdir/usr/share/photon/defaults/gaming-providers"
+  install -Dm644 photon-autoinstall.service "$unitdir/photon-autoinstall.service"
+  # Enabled by a package-owned symlink; the unit's conditions keep it off
+  # unless a test VM asks for it.
+  install -d "$unitdir/multi-user.target.wants"
+  ln -s ../photon-autoinstall.service "$unitdir/multi-user.target.wants/photon-autoinstall.service"
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Let AirPlay through the firewall on the home network (once)
+After=firewalld.service NetworkManager.service network-online.target
+Wants=firewalld.service network-online.target
+ConditionFileNotEmpty=!/var/lib/photon/airplay-firewall-v2
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-airplay firewall
+
+[Install]
+WantedBy=multi-user.target

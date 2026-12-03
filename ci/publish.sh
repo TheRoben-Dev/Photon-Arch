@@ -26,10 +26,23 @@ cd "$dir"
 shopt -s nullglob
 first=(*.pkg.tar.zst *.pkg.tar.zst.sig photon.gpg photon-bootstrap.sh)
 last=("$repo.files" "$repo.files.sig" "$repo.db.sig" "$repo.db")
+# GitHub's upload endpoint fails now and then (seen: HTTP 404 on one asset in
+# the middle of a run, 2026-11-30). An upload replaces assets by name, so
+# running it again is safe; the database still only goes up after every
+# package did.
+upload() {
+  local try
+  for try in 1 2 3 4; do
+    gh release upload "$tag" "$@" --clobber && return 0
+    echo "upload failed (attempt $try of 4)" >&2
+    sleep $((try * 20))
+  done
+  return 1
+}
 echo "==> Uploading ${#first[@]} package files"
-gh release upload "$tag" "${first[@]}" --clobber
+upload "${first[@]}"
 echo "==> Uploading the database"
-gh release upload "$tag" "${last[@]}" --clobber
+upload "${last[@]}"
 
 echo "==> Removing stale assets"
 mapfile -t remote < <(gh release view "$tag" --json assets --jq '.assets[].name')

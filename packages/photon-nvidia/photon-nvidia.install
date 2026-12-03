@@ -1,0 +1,7 @@
+_services() {
+  # Save and restore video memory around suspend. No-ops where nvidia-utils
+  # already enables them.
+  systemctl enable nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service >/dev/null 2>&1 || true
+}
+post_install() { _services; }
+post_upgrade() { _services; }

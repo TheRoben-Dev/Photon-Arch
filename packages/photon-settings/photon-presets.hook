@@ -1,0 +1,13 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/systemd/system-preset/80-photon.preset
+Target = usr/lib/systemd/system/*.service
+Target = usr/lib/systemd/system/*.timer
+Target = usr/lib/systemd/system/*.socket
+
+[Action]
+Description = Applying Photon Orchestrator service defaults...
+When = PostTransaction
+Exec = /usr/lib/photon/photon-apply-presets

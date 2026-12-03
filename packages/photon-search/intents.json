@@ -1,0 +1,488 @@
+{
+ "_comment": "Ways people ask for things, so search finds them by meaning. 'page' and 'app' add phrases to that settings page or app (shown only when it is installed); 'run' is an action of its own. Keep phrases short and plain, one idea each.",
+ "pages": {
+  "kcm_nightlight": [
+   "make the screen warmer",
+   "reduce blue light",
+   "less blue light at night",
+   "orange screen in the evening",
+   "screen too blue",
+   "easier on the eyes at night"
+  ],
+  "kcm_kscreen": [
+   "change screen resolution",
+   "refresh rate",
+   "set up a second monitor",
+   "rotate the screen",
+   "make everything bigger",
+   "scale the display",
+   "HDR",
+   "turn on HDR"
+  ],
+  "kcm_fonts": [
+   "make text bigger",
+   "text too small",
+   "change the font size"
+  ],
+  "kcm_colors": [
+   "change colours",
+   "accent colour"
+  ],
+  "kcm_lookandfeel": [
+   "dark mode",
+   "light mode",
+   "change the theme"
+  ],
+  "kcm_wallpaper": [
+   "change the wallpaper",
+   "desktop background",
+   "background picture"
+  ],
+  "kcm_bluetooth": [
+   "connect headphones",
+   "pair a bluetooth device",
+   "connect a controller",
+   "connect a speaker"
+  ],
+  "kcm_pulseaudio": [
+   "volume",
+   "sound is too quiet",
+   "no sound",
+   "choose speakers or headphones",
+   "microphone not working",
+   "change audio output"
+  ],
+  "kcm_users": [
+   "change my password",
+   "add a user",
+   "change my profile picture"
+  ],
+  "kcm_networkmanagement": [
+   "connect to wifi",
+   "wifi password",
+   "set up a VPN",
+   "internet not working"
+  ],
+  "kcm_mouse": [
+   "mouse too fast",
+   "mouse too slow",
+   "pointer speed",
+   "mouse acceleration"
+  ],
+  "kcm_touchpad": [
+   "tap to click",
+   "touchpad scrolling direction"
+  ],
+  "kcm_keyboard": [
+   "keyboard layout",
+   "change the keyboard language",
+   "type in another language"
+  ],
+  "kcm_screenlocker": [
+   "lock the screen automatically",
+   "lock screen timeout"
+  ],
+  "kcm_notifications": [
+   "do not disturb",
+   "too many notifications",
+   "turn off notifications"
+  ],
+  "kcm_powerdevilprofilesconfig": [
+   "screen turns off too quickly",
+   "when the computer sleeps",
+   "power saving"
+  ],
+  "kcm_autostart": [
+   "start an app at login",
+   "apps that open when I log in"
+  ],
+  "kcm_regionandlang": [
+   "change the language",
+   "date format",
+   "time format",
+   "currency"
+  ],
+  "kcm_clock": [
+   "set the time",
+   "time zone",
+   "date and time"
+  ],
+  "kcm_componentchooser": [
+   "default browser",
+   "default apps",
+   "open links with"
+  ],
+  "kcm_printer_manager": [
+   "add a printer",
+   "printer not working"
+  ],
+  "kcm_gamecontroller": [
+   "test a gamepad",
+   "controller buttons"
+  ],
+  "kcm_photon_updates": [
+   "check for updates",
+   "update the system",
+   "install updates",
+   "is there a new version"
+  ],
+  "kcm_photon_gaming": [
+   "play on the TV",
+   "console mode",
+   "big picture mode"
+  ],
+  "kcm_photon_power": [
+   "wake the computer from my phone",
+   "wake on lan",
+   "keep it on but save power"
+  ],
+  "kcm_photon_remote": [
+   "log in from another computer",
+   "ssh into this computer"
+  ],
+  "kcm_photon_airplay": [
+   "mirror my iphone",
+   "play music from my phone",
+   "cast my iphone screen"
+  ],
+  "kcm_photon_apple_airpods": [
+   "airpods battery",
+   "noise cancelling on my airpods"
+  ],
+  "kcm_photon_apple_airdrop": [
+   "send a file to my iphone",
+   "get photos from my phone"
+  ],
+  "kcm_photon_apple_ipad": [
+   "use my ipad as a second screen"
+  ],
+  "kcm_photon_apple_icloud": [
+   "icloud calendar",
+   "icloud photos",
+   "sync contacts"
+  ],
+  "kcm_photon_about": [
+   "what version is this",
+   "how much memory do I have",
+   "what graphics card do I have",
+   "system information"
+  ],
+  "kcm_photon_graphics": [
+   "graphics driver",
+   "nvidia driver",
+   "secure boot"
+  ],
+  "kcm_photon_peripherals": [
+   "rgb lighting",
+   "mouse software",
+   "headset software"
+  ],
+  "kcm_photon_home": [
+   "trust this network",
+   "home network",
+   "firewall"
+  ],
+  "kcm_photon_login": [
+   "turn off the startup animation",
+   "login sound",
+   "wallet keeps asking for a password",
+   "open kwallet automatically"
+  ],
+  "kcm_photon_tailscale": [
+   "reach my pc from anywhere",
+   "private network between my devices",
+   "vpn to home"
+  ]
+ },
+ "apps": {
+  "org.kde.plasma-systemmonitor.desktop": [
+   "task manager",
+   "what is using my cpu",
+   "close a frozen app",
+   "memory usage",
+   "the computer is slow",
+   "see cpu and memory usage"
+  ],
+  "org.kde.dolphin.desktop": [
+   "find my files",
+   "open my downloads",
+   "file explorer"
+  ],
+  "org.kde.konsole.desktop": [
+   "open a terminal",
+   "command line",
+   "command prompt"
+  ],
+  "org.kde.kcalc.desktop": [
+   "do some math",
+   "calculator"
+  ],
+  "org.kde.kate.desktop": [
+   "write a note",
+   "edit a text file",
+   "notepad"
+  ],
+  "org.kde.ark.desktop": [
+   "open a zip file",
+   "extract an archive",
+   "unzip"
+  ],
+  "org.kde.gwenview.desktop": [
+   "view photos",
+   "look at pictures"
+  ],
+  "org.kde.okular.desktop": [
+   "read a pdf",
+   "open a document"
+  ],
+  "org.kde.haruna.desktop": [
+   "play a video",
+   "watch a movie"
+  ],
+  "steam.desktop": [
+   "play games",
+   "my game library"
+  ],
+  "org.kde.discover.desktop": [
+   "install an app",
+   "get new software",
+   "app store"
+  ],
+  "dev.nightgrid.Nightgrid.desktop": [
+   "my game library",
+   "launch a game"
+  ],
+  "org.photon.ControlCenter.desktop": [
+   "settings",
+   "control panel",
+   "system settings"
+  ],
+  "zen.desktop": [
+   "browse the internet",
+   "open a website"
+  ],
+  "firefox.desktop": [
+   "browse the internet",
+   "open a website"
+  ],
+  "org.mozilla.firefox.desktop": [
+   "browse the internet",
+   "open a website"
+  ],
+  "google-chrome.desktop": [
+   "browse the internet",
+   "open a website"
+  ],
+  "brave-browser.desktop": [
+   "browse the internet",
+   "open a website"
+  ],
+  "gimp.desktop": [
+   "edit a picture",
+   "crop and retouch images",
+   "photoshop"
+  ],
+  "org.gimp.GIMP.desktop": [
+   "edit a picture",
+   "crop and retouch images",
+   "photoshop"
+  ],
+  "org.kde.krita.desktop": [
+   "draw a picture",
+   "digital painting"
+  ],
+  "com.obsproject.Studio.desktop": [
+   "record gameplay",
+   "record my screen",
+   "live stream",
+   "go live on youtube"
+  ],
+  "discord.desktop": [
+   "chat with friends",
+   "voice chat",
+   "talk to my friends"
+  ],
+  "com.discordapp.Discord.desktop": [
+   "chat with friends",
+   "voice chat",
+   "talk to my friends"
+  ],
+  "vesktop.desktop": [
+   "chat with friends",
+   "voice chat",
+   "talk to my friends"
+  ],
+  "dev.vencord.Vesktop.desktop": [
+   "chat with friends",
+   "voice chat",
+   "talk to my friends"
+  ],
+  "spotify.desktop": [
+   "listen to music",
+   "play a song"
+  ],
+  "com.spotify.Client.desktop": [
+   "listen to music",
+   "play a song"
+  ],
+  "org.mozilla.Thunderbird.desktop": [
+   "read my email",
+   "write an email"
+  ],
+  "thunderbird.desktop": [
+   "read my email",
+   "write an email"
+  ],
+  "org.kde.kdenlive.desktop": [
+   "edit a video",
+   "cut a clip"
+  ],
+  "libreoffice-writer.desktop": [
+   "write a document",
+   "word processor",
+   "microsoft word"
+  ],
+  "libreoffice-calc.desktop": [
+   "make a spreadsheet",
+   "excel"
+  ],
+  "libreoffice-impress.desktop": [
+   "make a presentation",
+   "powerpoint",
+   "slides"
+  ],
+  "heroic.desktop": [
+   "epic games",
+   "gog games"
+  ],
+  "net.lutris.Lutris.desktop": [
+   "install a windows game"
+  ],
+  "lutris.desktop": [
+   "install a windows game"
+  ],
+  "org.kde.elisa.desktop": [
+   "listen to music",
+   "play a song"
+  ],
+  "io.github.theroben.Screening.desktop": [
+   "take a screenshot",
+   "capture part of the screen",
+   "copy text from the screen"
+  ]
+ },
+ "actions": [
+  {
+   "id": "gamemode",
+   "title": "Switch to Game Mode",
+   "subtitle": "Steam's big-screen session",
+   "icon": "photon-launcher-gamemode",
+   "run": [
+    "photon-gamemode",
+    "switch",
+    "game"
+   ],
+   "phrases": [
+    "game mode",
+    "switch to game mode",
+    "play on the couch",
+    "steam deck mode"
+   ]
+  },
+  {
+   "id": "lock",
+   "title": "Lock the screen",
+   "subtitle": "Session",
+   "icon": "system-lock-screen",
+   "run": [
+    "loginctl",
+    "lock-session"
+   ],
+   "phrases": [
+    "lock the screen",
+    "lock my computer",
+    "I'm stepping away"
+   ]
+  },
+  {
+   "id": "sleep",
+   "title": "Sleep",
+   "subtitle": "Session",
+   "icon": "system-suspend",
+   "run": [
+    "systemctl",
+    "suspend"
+   ],
+   "phrases": [
+    "put the computer to sleep",
+    "suspend",
+    "sleep now"
+   ]
+  },
+  {
+   "id": "restart",
+   "title": "Restart…",
+   "subtitle": "Session",
+   "icon": "system-reboot",
+   "run": [
+    "qdbus6",
+    "org.kde.LogoutPrompt",
+    "/LogoutPrompt",
+    "promptReboot"
+   ],
+   "phrases": [
+    "restart the computer",
+    "reboot"
+   ]
+  },
+  {
+   "id": "shutdown",
+   "title": "Shut down…",
+   "subtitle": "Session",
+   "icon": "system-shutdown",
+   "run": [
+    "qdbus6",
+    "org.kde.LogoutPrompt",
+    "/LogoutPrompt",
+    "promptShutDown"
+   ],
+   "phrases": [
+    "shut down the computer",
+    "turn off the pc",
+    "power off"
+   ]
+  },
+  {
+   "id": "logout",
+   "title": "Log out…",
+   "subtitle": "Session",
+   "icon": "system-log-out",
+   "run": [
+    "qdbus6",
+    "org.kde.LogoutPrompt",
+    "/LogoutPrompt",
+    "promptLogout"
+   ],
+   "phrases": [
+    "log out",
+    "sign out",
+    "switch user"
+   ]
+  },
+  {
+   "id": "trash",
+   "title": "Open the trash",
+   "subtitle": "Dolphin",
+   "icon": "user-trash",
+   "run": [
+    "xdg-open",
+    "trash:/"
+   ],
+   "phrases": [
+    "open the trash",
+    "recycle bin",
+    "restore a deleted file"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,332 @@
+#!/usr/bin/python3
+"""Enter Idle Node by itself when the computer is not being used (D-37).
+
+Run by photon-idle-auto.service, which exists only while the user has
+switched this on ("photon-idle auto on"). Idle Node starts when BOTH hold:
+
+  - nobody has touched a keyboard, mouse or controller for `minutes`, and
+  - for the last CLEAR seconds nothing was going on that Idle Node would
+    interrupt (it freezes the whole session, see README.md).
+
+What counts as "going on" is the user's choice in /etc/photon/idle-auto.conf:
+sound playing, a game running, a download or upload, a busy processor or
+drive, someone logged in over SSH. A package transaction and a program that
+has asked the system not to sleep always count. An optional time window
+limits it to certain hours.
+
+The compositor cannot be asked for idle time from here (and there is none in
+Game Mode's sense on every setup), so input is read from /dev/input, as
+photon-idle-watch does. Only the fact that a key or button event happened is
+used; nothing is recorded.
+"""
+import glob
+import json
+import os
+import select
+import struct
+import subprocess
+import sys
+import time
+
+CONF = "/etc/photon/idle-auto.conf"
+STATE_DIR = "/run/photon-idle-auto"
+EVENT = struct.Struct("llHHi")      # struct input_event on 64-bit
+EV_KEY, EV_REL = 1, 2
+SAMPLE = 15.0                       # seconds between looks at the system
+CLEAR = 60.0                        # blockers must have been absent this long
+DEFAULTS = {
+    "minutes": "30",
+    "schedule": "off", "from": "23:00", "to": "07:00",
+    "audio": "on", "games": "on", "network": "on", "network_kbps": "250",
+    "busy": "on", "ssh": "off",
+}
+
+
+def read_conf(path=CONF):
+    conf = dict(DEFAULTS)
+    try:
+        for line in open(path, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                if key.strip() in conf:
+                    conf[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return conf
+
+
+def on(conf, key):
+    return conf.get(key) == "on"
+
+
+def number(conf, key, low, high):
+    try:
+        return max(low, min(high, int(conf[key])))
+    except (KeyError, ValueError):
+        return int(DEFAULTS[key])
+
+
+def minutes_of(text):
+    try:
+        h, m = text.split(":")
+        h, m = int(h), int(m)
+        if 0 <= h < 24 and 0 <= m < 60:
+            return h * 60 + m
+    except ValueError:
+        pass
+    return None
+
+
+def in_schedule(conf, now=None):
+    if not on(conf, "schedule"):
+        return True
+    start, end = minutes_of(conf["from"]), minutes_of(conf["to"])
+    if start is None or end is None or start == end:
+        return True
+    t = time.localtime(now)
+    cur = t.tm_hour * 60 + t.tm_min
+    return start <= cur < end if start < end else (cur >= start or cur < end)
+
+
+# --- What is going on --------------------------------------------------------
+
+def audio_playing():
+    """A sound card is being played to (ALSA says so, whoever the player is)."""
+    for path in glob.glob("/proc/asound/card*/pcm*p/sub*/status"):
+        try:
+            if "state: RUNNING" in open(path).read():
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def game_running():
+    """A game started by Steam, or anything under Wine."""
+    for path in glob.glob("/proc/[0-9]*/cmdline"):
+        try:
+            cmd = open(path, "rb").read(600)
+        except OSError:
+            continue
+        if b"SteamLaunch\0AppId=" in cmd or b"SteamLaunch AppId=" in cmd:
+            return True
+        first = cmd.split(b"\0", 1)[0].rsplit(b"/", 1)[-1]
+        if first in (b"wineserver", b"wine-preloader", b"wine64-preloader"):
+            return True
+    return False
+
+
+def inhibited():
+    """A program holds a blocking sleep or idle inhibitor (a film player, a
+    disc burner, a backup)."""
+    try:
+        out = subprocess.run(["busctl", "--json=short", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                              "org.freedesktop.login1.Manager", "ListInhibitors"],
+                             capture_output=True, text=True, timeout=5).stdout
+        for what, _who, _why, mode, *_ in json.loads(out)["data"][0]:
+            if mode == "block" and ({"sleep", "idle"} & set(what.split(":"))):
+                return True
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def remote_login():
+    try:
+        out = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True, timeout=5).stdout
+        for line in out.splitlines():
+            sid = line.split()[0]
+            show = subprocess.run(["loginctl", "show-session", sid, "-p", "Remote", "-p", "State", "--value"],
+                                  capture_output=True, text=True, timeout=5).stdout.split()
+            if show[:1] == ["yes"] and "closing" not in show:
+                return True
+    except (OSError, IndexError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def package_transaction():
+    return os.path.exists("/var/lib/pacman/db.lck")
+
+
+class Rates:
+    """Network, processor and drive use since the last look."""
+
+    def __init__(self):
+        self.last = self.read()
+
+    @staticmethod
+    def read():
+        net = 0
+        try:
+            for line in open("/proc/net/dev").read().splitlines()[2:]:
+                name, rest = line.split(":", 1)
+                if name.strip() == "lo":
+                    continue
+                f = rest.split()
+                net += int(f[0]) + int(f[8])
+        except (OSError, ValueError, IndexError):
+            pass
+        busy = total = 0
+        try:
+            f = [int(v) for v in open("/proc/stat").readline().split()[1:9]]
+            total, busy = sum(f), sum(f) - f[3] - f[4]
+        except (OSError, ValueError, IndexError):
+            pass
+        disk = 0
+        try:
+            for line in open("/proc/diskstats"):
+                f = line.split()
+                # Whole drives only: sdX, nvmeXnY, vdX, mmcblkX.
+                n = f[2]
+                if n.startswith(("loop", "ram", "zram", "dm-")) or (n[-1].isdigit() and ("p" in n[-4:] or n.startswith(("sd", "vd")))):
+                    continue
+                disk += int(f[5]) + int(f[9])           # sectors read + written
+        except (OSError, ValueError, IndexError):
+            pass
+        return time.monotonic(), net, busy, total, disk
+
+    def sample(self):
+        """(network kB/s, processor share 0..1, drive MB/s)."""
+        cur = self.read()
+        t0, n0, b0, c0, d0 = self.last
+        t1, n1, b1, c1, d1 = cur
+        self.last = cur
+        dt = max(0.001, t1 - t0)
+        return ((n1 - n0) / 1000 / dt, (b1 - b0) / max(1, c1 - c0), (d1 - d0) * 512 / 1e6 / dt)
+
+
+def blockers(conf, rates):
+    """Names of what is going on right now, for the status and the log."""
+    found = []
+    kbps, cpu, mbps = rates.sample()
+    if package_transaction():
+        found.append("packages")
+    if inhibited():
+        found.append("inhibitor")
+    if on(conf, "audio") and audio_playing():
+        found.append("audio")
+    if on(conf, "games") and game_running():
+        found.append("game")
+    if on(conf, "network") and kbps > number(conf, "network_kbps", 10, 1000000):
+        found.append("network")
+    if on(conf, "busy") and (cpu > 0.25 or mbps > 10):
+        found.append("busy")
+    if on(conf, "ssh") and remote_login():
+        found.append("ssh")
+    return found
+
+
+# --- Input -------------------------------------------------------------------
+
+class Input:
+    def __init__(self):
+        self.known = {}
+        self.scan()
+
+    def scan(self):
+        for path in glob.glob("/dev/input/event*"):
+            if path not in self.known:
+                try:
+                    self.known[path] = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+                except OSError:
+                    pass
+
+    def wait(self, timeout):
+        """True if a key, button or pointer movement arrived within timeout."""
+        fds = list(self.known.values())
+        try:
+            ready, _, _ = select.select(fds, [], [], timeout)
+        except (OSError, ValueError):
+            ready = []
+        if not fds:
+            time.sleep(timeout)
+        used = False
+        for fd in ready:
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except BlockingIOError:
+                continue
+            except OSError:
+                for path, known in list(self.known.items()):
+                    if known == fd:
+                        del self.known[path]
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                continue
+            for off in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                _, _, etype, _, value = EVENT.unpack_from(data, off)
+                if (etype == EV_KEY and value == 1) or etype == EV_REL:
+                    used = True
+        return used
+
+
+def idle_node_active():
+    return subprocess.run(["systemctl", "-q", "is-active", "photon-idle.service"]).returncode == 0
+
+
+def write_state(state):
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        tmp = STATE_DIR + "/state.json.new"
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, STATE_DIR + "/state.json")
+    except OSError:
+        pass
+
+
+def main():
+    inputs, rates = Input(), Rates()
+    now = time.monotonic()
+    last_input = last_blocked = last_sample = now
+    conf, found = read_conf(), []
+    while True:
+        if inputs.wait(min(SAMPLE, 5.0)):
+            last_input = time.monotonic()
+            # A burst of events is one use: do not spin on a moving mouse.
+            time.sleep(1.0)
+            inputs.wait(0)
+        now = time.monotonic()
+        if now - last_sample < SAMPLE:
+            continue
+        last_sample = now
+        inputs.scan()
+        conf = read_conf()
+        if idle_node_active():
+            # In Idle Node: the clock starts again when it ends.
+            last_input = last_blocked = now
+            rates.sample()
+            write_state({"idle_seconds": 0, "blocked_by": [], "in_schedule": in_schedule(conf), "idle_node": True})
+            continue
+        found = blockers(conf, rates)
+        if found:
+            last_blocked = now
+        need = number(conf, "minutes", 1, 1440) * 60
+        idle = now - last_input
+        scheduled = in_schedule(conf)
+        write_state({"idle_seconds": int(idle), "needed_seconds": need, "blocked_by": found,
+                     "clear_seconds": int(now - last_blocked), "in_schedule": scheduled, "idle_node": False})
+        if idle >= need and now - last_blocked >= CLEAR and scheduled:
+            print(f"photon-idle-auto: unused for {int(idle // 60)} min, nothing running that it would interrupt: entering Idle Node",
+                  file=sys.stderr, flush=True)
+            subprocess.run(["systemctl", "start", "--no-block", "photon-idle.service"])
+            last_input = last_blocked = time.monotonic()
+            time.sleep(10)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        # One look, for "photon-idle auto status" when the service is off.
+        c, r = read_conf(), Rates()
+        time.sleep(1.0)
+        print(json.dumps({"blocked_by": blockers(c, r), "in_schedule": in_schedule(c)}))
+        sys.exit(0)
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(0)

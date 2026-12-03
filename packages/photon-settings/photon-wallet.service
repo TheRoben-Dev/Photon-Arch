@@ -1,0 +1,15 @@
+[Unit]
+Description=Open the wallet at a login without a password
+# Once the compositor is there (the wallet service needs the session's
+# environment) and before the desktop's own services ask for saved passwords.
+After=plasma-kwin_wayland.service
+Before=plasma-plasmashell.service plasma-kded6.service plasma-ksmserver.service xdg-desktop-autostart.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/photon-wallet unlock
+TimeoutStartSec=20
+# The wallet service it starts stays.
+KillMode=none

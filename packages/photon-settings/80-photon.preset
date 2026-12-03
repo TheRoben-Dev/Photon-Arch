@@ -1,0 +1,25 @@
+# Services Photon Orchestrator turns on by default.
+#
+# Arch does not apply presets when a package is installed, so
+# photon-apply-presets (run from a pacman hook) applies each line here once,
+# as soon as the unit exists. After that the choice belongs to the user:
+# a unit that was disabled by hand is not enabled again.
+enable NetworkManager.service
+enable plasmalogin.service
+enable bluetooth.service
+enable firewalld.service
+enable systemd-timesyncd.service
+enable fstrim.timer
+# Rollback (photon-boot): keep the boot menu in step with snapper, and prune
+# old snapshots.
+enable limine-snapper-sync.service
+enable snapper-cleanup.timer
+# AirPlay (photon-airplay): discovery, the timing service that AirPlay 2
+# needs, and the one-time firewall rule. The receivers themselves are user
+# services.
+enable avahi-daemon.service
+enable nqptp.service
+enable photon-airplay-firewall.service
+# Remote login (D-23): sshd stays off until "photon-ssh on"; this only keeps
+# SSH out of the public firewall zone.
+enable photon-ssh-firewall.service
