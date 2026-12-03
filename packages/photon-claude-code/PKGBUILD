@@ -1,0 +1,28 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Claude Code, Anthropic's coding agent for the terminal (D-47). Optional: not
+# part of photon-desktop. Claude Code is proprietary ("All rights reserved"),
+# so Photon does not repackage its binary. This puts `claude` on the PATH as a
+# launcher that, on first run, installs Claude Code into the user's ~/.local
+# with Anthropic's own installer and then starts it. Claude Code updates
+# itself from there, so no version here ever needs raising and pacman never
+# depends on Anthropic's servers (D-32).
+pkgname=photon-claude-code
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: Claude Code, installed and kept up to date per user'
+arch=('any')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('GPL-3.0-or-later')
+depends=('bash' 'curl' 'coreutils')
+optdepends=('git: Claude Code works with Git repositories'
+            'ripgrep: faster code search')
+provides=('claude-code')
+conflicts=('claude-code')
+source=('claude' 'LICENSE')
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 claude "$pkgdir/usr/bin/claude"
+}

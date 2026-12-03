@@ -802,6 +802,20 @@ is the apps thread's part.
 
 **Not verified yet:** switching on real hardware. CI covers the files and the switcher (`ci/tests/look.sh`) and a switch in a running Plasma session (`ci/vm/theme.sh`, phase `looks`).
 
+### D-47 · Claude Code, installed per user
+
+**Asked (Roben, 2026-12-03):** Claude Code on Photon, packaged into Photon's repo so it fits D-32 and updates without manual bumps.
+
+**Checked.** Claude Code is proprietary: its license reads "© Anthropic PBC. All rights reserved", with use under Anthropic's Commercial Terms. Nothing there allows putting its binary on Photon's public GitHub Releases, so a repackaged `claude-code-bin` in [photon] is out. Anthropic does publish signed apt, dnf and apk repositories, but no pacman one, and D-32 rules out an outside repository anyway. The AUR packages download the binary on the user's machine at build time, which is not redistribution but would need a bump for every release.
+
+**Decided (by Claude).**
+- New package `photon-claude-code` puts `claude` on the PATH as a small launcher. The first time it runs, it installs Claude Code with Anthropic's own installer (`claude.ai/install.sh`, which checks the download's checksum) into that user's `~/.local`, then starts it. After that it only starts it.
+- **Updates:** Claude Code's own background updater keeps it current, per user, on Anthropic's `latest` channel (`PHOTON_CLAUDE_CHANNEL=stable claude --photon-reinstall` switches to the week-old one, or `autoUpdatesChannel` in `~/.claude/settings.json`). The package has no version to raise, so `ci/check-updates.sh` does not track it, and pacman never reaches Anthropic: an outage there cannot hold up an OS update.
+- **Optional,** not in `photon-desktop`: `sudo pacman -S photon-claude-code`. It `provides` and `conflicts` `claude-code` so an AUR copy cannot fight it over `/usr/bin/claude`.
+- No menu entry or icon: it is a terminal program.
+
+**Tradeoff:** Claude Code itself is not a pacman package, so `pacman -Syu` does not update it and removing the package leaves `~/.local/share/claude` behind (`rm -rf ~/.local/share/claude ~/.local/bin/claude` clears it). `claude --photon-reinstall` repairs a broken install.
+
 ### D-48 · Lock keys: Photon's own indicator, never focused
 
 **Asked (Roben, 2026-12-03):** Caps Lock and Num Lock "pop up in the center and block additional typing until they go away (or are manually dismissed)".
