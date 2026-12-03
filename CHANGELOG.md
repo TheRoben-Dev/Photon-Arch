@@ -4,6 +4,11 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Caps Lock and Num Lock no longer block typing (2026-12-03)
+
+- The popup that sat in the middle of the screen and swallowed key presses was OpenLogi's (Logitech keyboards), which KWin focused like any window. Photon now shows lock keys itself (D-48, `photon-lockkeys`): a small dossier strip at the bottom centre, above the panel, for 1.5 s, that can never take focus or a click, so typing carries on. Red only marks a lock turning on; it follows the Look. Design approved by Roben.
+- OpenLogi's own popup is turned off once (turning it back on in OpenLogi sticks), and a KWin rule keeps it from ever taking focus.
+
 ### Looks (2026-12-03)
 
 - Five Looks, switched in one go from Control Center > Appearance > Looks or `photon-look set` (D-46, Roben): **Dossier** (default, warm black), **Graphite** (cool grey), **Blackout** (pure black for OLED), **Paper** (light, ink on paper) and **Mono** (no red at all). A Look changes the colours, window frames, controls in apps, Plasma style, icons and folders, the terminal, Photon's own wallpaper and Photon's own apps, live and without logging out.
