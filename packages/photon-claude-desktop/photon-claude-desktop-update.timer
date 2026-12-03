@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Anthropic for a new Claude desktop app every day
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=1h
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

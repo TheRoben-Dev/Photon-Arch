@@ -1,0 +1,22 @@
+[Desktop Entry]
+Name=Claude
+Comment=Chat, Cowork and Claude Code from Anthropic
+GenericName=AI Assistant
+Keywords=AI;Chat;Assistant;Claude;Code;Cowork;LLM;
+Exec=/usr/bin/claude-desktop %U
+Icon=/opt/claude-desktop/current/.photon-icons/256x256/apps/claude-desktop.png
+Type=Application
+StartupNotify=true
+StartupWMClass=com.anthropic.Claude
+SingleMainWindow=true
+Categories=Utility;Development;
+MimeType=x-scheme-handler/claude;application/vnd.anthropic.mcpb;application/vnd.anthropic.skill;
+Actions=NewChat;NewCode;
+
+[Desktop Action NewChat]
+Name=New Chat
+Exec=/usr/bin/claude-desktop "claude://claude.ai/new?surface=chat&source=desktop_action"
+
+[Desktop Action NewCode]
+Name=New Claude Code Session
+Exec=/usr/bin/claude-desktop "claude://code/new?source=desktop_action"

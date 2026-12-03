@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Starts the Claude desktop app that photon-claude-desktop keeps in
+# /opt/claude-desktop (D-48). The first time, before Anthropic's app has been
+# downloaded, it asks the system to fetch it (no password: polkit allows a
+# local user to start just this one service) and opens Claude when it is in.
+set -u
+app=${PHOTON_CLAUDE_DESKTOP_DIR:-/opt/claude-desktop}/current/claude-desktop
+unit=photon-claude-desktop-update.service
+note() { notify-send -a Claude -i "${PHOTON_CLAUDE_DESKTOP_DIR:-/opt/claude-desktop}/current/.photon-icons/256x256/apps/claude-desktop.png" "Claude" "$1" 2>/dev/null || echo "Claude: $1" >&2; }
+
+if [[ ! -x $app ]]; then
+  note "Downloading Claude from Anthropic. It opens by itself when it is ready."
+  systemctl start "$unit" 2>/dev/null
+  if [[ ! -x $app ]]; then
+    note "Claude could not be downloaded. Check the network, then open Claude again. Details: journalctl -u $unit"
+    exit 1
+  fi
+fi
+exec "$app" "$@"
