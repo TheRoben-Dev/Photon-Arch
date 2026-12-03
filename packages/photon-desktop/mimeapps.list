@@ -2,7 +2,8 @@
 # Settings (~/.config/mimeapps.list) wins.
 #
 # Zen is the web browser (Roben, 2026-11-30). Its desktop file also offers to
-# open PDFs, pictures, audio, video and JSON/XML, so those are pinned to the
+# open PDFs, pictures, audio, video and JSON/XML (and the launcher once showed
+# it for "file manager"), so those and folders are pinned to the
 # applications meant for them.
 #
 # ssh://, sftp:// and nightgrid:// links open in Nightgrid (1.28+), which shows
@@ -12,6 +13,7 @@ x-scheme-handler/http=zen.desktop
 x-scheme-handler/https=zen.desktop
 text/html=zen.desktop
 application/xhtml+xml=zen.desktop
+inode/directory=org.kde.dolphin.desktop
 application/pdf=org.kde.okular.desktop
 image/avif=org.kde.gwenview.desktop
 image/gif=org.kde.gwenview.desktop

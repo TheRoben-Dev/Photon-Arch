@@ -11,6 +11,7 @@ out=${PHOTON_SMOKE_OUT:-/dev/ttyS0}
 say() { printf 'PHOTON_TEST_%s\r\n' "$*" > "$out" 2>/dev/null || true; }
 info() { say "INFO integrations: $*"; }
 fail() { say "FAIL $phase: $*"; exit 1; }
+dump() { cut -c1-220 | sed 's/^/PHOTON_TEST_LOG /; s/$/\r/' > "$out" 2>/dev/null || true; }
 
 user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1; exit }')
 home=$(getent passwd "$user" | cut -d: -f6)
@@ -129,7 +130,7 @@ info "kcm list: $(as_user timeout 20 kcmshell6 --list 2>/dev/null | grep -i -m3 
 command -v photon-control-center >/dev/null || fail "photon-control-center is not installed"
 pages=$(as_user timeout 60 photon-control-center --list 2>/dev/null)
 info "control center: $(wc -l <<<"$pages") pages; per section: $(cut -f1 <<<"$pages" | uniq -c | awk '{printf "%s=%s ", $2, $1}')"
-for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about kcm_photon_home kcm_photon_graphics kcm_photon_apps kcm_photon_tailscale; do
+for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about kcm_photon_home kcm_photon_graphics kcm_photon_apps kcm_photon_login kcm_photon_tailscale; do
   grep -q "	$p	" <<<"$pages" || fail "Control Center does not list $p"
 done
 info "control center in 'system' (unmapped KDE pages): $(awk -F'\t' '$1 == "system" { printf "%s ", $2 }' <<<"$pages")"
@@ -224,14 +225,22 @@ say "INFO integrations: wallet pam: $(grep -rsH kwallet /etc/pam.d /usr/lib/pam.
 say "INFO integrations: wallet files: $(ls "$(getent passwd "$user" | cut -d: -f6)/.local/share/kwalletd" 2>&1 | tr '\n' ' ') ; kwalletd: $(pgrep -u "$user" -a 'kwalletd|ksecretd' | tr '\n' '|' | cut -c1-200)"
 say "INFO integrations: wallet open: $(as_user timeout 10 busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet isOpen s kdewallet 2>&1 | cut -c1-120) ; enabled: $(as_user timeout 10 busctl --user call org.kde.kwalletd6 /modules/kwalletd6 org.kde.KWallet isEnabled 2>&1 | cut -c1-80) ; secrets owner: $(as_user timeout 10 busctl --user status org.freedesktop.secrets 2>&1 | grep -m1 -i 'comm\|exe\|fail' | cut -c1-100)"
 say "INFO integrations: wallet service: ksecretd isOpen: $(as_user timeout 10 busctl --user call org.kde.ksecretd /ksecretd org.kde.KWallet isOpen s kdewallet 2>&1 | cut -c1-100) ; locked: $(as_user timeout 10 busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/kdewallet org.freedesktop.Secret.Collection Locked 2>&1 | cut -c1-100) ; kwl bytes: $(stat -c %s "$(getent passwd "$user" | cut -d: -f6)/.local/share/kwalletd/kdewallet.kwl" 2>&1) ; log: $(journalctl -b --no-pager -o cat -g 'opened by PAM|Hash or environment' 2>/dev/null | tail -n 3 | tr '\n' '|' | cut -c1-240)"
-# D-41 (reported only until it has been seen to work): this VM logs in
-# without a password, so the wallet should have been made and opened by
-# photon-wallet, and "remember" should work on a wallet that already exists.
-say "INFO integrations: photon-wallet: $(as_user photon-wallet status 2>&1 | tr '\n' '|' | cut -c1-200) ; unit: $(as_user systemctl --user is-active photon-wallet.service 2>&1) ; log: $(journalctl -b --no-pager -o cat _UID="$(id -u "$user")" -g 'photon-wallet' 2>/dev/null | tail -n 4 | tr '\n' '|' | cut -c1-300)"
+# D-41: this VM logs in without a password, so the wallet must have been made
+# and opened by photon-wallet; "remember" must work on a wallet that already
+# exists, and must refuse a wrong password without changing anything.
 home=$(getent passwd "$user" | cut -d: -f6)
-if [[ -s $home/.local/share/photon/wallet.password ]]; then
-  as_user timeout 20 photon-wallet forget > /dev/null 2>&1
-  say "INFO integrations: photon-wallet remember: $(as_user timeout 40 photon-wallet remember --password-stdin < "$home/.local/share/photon/wallet.password" 2>&1 | tr '\n' '|' | cut -c1-200) ; then: $(as_user photon-wallet status 2>&1 | tr '\n' '|' | cut -c1-200)"
-  say "INFO integrations: photon-wallet wrong password: $(echo nope | as_user timeout 40 photon-wallet remember --password-stdin 2>&1 | tr '\n' '|' | cut -c1-200)"
-fi
+wstatus=$(as_user timeout 20 photon-wallet status 2>&1 | tr -s ' ' | tr '\n' '|')
+say "INFO integrations: photon-wallet: ${wstatus:0:200} ; unit: $(as_user systemctl --user is-active photon-wallet.service 2>&1)"
+[[ $wstatus == *"remember: yes"* && $wstatus == *"open: yes"* ]] || {
+  journalctl -b --no-pager -o cat _UID="$(id -u "$user")" -g 'photon-wallet' 2>/dev/null | tail -n 6 | dump
+  fail "the wallet is not open after a login without a password"; }
+[[ -s $home/.local/share/photon/wallet.password ]] || fail "no password kept for the wallet Photon made"
+as_user timeout 20 photon-wallet forget > /dev/null 2>&1
+wout=$(as_user timeout 40 photon-wallet remember --password-stdin < "$home/.local/share/photon/wallet.password" 2>&1)
+wstatus=$(as_user timeout 20 photon-wallet status 2>&1 | tr -s ' ' | tr '\n' '|')
+[[ $wout == Done.* && $wstatus == *"remember: yes"* && $wstatus == *"open: yes"* ]] || { dump <<< "$wout"; dump <<< "$wstatus"; fail "photon-wallet remember did not open an existing wallet"; }
+before=$(sha256sum "$home/.local/share/photon/wallet.key" | cut -d' ' -f1)
+wout=$(echo nope | as_user timeout 40 photon-wallet remember --password-stdin 2>&1) && fail "photon-wallet remember took a wrong password"
+[[ $(sha256sum "$home/.local/share/photon/wallet.key" | cut -d' ' -f1) == "$before" ]] || fail "a wrong password changed the kept wallet key"
+say "INFO integrations: wallet opens at login, remember works, a wrong password is refused"
 say "PASS $phase"

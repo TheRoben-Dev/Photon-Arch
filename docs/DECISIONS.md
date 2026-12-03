@@ -688,7 +688,16 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **What it is worth, plainly:** anyone who can read the user's files can open the wallet. That is the same exposure as an empty wallet password, and the same as the automatic login itself. It is not a protection against someone with the disk.
 
-**Not verified yet:** all of it on a real session; the install test reports it (`ci/vm/integrations.sh`) and is to enforce it once it has been seen to work. A switch in Control Center is the apps thread's part.
+**Verified (install test, 2026-12-02/03, run 46987020512):** after a login
+without a password the Secret Service collection `kdewallet` is unlocked
+(`Locked` false) with the unit active; `remember` opens an existing wallet
+from its password; a wrong password is refused and changes nothing. All three
+are enforced in `ci/vm/integrations.sh`. Two things the first runs taught:
+`org.kde.kwalletd6` `isOpen` is no measure (on a current kwallet it only knows
+wallets opened through that layer), and the service that is started must not
+inherit the caller's output, or a caller reading it never returns. Not yet seen
+on Roben's own wallet, which has a password of his. A switch in Control Center
+is the apps thread's part.
 
 ### D-42 · Photon Launcher replaces Kickoff
 

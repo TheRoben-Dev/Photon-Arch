@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Login",
+        "Description": "Power animations, and opening the wallet at login without asking",
+        "Icon": "system-switch-user",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "login,animation,curtain,startup,shutdown,sleep,wake,sound,wallet,kwallet,password,keyring,autologin",
+    "X-Photon-Section": "system",
+    "X-Photon-Order": 20
+}
