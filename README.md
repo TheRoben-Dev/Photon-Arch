@@ -13,6 +13,7 @@
   <img alt="Version" src="https://img.shields.io/badge/version-0.1%20(pre--release)-0D0F14?labelColor=07080B">
   <img alt="Base" src="https://img.shields.io/badge/base-Arch%20Linux-0D0F14?labelColor=07080B">
   <img alt="Desktop" src="https://img.shields.io/badge/desktop-KDE%20Plasma%206-0D0F14?labelColor=07080B">
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-0D0F14?labelColor=07080B"></a>
 </p>
 
 ---
@@ -142,7 +143,7 @@ photon-update channel testing   # switch channel (stable, testing, dev)
 
 `photon-channel get|list|set` does the same at the pacman level. System changes that an update needs (config moves, renamed packages) run as migrations inside the update, so nothing has to be done by hand.
 
-**Rollback:** every update takes a Btrfs snapshot, and each snapshot is a boot entry in Limine. If an update goes wrong, boot the previous snapshot from the menu and confirm the rollback from the running system.
+**Rollback:** every update takes a Btrfs snapshot, and each snapshot is a boot entry in Limine. `photon-rollback` lists the updates and what each changed; `photon-rollback boot <id>` starts the system from before one, and `photon-rollback keep` makes that the system again. If an update breaks the desktop, the **boot guard** notices: after two boots without a desktop it starts the snapshot from before the update by itself, once, and tells you how to keep it. Nothing is restored without you saying so.
 
 ## Repository
 
@@ -166,6 +167,14 @@ Start with [docs/PLAN.md](docs/PLAN.md) for milestones, [docs/DECISIONS.md](docs
 - No secrets in this repository. Signing keys and tokens live in GitHub Actions secrets.
 - Everything distro-specific ships in a package, so installed systems follow changes through updates.
 - No third-party pacman repositories, ever. Outside software is repackaged into `[photon]`.
+
+## Credits
+
+Photon stands on [Ryoku](https://github.com/Ryoku-dev/ryoku), a hand-built Arch desktop by the Ryoku maintainers and contributors. Photon has incorporated work from it: the boot guard and `photon-rollback` follow Ryoku's boot guard and rollback, several hardware defaults (Bluetooth audio, Xbox controllers, HDMI audio, the Wi-Fi country) come from its `system/hardware`, and Photon's dossier look takes a lot from Ryoku's design language, in Nightgrid colours. Thank you. [NOTICE](NOTICE) lists every adapted file.
+
+## License
+
+Photon Orchestrator is free software under the [GNU General Public License v3.0](LICENSE) or later, the same license as Ryoku. Software that Photon repackages keeps its own license.
 
 ---
 

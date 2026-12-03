@@ -1,0 +1,19 @@
+{
+  "about": "Photon's Looks (Control Center > Looks, photon-look; D-46). Each Look starts from the dossier palette (dossier.json) and replaces the colours it lists. To add a Look, add an entry here: generate.py makes its colour scheme, Konsole colours, wallpaper, window frames, Plasma style, application style (Kvantum), icons and folder styles, and its Look.qml for photon-ui. Keys as in dossier.json. Roben's rule: neutrals dominate, red is the only accent, no cyan.",
+  "default": "dossier",
+  "looks": {
+    "dossier":  {"label": "Dossier",  "caption": "Default · warm black"},
+    "graphite": {"label": "Graphite", "caption": "Cool grey",
+                 "colors": {"bg-0": "#101114", "bg-1": "#16171B", "bg-2": "#1E2025", "line": "#2C2E34", "text-0": "#DADCE0", "text-1": "#8A8E96"},
+                 "extra": {"rule-2": "#3C3F46", "text-2": "#6E727A", "text-3": "#3E4147"}},
+    "blackout": {"label": "Blackout", "caption": "Pure black · OLED",
+                 "colors": {"bg-0": "#000000", "bg-1": "#060606", "bg-2": "#0D0D0E", "line": "#1E1E21", "text-0": "#BDBAB4", "text-1": "#7E7B76", "magenta": "#C81E32", "danger": "#C81E32"},
+                 "extra": {"rule-2": "#2C2C30", "text-2": "#6A6762", "text-3": "#46443F"}},
+    "paper":    {"label": "Paper",    "caption": "Light · ink on paper", "light": true,
+                 "colors": {"bg-0": "#ECEAE5", "bg-1": "#E2DFD9", "bg-2": "#D6D3CC", "line": "#C4C0B8", "text-0": "#111113", "text-1": "#4E4C48", "magenta": "#D11F35", "danger": "#D11F35"},
+                 "extra": {"rule-2": "#A8A49C", "text-2": "#6B6964", "text-3": "#7A7771"},
+                 "on-accent": "#ECEAE5"},
+    "mono":     {"label": "Mono",     "caption": "No red at all",
+                 "colors": {"magenta": "#ECEAE5", "danger": "#ECEAE5"}}
+  }
+}

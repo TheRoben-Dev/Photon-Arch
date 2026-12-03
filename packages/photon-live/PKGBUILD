@@ -10,7 +10,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator live session setup (live medium only)'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('bash' 'systemd' 'shadow' 'sudo' 'polkit' 'pacman' 'procps-ng' 'plasma-login-manager' 'photon-settings')
 source=('photon-live-setup' 'photon-live-setup.service'
         'photon-live-pacman-init.service' 'etc-pacman.d-gnupg.mount' 'LICENSE')

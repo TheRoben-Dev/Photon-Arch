@@ -46,6 +46,7 @@ system_info() {
   info "enabled: $(tr '\n' ' ' < /var/lib/photon/presets-applied 2>/dev/null)"
   info "root: $(findmnt -no SOURCE,FSTYPE,OPTIONS / 2>/dev/null | tr -s ' ')"
   info "keymap: $(sed -n 's/^KEYMAP=//p' /etc/vconsole.conf 2>/dev/null) xkb: $(sed -n 's/^LayoutList=//p' /etc/xdg/kxkbrc 2>/dev/null) lang: $(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null) tz: $(readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||')"
+  info "wifi-region: $(grep -h '^[[:space:]]*WIRELESS_REGDOM=' /etc/conf.d/wireless-regdom 2>/dev/null | cut -c1-30) $(journalctl -b -u photon-wifi-region --no-pager -o cat 2>/dev/null | grep photon-wifi-region | tail -n1)"
   info "theme: lnf=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null) scheme=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null) fonts: rajdhani=$(fc-list 2>/dev/null | grep -ci rajdhani) jetbrains=$(fc-list 2>/dev/null | grep -ci 'JetBrains Mono')"
   local rc; rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
   # plasmashell writes its layout a few seconds after it starts.

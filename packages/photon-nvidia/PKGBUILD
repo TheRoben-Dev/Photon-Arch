@@ -10,7 +10,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: NVIDIA driver (open modules, DKMS) and its settings'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('nvidia-open-dkms' 'nvidia-utils' 'egl-wayland' 'libva-nvidia-driver' 'vulkan-icd-loader' 'dkms')
 optdepends=('lib32-nvidia-utils: 32-bit games (installed with photon-gaming by the installer)'
             'nvidia-settings: NVIDIA control panel')

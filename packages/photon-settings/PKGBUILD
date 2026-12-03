@@ -5,13 +5,14 @@ pkgrel=1
 pkgdesc='Photon Orchestrator system defaults'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
-depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed' 'polkit' 'findutils' 'coreutils' 'python' 'kconfig')
+license=('GPL-3.0-or-later')
+depends=('bash' 'systemd' 'grep' 'procps-ng' 'util-linux' 'curl' 'sed' 'polkit' 'findutils' 'coreutils' 'python' 'kconfig' 'wireless-regdb' 'iw' 'gawk')
 source=('80-photon.preset' 'photon-presets.hook' 'photon-apply-presets' 'kxkbrc' 'locale-defaults'
         'sudoers-wheel' 'photon-smoke' 'photon-smoke.service' 'photon-ssh' 'photon-ssh-firewall.service'
         'sshd-photon.conf' '50-photon-firewalld-read.rules' 'photon-firewall-heal'
-        'photon-firewall-heal.service' 'photon-firewall-repair.service' 'photon-wallet' 'photon-wallet.service' 'LICENSE')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'photon-firewall-heal.service' 'photon-firewall-repair.service' 'photon-wallet' 'photon-wallet.service'
+        'photon-hardware.conf' 'photon-wifi-region' 'photon-wifi-region.service' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
@@ -50,6 +51,10 @@ package() {
   install -Dm644 photon-wallet.service "$pkgdir/usr/lib/systemd/user/photon-wallet.service"
   install -d "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants"
   ln -s ../photon-wallet.service "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants/photon-wallet.service"
+  # Hardware defaults and the Wi-Fi country (adapted from Ryoku, see NOTICE).
+  install -Dm644 photon-hardware.conf "$pkgdir/usr/lib/modprobe.d/photon-hardware.conf"
+  install -Dm755 photon-wifi-region "$pkgdir/usr/lib/photon/photon-wifi-region"
+  install -Dm644 photon-wifi-region.service "$pkgdir/usr/lib/systemd/system/photon-wifi-region.service"
   # Boot marker for the automated VM tests. Inert outside a VM, and on an
   # installed system unless the VM passes the credential "photon.smoke".
   install -Dm755 photon-smoke "$pkgdir/usr/lib/photon/photon-smoke"

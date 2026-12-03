@@ -12,7 +12,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: Tailscale set up for the desktop'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('tailscale' 'bash' 'jq' 'curl' 'systemd' 'polkit' 'util-linux' 'coreutils' 'grep' 'procps-ng')
 optdepends=('firewalld: the tailnet in the home zone'
             'networkmanager: DNS through systemd-resolved')

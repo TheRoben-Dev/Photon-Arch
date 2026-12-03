@@ -9,7 +9,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator AirPlay: receive audio and screen mirroring, send to speakers'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('bash' 'coreutils' 'grep' 'systemd' 'util-linux' 'shairport-sync' 'shairport-sync-classic' 'nqptp' 'uxplay' 'avahi'
          'pipewire' 'pipewire-pulse' 'pipewire-zeroconf' 'firewalld' 'kdialog' 'python' 'libpulse')
 source=('airplay.conf' 'photon-airplay' 'photon-airplay-audio.service' 'photon-airplay-screen.service'

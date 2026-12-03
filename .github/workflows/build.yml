@@ -59,6 +59,8 @@ jobs:
           fetch-depth: 0
       - name: Trust the checkout
         run: git config --global --add safe.directory '*'
+      - name: Unit tests (scripts)
+        run: for t in ci/tests/*.sh; do echo "== $t"; bash "$t"; done
       - name: Signing key
         id: signing
         env:
@@ -229,7 +231,7 @@ jobs:
       - name: Screenshots for review
         if: always()
         run: |
-          for f in out/smoke/screen.png out/install/rollback-theme.png out/install/rollback-files.png out/install/rollback-launcher.png out/install/rollback-gtk.png out/install/rollback-icons.png out/install/rollback-curtain.png out/install/rollback-integrations.png out/install/splash.png out/install/boot.png; do
+          for f in out/smoke/screen.png out/install/rollback-theme.png out/install/rollback-files.png out/install/rollback-launcher.png out/install/rollback-gtk.png out/install/rollback-icons.png out/install/rollback-looks.png out/install/rollback-curtain.png out/install/rollback-integrations.png out/install/splash.png out/install/boot.png; do
             [ -f "$f" ] || continue
             name=$(basename "$f" .png)
             if command -v convert >/dev/null; then

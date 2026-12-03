@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# In a snapshot boot, tells the person why and how to keep it.
+[Unit]
+Description=Photon: notice when running a snapshot from before an update
+ConditionPathExists=/run/photon-rollback/notice
+After=plasma-workspace.target
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 8
+ExecStart=/usr/bin/photon-rollback notice

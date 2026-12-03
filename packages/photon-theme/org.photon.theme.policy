@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Photon Orchestrator</vendor>
+  <vendor_url>https://github.com/TheRoben-Dev/Photon-Arch</vendor_url>
+
+  <!-- The boot menu is shared by everyone on the computer, so changing its
+       colours (Control Center > Looks, photon-look boot) needs an
+       administrator. Only on that explicit change, never to view the page. -->
+  <action id="org.photon.theme.boot">
+    <description>Change the boot menu's colours</description>
+    <message>Authentication is needed to change the boot menu's colours</message>
+    <icon_name>preferences-desktop-theme-global</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/photon/photon-limine-theme</annotate>
+  </action>
+</policyconfig>

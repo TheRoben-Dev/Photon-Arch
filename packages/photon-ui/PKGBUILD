@@ -11,7 +11,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator: QML components in Nightgrid style'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono' 'kcoreaddons')
 makedepends=('python' 'qt6-shadertools')
 # makepkg takes sources by file name only, so the qml/ folder comes as a tar

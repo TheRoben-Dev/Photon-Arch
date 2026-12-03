@@ -9,7 +9,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator desktop: Plasma and everyday applications'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=(
   # Distro core
   'photon-keyring' 'photon-release' 'photon-migrate' 'photon-settings' 'photon-theme'

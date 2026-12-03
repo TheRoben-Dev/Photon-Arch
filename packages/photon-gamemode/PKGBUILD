@@ -9,7 +9,7 @@ backup=('etc/xbindkeysrc')
 pkgdesc='Photon Orchestrator Game Mode: full-screen Steam session with switching and fallback'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=('bash' 'coreutils' 'sed' 'systemd' 'polkit' 'libnotify' 'qt6-tools' 'python' 'libkscreen'
          'gamescope-session-cachyos' 'photon-gaming' 'xbindkeys' 'decky-loader')
 source=('photon-gamemode' 'photon-gamemode-session' 'photon-session-helper' 'org.photon.gamemode.policy'

@@ -4,6 +4,12 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Looks (2026-12-03)
+
+- Five Looks, switched in one go from Control Center > Appearance > Looks or `photon-look set` (D-46, Roben): **Dossier** (default, warm black), **Graphite** (cool grey), **Blackout** (pure black for OLED), **Paper** (light, ink on paper) and **Mono** (no red at all). A Look changes the colours, window frames, controls in apps, Plasma style, icons and folders, the terminal, Photon's own wallpaper and Photon's own apps, live and without logging out.
+- The same page sets the panel style (top bar, rail, island or classic), the folder style and how much the desktop animates, and has Undo (Ctrl+Z). The boot menu can take the Look too, with an administrator's password.
+- New Looks are one entry in `packages/photon-theme/looks.json`.
+
 ### Launcher follows the Look (2026-12-03)
 
 - Photon Launcher in the dossier style (Roben approved the mockup): a numbered index, the user's name in Instrument Serif with a greeting, a bar code with uptime and load, pinned apps in a hairline grid with crosshairs, recent files on leader lines, square session buttons and a paper Shut down with the one red mark. The Home and Control Center header buttons are gone, as in the mockup.
@@ -12,6 +18,13 @@ All notable changes to this project. Newest first.
 ### Control Center: Login page (2026-12-03)
 
 - New page under System, "Login". It has a **Power animations** switch with previews of the login, wake, sleep and power-off scenes (D-40, `photon-curtain`). It also has **Open the wallet at login without asking** (D-41, `photon-wallet`), which asks for the wallet's password once and says plainly that this is as safe as an empty wallet password. Neither needs root, so the page never shows a polkit prompt. The password reaches the tool on stdin, never on its command line (new `ToolKcm::runInput`).
+
+### Ryoku ports and GPL-3.0 (2026-12-02)
+
+- Photon is now GPL-3.0-or-later (was MIT), to match Ryoku, which it now takes work from (D-45, Roben). `NOTICE` lists what was adapted; the README credits Ryoku.
+- `photon-rollback` (photon-boot): lists updates and the packages each changed, starts the system from before one (`boot <id>`, once) and keeps it (`keep`).
+- Boot guard (photon-boot), after Ryoku's: after an update, two boots in a row without a desktop send the next boot to the snapshot from before the update, once, with a notice on how to keep it. A desktop (Plasma or Game Mode) that stays up 45 s disarms it.
+- Hardware defaults from Ryoku: Bluetooth autosuspend off (audio dropping on MT7922 and similar), HDA codec power saving off (clicks, HDMI audio losing its first second), Xbox controllers over Bluetooth, `uinput` at boot, split-lock mitigation off for games, and the Wi-Fi country set from the time zone so 5 GHz works.
 
 ### Tailscale (2026-12-02)
 

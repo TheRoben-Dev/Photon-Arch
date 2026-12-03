@@ -736,3 +736,33 @@ is the apps thread's part.
 
 **Not done:** Taildrop (sending files) and a panel icon. Tailscale's own tray (`tailscale systray`) draws Tailscale's logo, which D-35 rules out; a Photon tray icon or a Plasma widget can come later if wanted.
 
+### D-45 · GPL-3.0, and work ported from Ryoku
+
+**Asked (Roben, 2026-12-02):** after comparing Photon with Ryoku (his copy at `TheRoben-Dev/photon-meridian`, Ryoku 1.1.0): keep building Photon, "find design elements and features we can use in that repo and port it to Photon", credit it in the README, and switch Photon's license to GPL-3 to match. He also asked for a lot of Ryoku's look and customization, "with a Nightgrid coat of paint".
+
+**Checked.** Ryoku is Arch, pacman, Btrfs, snapper and Limine like Photon, with Hyprland, niri or Wayfire and its own Quickshell shell instead of Plasma. Its desktop does not port as code, but its system pieces and ideas do. Ryoku is GPL-3.0; its own packages say GPL-3.0-or-later.
+
+**Decided.**
+- Photon is GPL-3.0-or-later from now on: `LICENSE`, every `photon-*` package, and the theme metadata. Packaged outside software keeps its own license. `NOTICE` lists what came from Ryoku.
+- **Boot guard and `photon-rollback`** (photon-boot), after Ryoku's `ryoku rollback` and boot guard. Ryoku moves only its own package set and reverts it in place. A Photon update moves the whole system, so the revert is the snapshot from before the update. After an update, two finished boots without a desktop send the next boot to that snapshot, once. Nothing is restored unattended. `photon-rollback keep` makes it permanent when the person says so. `photon-rollback` also lists updates with the packages each changed, and `photon-rollback boot <id>` starts one by hand.
+- **Hardware defaults** from Ryoku's `system/hardware`: Bluetooth autosuspend off (audio drops on MT7922 and similar), HDA codec power saving off (clicks, and HDMI audio losing its first second), Xbox controllers over Bluetooth (`disable_ertm`), `uinput` at boot, split-lock mitigation off for games, and the Wi-Fi country from the time zone so 5 GHz works.
+- **Look and customization** are the theme thread's work ("Refine the Nightgrid theme style"), built on `org.photon.ui`.
+
+**Not taken:** Ryoku's AUR set, its CachyOS repositories and its own package repository (D-32), Rashin, the Void, Fedora and NixOS editions, and the BlueZ restart workaround (a Bluetooth restart at every login is too blunt while the bug is not seen here).
+
+**Not verified yet:** the boot guard on real hardware. CI covers its logic (`ci/tests/rollback.sh`) and the snapshot boot it starts (`ci/vm/rollback.sh` now goes through `photon-rollback`), not two real failed boots.
+
+### D-46 · Looks: one switch for the whole desktop
+
+**Asked (Roben, 2026-12-02):** "im absolutely in love with how Ryoku looks, so that but with a Nightgrid coat of paint", and take a lot of Ryoku's theming and customization. He picked five Looks from the mockup (`ryoku-port/looks-page.png`): "Go ahead with those, we might expand it in the future".
+
+**Decided.**
+- A **Look** is a palette over Nightgrid's shapes. `packages/photon-theme/looks.json` lists them: Dossier (default), Graphite, Blackout (pure black for OLED), Paper (light) and Mono (no red). Each starts from the dossier palette and replaces what it names. Neutrals lead and red stays the only accent (Mono has none).
+- `generate.py` builds every piece that carries colour for each Look: colour scheme, Konsole colours, wallpaper and the animated grid, Kvantum, window frames, Plasma style, icons and the four folder styles, the boot menu, and photon-ui's `Look.qml`. A `look.json` manifest names them. Adding a Look is one entry in `looks.json`; the switcher and the page read the manifests and need no change.
+- `photon-look` (photon-theme) switches it all in the user's own settings, live, with no log-out and no password. It also sets the panel style (top bar, rail, island, classic: where the main panel sits and how wide it is, widgets untouched), the folder style and motion (full, reduced, off). `photon-look undo` goes back one step. A wallpaper the user chose themselves is left alone; only Photon's own pictures follow the Look.
+- **Control Center > Appearance > Looks** (`kcm_photon_looks`), after the Ryoku Hub's scheme picker: cards drawn in each Look's colours, panel style sketches, folder and motion chips, Ctrl+Z to undo.
+- The **boot menu** is shared by every user, so it does not follow a Look by itself. The page has a button for it, which asks for an administrator's password (`photon-look boot`, polkit `org.photon.theme.boot`), and only when pressed.
+
+**Not yet:** the desktop widgets from the mockup (clock, system readings, now playing: waiting for the theme thread's designs), "carry the Look into apps" (GTK, Flatpak, Zen) and a Red signal switch. The launcher follows the Look (its own change, 2026-12-03). The login screen, splash, power animations and Plymouth stay Dossier.
+
+**Not verified yet:** switching on real hardware. CI covers the files and the switcher (`ci/tests/look.sh`) and a switch in a running Plasma session (`ci/vm/theme.sh`, phase `looks`).

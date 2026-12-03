@@ -9,7 +9,7 @@ pkgrel=1
 pkgdesc='Photon Orchestrator gaming: Steam, gamescope, Proton tools, overlays and mod tools'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
-license=('MIT')
+license=('GPL-3.0-or-later')
 depends=(
   # Steam (pulls steam-devices: controller udev rules) and its micro-compositor
   'steam' 'gamescope'
@@ -29,11 +29,16 @@ depends=(
 )
 optdepends=('lutris: launcher for games from other stores'
             'photon-gamemode: full-screen Steam session')
-source=('LICENSE' '60-photon-proton.conf' 'photon-ntsync.conf')
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+source=('LICENSE' '60-photon-proton.conf' 'photon-ntsync.conf' 'photon-controllers.conf' 'photon-uinput.conf'
+        '60-photon-gaming.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 60-photon-proton.conf "$pkgdir/usr/lib/environment.d/60-photon-proton.conf"
   install -Dm644 photon-ntsync.conf "$pkgdir/usr/lib/modules-load.d/photon-ntsync.conf"
+  # Controllers and kernel settings for games (adapted from Ryoku, see NOTICE).
+  install -Dm644 photon-controllers.conf "$pkgdir/usr/lib/modprobe.d/photon-controllers.conf"
+  install -Dm644 photon-uinput.conf "$pkgdir/usr/lib/modules-load.d/photon-uinput.conf"
+  install -Dm644 60-photon-gaming.conf "$pkgdir/usr/lib/sysctl.d/60-photon-gaming.conf"
 }
