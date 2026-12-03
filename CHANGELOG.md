@@ -8,6 +8,10 @@ All notable changes to this project. Newest first.
 
 - New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.
 
+### Claude Code (2026-12-03)
+
+- Optional package `photon-claude-code` (D-47, Roben): `sudo pacman -S photon-claude-code`, then `claude`. The first run installs Claude Code with Anthropic's own installer into your `~/.local` and it keeps itself up to date from there. Photon does not ship Claude Code's binary, because its license does not allow it. `claude --photon-reinstall` runs the installer again.
+
 ### Caps Lock and Num Lock no longer block typing (2026-12-03)
 
 - The popup that sat in the middle of the screen and swallowed key presses was OpenLogi's (Logitech keyboards), which KWin focused like any window. Photon now shows lock keys itself (D-48, `photon-lockkeys`): a small dossier strip at the bottom centre, above the panel, for 1.5 s, that can never take focus or a click, so typing carries on. Red only marks a lock turning on; it follows the Look. Design approved by Roben.
@@ -41,7 +45,6 @@ All notable changes to this project. Newest first.
 
 - Tailscale built in (Roben, D-44): Control Center has a Tailscale page under Network. Turn it on with one password; it opens the sign-in page, then shows the connection, this computer's address, your devices with online state, the exit node (use one, allow local network access, or offer this computer), Tailscale DNS, subnet routes and Tailscale SSH, all without further passwords. Opening the page never asks for one. Tailscale itself is Arch's package and updates with the system; new package `photon-tailscale` sets it up: `tailscaled` off until turned on, DNS through systemd-resolved so device names keep working, and the tailnet in the firewall's home zone. New icon `photon-tailscale` in the Photon icon theme.
 
-
 ### Launcher, search and Zen (2026-12-02)
 
 - New application launcher, Photon Launcher (D-42, Roben: "the start menu could also see some sprucing up in style & features"). Black, white and red with Nightgrid's cut corners; search over apps, files and settings; pinned apps; recent apps and files; all apps A to Z and by category; Game Mode and the session in the footer; Home folder and Control Center in the header. Replaces Kickoff on new and existing panels (pins and shortcut kept).
@@ -50,7 +53,6 @@ All notable changes to this project. Newest first.
 - Restart and sleep have their own icons instead of the power symbol.
 - Icons for 76 common outside apps (Steam, Discord, Spotify, OBS, VLC, GIMP, Blender, browsers, LibreOffice, JetBrains IDEs and more): each keeps its own mark and colour, on the Nightgrid tile (Roben).
 - Search by meaning (D-43, Roben: "is it also possible to have natural language search?"). The launcher and KRunner understand plain questions: "make the screen warmer" finds Night Light, "pair my headphones" finds Bluetooth, "lock the computer" locks it. Results show under Suggested. It runs on this computer in milliseconds, and nothing is sent anywhere. English only for now.
-
 
 ### Control Center sidebar (2026-12-02)
 
