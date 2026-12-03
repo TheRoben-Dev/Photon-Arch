@@ -763,6 +763,6 @@ is the apps thread's part.
 - **Control Center > Appearance > Looks** (`kcm_photon_looks`), after the Ryoku Hub's scheme picker: cards drawn in each Look's colours, panel style sketches, folder and motion chips, Ctrl+Z to undo.
 - The **boot menu** is shared by every user, so it does not follow a Look by itself. The page has a button for it, which asks for an administrator's password (`photon-look boot`, polkit `org.photon.theme.boot`), and only when pressed.
 
-**Not yet:** the desktop widgets from the mockup (clock, system readings, now playing: waiting for the theme thread's designs), "carry the Look into apps" (GTK, Flatpak, Zen) and a Red signal switch. The launcher's colours are fixed at build time (`tokens.js`), the login screen, splash, power animations and Plymouth stay Dossier.
+**Not yet:** the desktop widgets from the mockup (clock, system readings, now playing: waiting for the theme thread's designs), "carry the Look into apps" (GTK, Flatpak, Zen) and a Red signal switch. The launcher follows the Look (its own change, 2026-12-03). The login screen, splash, power animations and Plymouth stay Dossier.
 
 **Not verified yet:** switching on real hardware. CI covers the files and the switcher (`ci/tests/look.sh`) and a switch in a running Plasma session (`ci/vm/theme.sh`, phase `looks`).
