@@ -4,6 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Control Center: Login page (2026-12-03)
+
+- New page under System, "Login". It has a **Power animations** switch with previews of the login, wake, sleep and power-off scenes (D-40, `photon-curtain`). It also has **Open the wallet at login without asking** (D-41, `photon-wallet`), which asks for the wallet's password once and says plainly that this is as safe as an empty wallet password. Neither needs root, so the page never shows a polkit prompt. The password reaches the tool on stdin, never on its command line (new `ToolKcm::runInput`).
+
 ### Ryoku ports and GPL-3.0 (2026-12-02)
 
 - Photon is now GPL-3.0-or-later (was MIT), to match Ryoku, which it now takes work from (D-45, Roben). `NOTICE` lists what was adapted; the README credits Ryoku.

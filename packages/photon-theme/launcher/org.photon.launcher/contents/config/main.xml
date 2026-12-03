@@ -10,7 +10,7 @@
         </entry>
         <entry name="favorites" type="StringList">
             <label>Pinned apps for a new launcher, moved into the activity database on first start. Menu ids, preferred:// URLs or document URLs.</label>
-            <default>preferred://browser,preferred://filemanager,org.kde.konsole.desktop,steam.desktop,dev.nightgrid.Nightgrid.desktop,lightcone.desktop,org.photon.ControlCenter.desktop</default>
+            <default>preferred://browser,org.kde.dolphin.desktop,org.kde.konsole.desktop,steam.desktop,dev.nightgrid.Nightgrid.desktop,lightcone.desktop,org.photon.ControlCenter.desktop</default>
         </entry>
         <entry name="favoritesPortedToKAstats" type="Bool">
             <default>false</default>

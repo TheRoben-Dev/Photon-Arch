@@ -16,7 +16,8 @@ depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami
          'photon-ui' 'photon-airplay' 'photon-apple' 'libpulse' 'gcc-libs' 'glibc'
          'python' 'hwdata' 'util-linux' 'ffmpeg')
 optdepends=('photon-control-center: photon-update, for the Updates page'
-            'photon-settings: photon-ssh, for the Remote access page'
+            'photon-settings: photon-ssh, for the Remote access page; photon-wallet, for the Login page'
+            'photon-theme: photon-curtain, for the power animations on the Login page'
             'photon-gamemode: the Game Mode page'
             'photon-idle: the Idle Node page'
             'photon-peripherals: the Peripherals page'
