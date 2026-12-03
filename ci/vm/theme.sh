@@ -314,9 +314,7 @@ if [[ $phase == curtain ]]; then
     sleep 2
     played=$(as_user timeout 25 photon-curtain sleep 2>&1)
     say "INFO curtain: locked; sleep scene: $(tr '\n' '|' <<< "$played" | cut -c1-200)"
-    # Reported only until it has been seen to work in this VM (a failure here
-    # would turn every other pull request red).
-    grep -q 'played sleep' <<< "$played" || say "INFO curtain: NOT WORKING: the sleep scene did not play with the screen locked"
+    grep -q 'played sleep (above the lock screen: yes)' <<< "$played" || fail "the sleep scene did not play above the lock screen"
     pkill -u "$user" -f photon-curtain-view || true      # the black frame the sleep scene leaves up
     sleep 1
   else
@@ -326,8 +324,11 @@ if [[ $phase == curtain ]]; then
   sleep 5
   if ! grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log; then
     dump < /run/photon-curtain-test.log
-    [[ $lockstate == yes ]] || fail "the stopped wake scene did not start"
-    say "INFO curtain: NOT WORKING: the stopped wake scene did not start with the screen locked"
+    fail "the stopped wake scene did not start (locked=$lockstate)"
+  fi
+  if [[ $lockstate == yes ]] && ! grep -q 'PHOTON_CURTAIN_OVERLAY yes' /run/photon-curtain-test.log; then
+    dump < /run/photon-curtain-test.log
+    fail "KWin did not let the wake scene above the lock screen"
   fi
   bad=$(grep -v 'PHOTON_CURTAIN_' /run/photon-curtain-test.log | grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign' || true)
   [[ -z $bad ]] || { dump <<< "$bad"; fail "the scene logged QML errors"; }

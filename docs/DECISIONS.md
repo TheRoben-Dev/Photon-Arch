@@ -707,6 +707,12 @@ locked, so it never saw this.
   between the shutters. A real sleep and wake is still only tested on
   hardware (S3 in the CI VM is not dependable enough to gate on).
 
+**Verified (2026-12-03, run 47202992168):** with the session locked in the
+install test, the sleep scene reports "above the lock screen: yes", the wake
+scene logs `PHOTON_CURTAIN_OVERLAY yes` (KWin 6.8 took the request), and the
+screenshot shows the lock screen between the half-open shutters. Both checks
+now fail the test instead of only reporting.
+
 ### D-41 · The wallet opens at a login without a password
 
 **Asked (Roben, 2026-12-02):** "id also like KDE's wallet login request to be possible to set to 'remember password', so it doesnt keep asking every time the PC boots. its annoying". He logs in automatically.
