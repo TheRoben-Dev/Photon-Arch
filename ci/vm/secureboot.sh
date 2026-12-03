@@ -5,7 +5,8 @@
 #
 #   sbsetup   photon-secureboot setup: keys, enrolled configuration, signed loader
 #   sbverify  Secure Boot is on and the system booted; then everything that
-#             rewrites limine.conf runs once more (kernel entries, snapshots)
+#             rewrites limine.conf runs once more (kernel entries, snapshots,
+#             the boot menu's Look); unsigned modules (NVIDIA DKMS) may load
 #   sbagain   it still boots after that, with Secure Boot on
 set -u
 phase=${1:-}
@@ -35,10 +36,23 @@ sbverify)
   limine-snapper-sync > /run/photon-sb2.log 2>&1 || { tail -n 20 /run/photon-sb2.log | dump; fail "limine-snapper-sync failed with Secure Boot on"; }
   photon-secureboot status | grep -q '^boot loader: signed' || fail "Limine is not signed after the entries were rewritten"
   photon-secureboot status | grep -q '^fallback:    signed' || fail "the fallback loader is not signed after the entries were rewritten"
-  cmp -s /boot/EFI/limine/limine_x64.efi /boot/EFI/BOOT/BOOTX64.EFI || fail "the fallback loader is not a copy of the signed one" ;;
+  cmp -s /boot/EFI/limine/limine_x64.efi /boot/EFI/BOOT/BOOTX64.EFI || fail "the fallback loader is not a copy of the signed one"
+  # Edits outside limine-update must re-enroll too, or the next boot stops at
+  # "CHECKSUM MISMATCH FOR CONFIG FILE" (sbagain boots with this menu).
+  if [[ -x /usr/lib/photon/photon-limine-theme ]]; then
+    /usr/lib/photon/photon-limine-theme --look paper > /run/photon-sb3.log 2>&1 || { dump < /run/photon-sb3.log; fail "changing the boot menu's Look failed with Secure Boot on"; }
+    grep -Eq '^wallpaper: .*#[0-9a-f]{128}$' /boot/limine.conf || fail "the boot menu wallpaper has no checksum, so Limine skips it under Secure Boot"
+  fi
+  photon-secureboot status | grep -q '^boot loader: signed' || fail "Limine is not signed after the Look changed"
+  cmp -s /boot/EFI/limine/limine_x64.efi /boot/EFI/BOOT/BOOTX64.EFI || fail "the fallback loader was not updated after the Look changed"
+  # NVIDIA's DKMS modules are not signed: the kernel must still load them.
+  [[ $(cat /sys/module/module/parameters/sig_enforce 2>/dev/null) != Y ]] || fail "the kernel enforces module signatures; unsigned NVIDIA modules would not load"
+  lockdown=$(cat /sys/kernel/security/lockdown 2>/dev/null || echo '[none]')
+  [[ $lockdown == *'[none]'* ]] || fail "kernel lockdown is on under Secure Boot ($lockdown); unsigned modules would not load"
+  say "INFO $phase: modules: sig_enforce=$(cat /sys/module/module/parameters/sig_enforce 2>/dev/null || echo n/a) lockdown=$lockdown" ;;
 sbagain)
   sb_on || fail "Secure Boot is not on"
-  say "INFO $phase: booted again after the boot entries were rewritten: $(state)" ;;
+  say "INFO $phase: booted again after the boot entries and the boot menu's Look were rewritten: $(state)" ;;
 *) fail "unknown phase" ;;
 esac
 say "PASS $phase"

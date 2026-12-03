@@ -4,6 +4,12 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Secure Boot fixes (2026-12-03)
+
+- With `photon-secureboot setup` done, changing the boot menu's Look or a boot-guard rollback would have left Limine refusing to start ("CHECKSUM MISMATCH FOR CONFIG FILE"). Both now re-enroll and re-sign through the new `photon-secureboot reseal`.
+- The boot menu wallpaper carries its checksum, so it still shows with Secure Boot on.
+- `docs/testing.md`: firmware steps for Secure Boot on real hardware (Setup Mode, setup, Windows UEFI mode).
+
 ### Looks (2026-12-03)
 
 - Five Looks, switched in one go from Control Center > Appearance > Looks or `photon-look set` (D-46, Roben): **Dossier** (default, warm black), **Graphite** (cool grey), **Blackout** (pure black for OLED), **Paper** (light, ink on paper) and **Mono** (no red at all). A Look changes the colours, window frames, controls in apps, Plasma style, icons and folders, the terminal, Photon's own wallpaper and Photon's own apps, live and without logging out.
