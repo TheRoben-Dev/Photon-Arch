@@ -9,6 +9,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
@@ -72,6 +73,12 @@ PlasmoidItem {
         shownItems: Kicker.RecentUsageModel.AppsAndDocs
     }
 
+    // Files only, for the pinned page's "Recent files".
+    readonly property Kicker.RecentUsageModel recentFilesModel: Kicker.RecentUsageModel {
+        favoritesModel: root.rootModel.favoritesModel
+        shownItems: Kicker.RecentUsageModel.OnlyDocs
+    }
+
     readonly property Kicker.SystemModel systemModel: Kicker.SystemModel {
         favoritesModel: root.rootModel.systemFavoritesModel
     }
@@ -109,6 +116,31 @@ PlasmoidItem {
     }
     function checkLook() {
         lookProbe.connectSource(lookProbe.command);
+        vitalsProbe.connectSource(vitalsProbe.command);
+    }
+
+    // What Game Mode will run at: the screen's size, then Steam's compositor.
+    readonly property string displayLine: {
+        const w = Math.round(Screen.width * Screen.devicePixelRatio), h = Math.round(Screen.height * Screen.devicePixelRatio);
+        const name = w >= 7680 ? "8K" : w >= 3840 ? "4K" : w >= 2560 && h >= 1440 ? "1440p" : w >= 1920 ? "1080p" : w + "×" + h;
+        return w > 0 ? name + " · Gamescope" : "Gamescope";
+    }
+
+    // Uptime and load for the header ("UP 2H 58M · LOAD 1.69"), read when the launcher opens.
+    property string vitals: ""
+    P5Support.DataSource {
+        id: vitalsProbe
+        engine: "executable"
+        readonly property string command: "cat /proc/uptime /proc/loadavg"
+        onNewData: (sourceName, data) => {
+            const f = (data.stdout || "").split(/\s+/);
+            const up = Math.floor(Number(f[0]) / 60), load = Number(f[2]);
+            if (!isNaN(up) && !isNaN(load)) {
+                const d = Math.floor(up / 1440), h = Math.floor(up % 1440 / 60), m = up % 60;
+                root.vitals = "Up " + (d ? d + "d " : "") + h + "h " + m + "m · Load " + load.toFixed(2);
+            }
+            disconnectSource(sourceName);
+        }
     }
     Timer {
         id: lookSettle
@@ -117,7 +149,7 @@ PlasmoidItem {
     }
     readonly property color plasmaStyle: Kirigami.Theme.backgroundColor
     onPlasmaStyleChanged: lookSettle.restart()
-    onExpandedChanged: if (expanded) checkLook()
+    onExpandedChanged: if (root.expanded) root.checkLook()
     Component.onCompleted: checkLook()
 
     // --- What Launcher.qml calls ------------------------------------------
@@ -127,6 +159,11 @@ PlasmoidItem {
         readonly property var favorites: root.rootModel.favoritesModel
         readonly property var categories: root.rootModel
         readonly property var recent: root.recentModel
+        readonly property var recentFiles: root.recentFilesModel
+        readonly property string login: root.kuser.loginName
+        readonly property string host: root.kuser.host
+        readonly property string vitals: root.vitals
+        readonly property string display: root.displayLine
         readonly property var results: root.runnerModel.count > 0 ? root.runnerModel.modelForRow(0) : null
         readonly property bool querying: root.runnerModel.querying
         readonly property bool showRecent: Plasmoid.configuration.showRecent

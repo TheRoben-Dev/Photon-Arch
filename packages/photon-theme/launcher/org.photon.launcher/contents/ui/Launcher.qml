@@ -2,14 +2,18 @@
     SPDX-FileCopyrightText: 2026 Photon Orchestrator
     SPDX-License-Identifier: GPL-2.0-or-later
 */
-// The launcher's window: header with the user and the search field, a rail of
-// pages and categories, the page, and a footer with Game Mode and power.
-// Everything Plasma-specific lives in main.qml and reaches this file through
-// `backend`, so the same file can be drawn outside Plasma for a review.
+// The launcher's window, in the dossier style (Roben, 2026-12-02; mockup in
+// theme-review/dossier/2-launcher): a numbered index down the left, pinned
+// apps in a hairline grid with crosshairs, recent files on leader lines, the
+// session in the footer. Everything Plasma-specific lives in main.qml and
+// reaches this file through `backend`, so the same file can be drawn outside
+// Plasma for a review.
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
+import QtQuick.Window
 import org.kde.kirigami as Kirigami
 
 FocusScope {
@@ -19,14 +23,17 @@ FocusScope {
     required property var backend
 
     readonly property real u: Kirigami.Units.gridUnit
-    implicitWidth: Math.round(u * 50)
-    implicitHeight: Math.round(u * 35)
+    // The mockup's sizes are in pixels at an 18 px grid unit.
+    function px(n) { return Math.round(n * u / 18); }
+    implicitWidth: px(1120)
+    implicitHeight: px(800)
 
-    // The colours: the active Look's, else Nightgrid's black, white and red
-    // (LookPalette.qml). main.qml hands over the one it keeps current; drawn on
-    // its own (a review harness), the launcher makes its own.
+    // The colours: the active Look's, else the dossier's (LookPalette.qml).
+    // main.qml hands over the one it keeps current; drawn on its own (a review
+    // harness), the launcher makes its own.
     readonly property QtObject pal: backend.lookPalette ? backend.lookPalette : ownPalette
     readonly property LookPalette ownPalette: LookPalette {}
+    readonly property string uiFont: Qt.application.font.family
 
     // What the right side shows: "pinned", "recent", or a category row.
     property string page: "pinned"
@@ -52,73 +59,139 @@ FocusScope {
         if (!v || !v.model || v.count === 0) return;
         backend.activate(v.model, Math.max(0, v.currentIndex));
     }
+    function two(n) { return n < 10 ? "0" + n : String(n); }
+    function greeting() {
+        const h = new Date().getHours();
+        return h < 5 ? "Good night." : h < 12 ? "Good morning." : h < 18 ? "Good afternoon." : "Good evening.";
+    }
+    // Where a recent file lives, the way Plasma names it ("Home/Projects"), as "~/PROJECTS".
+    function place(desc) {
+        const d = String(desc || "");
+        if (d === "") return "";
+        if (d.indexOf("Home") === 0) return "~" + d.substring(4);
+        return d.charAt(0) === "/" ? d : "~/" + d;
+    }
+    function extension(name) {
+        const n = String(name || ""), i = n.lastIndexOf(".");
+        return i > 0 && n.length - i <= 5 ? n.substring(i + 1).toUpperCase() : "FILE";
+    }
 
     // --- Pieces -------------------------------------------------------------
 
-    component Caps: Text {
-        property QtObject pal
-        color: pal.dim
-        font.family: pal.display
-        font.weight: Font.DemiBold
-        font.pixelSize: Math.round(launcher.u * 0.72)
-        font.letterSpacing: launcher.u * 0.12
+    // Small caps in mono: captions, codes, places.
+    component Cap: Text {
+        color: launcher.pal.faint
+        font.family: launcher.pal.mono
+        font.weight: Font.Medium
+        font.pixelSize: launcher.px(10)
+        font.letterSpacing: launcher.px(10) * 0.18
         font.capitalization: Font.AllUppercase
         verticalAlignment: Text.AlignVCenter
     }
 
-    // "// PINNED ───────── 08"
-    component SectionHead: RowLayout {
+    // "03  PINNED · 10": a section's number and name.
+    component IndexHead: Row {
         id: head
-        property QtObject pal
+        property string number
         property string label
-        property int count: -1
-        spacing: launcher.u * 0.5
-        Caps { pal: head.pal; text: "// " + head.label }
-        Rectangle { Layout.fillWidth: true; height: 1; color: head.pal.line }
-        Text {
-            visible: head.count >= 0
-            text: head.count < 10 ? "0" + head.count : head.count
-            color: head.pal.dim
-            font.family: head.pal.mono
-            font.pixelSize: Math.round(launcher.u * 0.62)
-        }
+        spacing: launcher.px(11) * 0.22 * 2 + launcher.px(6)
+        Cap { text: head.number; color: launcher.pal.dim; font.pixelSize: launcher.px(11); font.letterSpacing: launcher.px(11) * 0.22 }
+        Cap { text: head.label; font.pixelSize: launcher.px(11); font.letterSpacing: launcher.px(11) * 0.22 }
+    }
+
+    // A registration cross.
+    component Cross: Item {
+        property real size: launcher.px(15)
+        property color color: launcher.pal.faint
+        width: size; height: size
+        Rectangle { x: Math.floor(parent.width / 2); width: 1; height: parent.height; color: parent.color }
+        Rectangle { y: Math.floor(parent.height / 2); height: 1; width: parent.width; color: parent.color }
     }
 
     // A thin bar that shows where a list is scrolled to.
     component ScrollMark: Rectangle {
         id: mark
         property Flickable view
-        property QtObject pal
         visible: view && view.visibleArea.heightRatio < 1
         width: 2
         x: view ? view.x + view.width - width - 3 : 0
         y: view ? view.y + view.visibleArea.yPosition * view.height : 0
         height: view ? Math.max(launcher.u, view.visibleArea.heightRatio * view.height) : 0
-        color: pal.edge
+        color: launcher.pal.rule2
     }
 
-    // An icon button in the header and the footer; its name shows in the footer.
+    // A box with its top right corner cut: Game Mode and Shut down.
+    component Chip: Item {
+        id: chip
+        property string label
+        property bool filled: false
+        property string help
+        signal clicked()
+        implicitWidth: chipText.implicitWidth + launcher.px(32)
+        implicitHeight: launcher.px(34)
+        readonly property bool hot: chipArea.containsMouse || activeFocus
+        readonly property real cut: launcher.px(7)
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: chip.filled ? launcher.pal.text : chip.hot ? launcher.pal.lift : "transparent"
+                strokeColor: chip.filled ? launcher.pal.text : chip.hot ? launcher.pal.dim : launcher.pal.rule2
+                strokeWidth: 1
+                joinStyle: ShapePath.MiterJoin
+                startX: 0.5; startY: 0.5
+                PathLine { x: chip.width - chip.cut; y: 0.5 }
+                PathLine { x: chip.width - 0.5; y: chip.cut }
+                PathLine { x: chip.width - 0.5; y: chip.height - 0.5 }
+                PathLine { x: 0.5; y: chip.height - 0.5 }
+                PathLine { x: 0.5; y: 0.5 }
+            }
+        }
+        Rectangle {   // the one red mark on the control that ends the session
+            visible: chip.filled
+            anchors.right: parent.right; anchors.bottom: parent.bottom
+            width: launcher.px(10); height: 2
+            color: launcher.pal.red
+        }
+        Cap {
+            id: chipText
+            anchors.centerIn: parent
+            text: chip.label
+            color: chip.filled ? launcher.pal.reverse : launcher.pal.text
+            font.letterSpacing: launcher.px(10) * 0.2
+        }
+        MouseArea {
+            id: chipArea
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: chip.clicked()
+            onContainsMouseChanged: launcher.hint = containsMouse ? chip.help : ""
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: label
+    }
+
+    // A square session button in the footer; its name shows beside Game Mode.
     component IconButton: Item {
         id: btn
-        property QtObject pal
         property var icon
         property string label
         signal clicked()
-        implicitWidth: launcher.u * 2
-        implicitHeight: launcher.u * 2
+        implicitWidth: launcher.px(34)
+        implicitHeight: launcher.px(34)
         readonly property bool hot: area.containsMouse || activeFocus
-        ChamferRect {
+        Rectangle {
             anchors.fill: parent
-            cut: launcher.u * 0.4
-            fill: btn.hot ? btn.pal.lift : "transparent"
-            stroke: btn.hot ? btn.pal.edge : "transparent"
+            color: btn.hot ? launcher.pal.lift : "transparent"
+            border.width: 1
+            border.color: btn.hot ? launcher.pal.dim : launcher.pal.rule2
         }
         Kirigami.Icon {
             anchors.centerIn: parent
-            width: Kirigami.Units.iconSizes.smallMedium
+            width: launcher.px(16)
             height: width
             source: btn.icon
-            color: btn.hot ? btn.pal.text : btn.pal.dim
+            color: btn.hot ? launcher.pal.text : launcher.pal.dim
             isMask: true
         }
         MouseArea {
@@ -132,65 +205,105 @@ FocusScope {
         Accessible.name: label
     }
 
-    // A rail entry: icon, name; the current one has the red bar.
+    // An index entry: its number and name; the current one has a red number
+    // and a rule running out to the page.
     component RailButton: Item {
         id: rb
-        property QtObject pal
-        property var icon
+        property string number
         property string label
         property bool current
         property bool fresh
         signal clicked()
-        implicitHeight: Math.round(launcher.u * 1.85)
+        implicitHeight: launcher.px(33)
         Layout.fillWidth: true
         readonly property bool hot: area.containsMouse
-        Rectangle {
-            anchors.fill: parent
-            color: rb.current ? rb.pal.lift : rb.hot ? rb.pal.raised : "transparent"
+        Text {
+            id: code
+            width: launcher.px(18) + launcher.px(14)
+            anchors.verticalCenter: parent.verticalCenter
+            text: rb.number
+            color: rb.current ? launcher.pal.red : launcher.pal.ghost
+            font.family: launcher.pal.mono
+            font.weight: Font.Medium
+            font.pixelSize: launcher.px(10)
+            font.letterSpacing: launcher.px(10) * 0.1
+        }
+        Text {
+            id: name
+            anchors.left: code.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width - x - launcher.px(16))
+            text: rb.label
+            elide: Text.ElideRight
+            color: rb.current || rb.hot ? launcher.pal.text : launcher.pal.dim
+            font.family: launcher.pal.display
+            font.weight: Font.DemiBold
+            font.pixelSize: launcher.px(14)
+            font.letterSpacing: launcher.px(14) * 0.2
+            font.capitalization: Font.AllUppercase
         }
         Rectangle {
             visible: rb.current
-            width: 3; height: parent.height
-            color: rb.pal.red
-        }
-        Kirigami.Icon {
-            id: ic
-            x: launcher.u * 0.75
+            anchors.left: name.right; anchors.leftMargin: launcher.px(10)
+            anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Kirigami.Units.iconSizes.small
-            height: width
-            source: rb.icon
-            color: rb.current || rb.hot ? rb.pal.text : rb.pal.dim
-            isMask: true
-        }
-        Text {
-            anchors.left: ic.right
-            anchors.leftMargin: launcher.u * 0.6
-            anchors.right: dot.left
-            anchors.rightMargin: launcher.u * 0.3
-            anchors.verticalCenter: parent.verticalCenter
-            text: rb.label
-            elide: Text.ElideRight
-            color: rb.current || rb.hot ? rb.pal.text : rb.pal.dim
-            font.family: rb.pal.display
-            font.weight: Font.DemiBold
-            font.pixelSize: Math.round(launcher.u * 0.86)
-            font.letterSpacing: launcher.u * 0.06
-            font.capitalization: Font.AllUppercase
+            height: 1
+            color: launcher.pal.faint
         }
         // Newly installed apps inside.
         Rectangle {
-            id: dot
-            visible: rb.fresh
-            width: 5; height: 5
+            visible: rb.fresh && !rb.current
+            width: launcher.px(5); height: width
             anchors.right: parent.right
-            anchors.rightMargin: launcher.u * 0.6
+            anchors.rightMargin: launcher.px(8)
             anchors.verticalCenter: parent.verticalCenter
-            color: rb.pal.red
+            color: launcher.pal.red
         }
         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: rb.clicked() }
         Accessible.role: Accessible.PageTab
         Accessible.name: label
+    }
+
+    // A bar code drawn from the user and the computer: the same one every
+    // time on this machine, as on the lock screen.
+    component Barcode: Canvas {
+        id: bc
+        property string seed
+        property color color: launcher.pal.text
+        onSeedChanged: requestPaint()
+        onColorChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onPaint: {
+            const g = getContext("2d"), W = width, H = height;
+            g.clearRect(0, 0, W, H);
+            let h = 2166136261;
+            const bits = [];
+            const text = seed + "#" + seed.split("").reverse().join("");
+            for (let i = 0; i < text.length; ++i) {
+                h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+                for (let k = 0; k < 6; k++) bits.push(1 + ((h >> (k * 3)) & 3));
+            }
+            const total = bits.reduce((a, b) => a + b, 0) + 8, u = W / total;
+            let x = u * 2;
+            g.fillStyle = color;
+            g.fillRect(0, 0, u, H); g.fillRect(u * 1.6, 0, u * 0.6, H);
+            bits.forEach((w, i) => { if (i % 2 === 0) g.fillRect(x, 0, w * u * 0.9, H); x += w * u; });
+            g.fillRect(W - u, 0, u, H); g.fillRect(W - u * 2.2, 0, u * 0.6, H);
+        }
+    }
+
+    // A dotted leader between a file's name and its place.
+    component Leader: Canvas {
+        property color color: launcher.pal.rule2
+        implicitHeight: 1
+        onColorChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onPaint: {
+            const g = getContext("2d");
+            g.clearRect(0, 0, width, height);
+            g.fillStyle = color;
+            for (let x = 0; x < width; x += 3) g.fillRect(x, 0, 1, 1);
+        }
     }
 
     // --- Layout -------------------------------------------------------------
@@ -206,503 +319,442 @@ FocusScope {
         objectName: "backdrop"
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 0
+    // Registration crosses on three corners, and the spine down the right.
+    Cross { x: 0; y: 0 }
+    Cross { x: launcher.width - width; y: 0 }
+    Cross { x: launcher.width - width; y: launcher.height - height }
+    Cap {
+        id: spine
+        readonly property int entries: allApps ? allApps.count : 0
+        readonly property var allApps: launcher.backend.categoryModel(0)
+        text: "Launcher · " + entries + " entries · Index " + Qt.formatDate(new Date(), "yyyy-MM-dd")
+        font.letterSpacing: launcher.px(10) * 0.3
+        color: launcher.pal.ghost
+        rotation: 90
+        transformOrigin: Item.TopLeft
+        x: launcher.width - launcher.px(12)
+        y: launcher.px(240)
+    }
 
-        // Header: who is signed in, and two shortcuts.
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: launcher.u * 0.25
-            Layout.rightMargin: launcher.u * 0.25
-            spacing: launcher.u * 0.7
+    // Header: the user, a greeting, and this computer's code and uptime.
+    Item {
+        id: header
+        x: launcher.px(40); y: launcher.px(34)
+        width: launcher.width - 2 * launcher.px(40)
+        height: launcher.px(96)
 
-            Item {
-                id: avatar
-                implicitWidth: Math.round(launcher.u * 2.4)
-                implicitHeight: implicitWidth
-                Image {
-                    id: face
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    source: launcher.backend.avatar
-                    sourceSize.width: width * 2
-                    fillMode: Image.PreserveAspectCrop
-                    visible: status === Image.Ready
-                }
-                Text {
-                    anchors.centerIn: parent
-                    visible: !face.visible
-                    text: launcher.backend.userName.charAt(0).toUpperCase()
-                    color: launcher.pal.text
-                    font.family: launcher.pal.display
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.round(launcher.u * 1.2)
-                }
-                // Cut the picture's corners to the frame.
-                Canvas {
-                    anchors.fill: parent
-                    property color bg: launcher.pal.bg
-                    onBgChanged: requestPaint()
-                    onPaint: {
-                        const g = getContext("2d"), c = launcher.u * 0.5;
-                        g.clearRect(0, 0, width, height);
-                        g.fillStyle = bg;
-                        g.beginPath(); g.moveTo(0, 0); g.lineTo(c, 0); g.lineTo(0, c); g.closePath(); g.fill();
-                        g.beginPath(); g.moveTo(width, height); g.lineTo(width - c, height); g.lineTo(width, height - c); g.closePath(); g.fill();
-                    }
-                }
-                ChamferRect { anchors.fill: parent; cut: launcher.u * 0.5; stroke: launcher.pal.edge }
-            }
-
-            ColumnLayout {
-                spacing: 0
-                Text {
-                    text: launcher.backend.userName
-                    color: launcher.pal.text
-                    font.family: launcher.pal.display
-                    font.weight: Font.Bold
-                    font.pixelSize: Math.round(launcher.u * 1.1)
-                    font.letterSpacing: launcher.u * 0.1
-                    font.capitalization: Font.AllUppercase
-                }
-                Text {
-                    text: launcher.backend.userLine
-                    color: launcher.pal.dim
-                    font.family: launcher.pal.mono
-                    font.pixelSize: Math.round(launcher.u * 0.62)
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            IconButton {
-                pal: launcher.pal; icon: "photon-launcher-home"; label: "Home folder"
-                onClicked: launcher.backend.run("home")
-            }
-            IconButton {
-                pal: launcher.pal; icon: "org.photon.ControlCenter"; label: "Control Center"
-                onClicked: launcher.backend.run("controlcenter")
-            }
+        IndexHead { id: sessionHead; number: "00"; label: "Session" }
+        Text {
+            id: who
+            anchors.top: sessionHead.bottom
+            anchors.topMargin: launcher.px(6)
+            text: launcher.backend.userName
+            color: launcher.pal.text
+            font.family: launcher.pal.serif
+            font.pixelSize: launcher.px(72)
+            font.letterSpacing: -launcher.px(72) * 0.01
+            width: Math.min(implicitWidth, header.width * 0.5)
+            elide: Text.ElideRight
         }
-
-        // Search: always has the keyboard, so typing anywhere searches.
-        Item {
-            Layout.fillWidth: true
-            Layout.topMargin: launcher.u * 0.8
-            Layout.leftMargin: launcher.u * 0.25
-            Layout.rightMargin: launcher.u * 0.25
-            implicitHeight: Math.round(launcher.u * 2.3)
-
-            ChamferRect {
-                anchors.fill: parent
-                cut: launcher.u * 0.55
-                fill: launcher.pal.raised
-                stroke: search.activeFocus ? Qt.alpha(launcher.pal.text, 0.55) : launcher.pal.line
-            }
-            Rectangle {   // the caret's red tick, on the left edge
-                x: 0; width: 3
-                y: launcher.u * 0.55; height: parent.height - launcher.u * 0.55
-                color: launcher.pal.red
-                visible: search.activeFocus
-            }
-            Kirigami.Icon {
-                id: glass
-                x: launcher.u * 0.8
-                anchors.verticalCenter: parent.verticalCenter
-                width: Kirigami.Units.iconSizes.small; height: width
-                source: "photon-launcher-search"
+        Column {
+            anchors.left: who.right
+            anchors.leftMargin: launcher.px(22)
+            anchors.bottom: who.baseline
+            anchors.bottomMargin: -launcher.px(4)
+            spacing: launcher.px(4)
+            Text {
+                text: "@" + (launcher.backend.login || "") + (launcher.backend.host ? " · " + launcher.backend.host : "")
                 color: launcher.pal.dim
-                isMask: true
-            }
-            TextInput {
-                id: search
-                objectName: "search"
-                anchors.left: glass.right
-                anchors.leftMargin: launcher.u * 0.6
-                anchors.right: keyhint.left
-                anchors.rightMargin: launcher.u * 0.5
-                anchors.verticalCenter: parent.verticalCenter
-                focus: true
-                color: launcher.pal.text
-                selectionColor: launcher.pal.edge
-                selectedTextColor: launcher.pal.text
-                font.pixelSize: Math.round(launcher.u * 0.85)
-                clip: true
-                onTextChanged: launcher.backend.query(text)
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: search.text.length === 0
-                    text: "Search apps, files and settings"
-                    color: launcher.pal.dim
-                    font: search.font
-                }
-                Keys.onPressed: event => {
-                    const v = launcher.activeView;
-                    const grid = v === launcher.pinnedGridView;
-                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        launcher.activateCurrent();
-                    } else if (event.key === Qt.Key_Escape) {
-                        if (search.text.length) search.text = ""; else launcher.backend.close();
-                    } else if (event.key === Qt.Key_Down && v) {
-                        if (grid) v.moveCurrentIndexDown(); else v.incrementCurrentIndex();
-                    } else if (event.key === Qt.Key_Up && v) {
-                        if (grid) v.moveCurrentIndexUp(); else v.decrementCurrentIndex();
-                    } else if (grid && event.key === Qt.Key_Right && search.text.length === 0) {
-                        v.moveCurrentIndexRight();
-                    } else if (grid && event.key === Qt.Key_Left && search.text.length === 0) {
-                        v.moveCurrentIndexLeft();
-                    } else if (event.key === Qt.Key_Menu && v && v.currentItem) {
-                        v.currentItem.menu();
-                    } else {
-                        return;
-                    }
-                    if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Escape)
-                        launcher.keyNav = true;
-                    event.accepted = true;
-                }
+                font.family: launcher.pal.mono
+                font.weight: Font.Medium
+                font.pixelSize: launcher.px(13)
             }
             Text {
-                id: keyhint
+                text: launcher.greeting()
+                color: launcher.pal.dim
+                font.family: launcher.pal.serif
+                font.italic: true
+                font.pixelSize: launcher.px(19)
+            }
+        }
+        Column {
+            anchors.right: parent.right
+            anchors.bottom: who.baseline
+            spacing: launcher.px(6)
+            Barcode {
                 anchors.right: parent.right
-                anchors.rightMargin: launcher.u * 0.8
-                anchors.verticalCenter: parent.verticalCenter
-                text: launcher.searching ? "ENTER TO OPEN" : "TYPE TO SEARCH"
-                color: Qt.alpha(launcher.pal.dim, 0.7)
-                font.family: launcher.pal.mono
-                font.pixelSize: Math.round(launcher.u * 0.55)
+                width: launcher.px(180); height: launcher.px(26)
+                seed: (launcher.backend.login || "") + "@" + (launcher.backend.host || "")
+            }
+            Cap {
+                anchors.right: parent.right
+                text: launcher.backend.vitals || ""
             }
         }
+    }
 
-        // Rail and page.
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.topMargin: launcher.u * 0.8
-            spacing: 0
+    // Search: always has the keyboard, so typing anywhere searches.
+    Item {
+        id: searchBox
+        x: launcher.px(40); y: launcher.px(150)
+        width: launcher.width - 2 * launcher.px(40)
+        height: launcher.px(56)
 
-            Flickable {
-                id: rail
-                Layout.preferredWidth: Math.round(launcher.u * 11)
-                Layout.fillHeight: true
-                contentHeight: railColumn.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-
-                ColumnLayout {
-                    id: railColumn
-                    width: rail.width
-                    spacing: 1
-                    RailButton {
-                        pal: launcher.pal; icon: "photon-launcher-pinned"; label: "Pinned"
-                        current: !launcher.searching && launcher.page === "pinned"
-                        onClicked: launcher.show("pinned")
-                    }
-                    RailButton {
-                        pal: launcher.pal; icon: "photon-launcher-recent"; label: "Recent"
-                        current: !launcher.searching && launcher.page === "recent"
-                        onClicked: launcher.show("recent")
-                    }
-                    RailButton {
-                        pal: launcher.pal; icon: "photon-launcher-all"; label: "All apps"
-                        current: !launcher.searching && launcher.page === "category" && launcher.categoryRow === 0
-                        onClicked: launcher.show("category", 0)
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.topMargin: launcher.u * 0.45
-                        Layout.bottomMargin: launcher.u * 0.45
-                        Layout.leftMargin: launcher.u * 0.75
-                        Layout.rightMargin: launcher.u * 0.75
-                        height: 1
-                        color: launcher.pal.line
-                    }
-                    Repeater {
-                        model: launcher.backend.categories
-                        delegate: RailButton {
-                            required property int index
-                            required property var model
-                            pal: launcher.pal
-                            visible: index > 0 && !model.isSeparator
-                            icon: model.decoration
-                            // KDE calls apps without a category "Lost & Found".
-                            label: model.display === "Lost & Found" ? "Other" : model.display
-                            fresh: !!model.isNewlyInstalled
-                            current: !launcher.searching && launcher.page === "category" && launcher.categoryRow === index
-                            onClicked: launcher.show("category", index)
-                        }
-                    }
-                }
-            }
-            ScrollMark { view: rail; pal: launcher.pal }
-
-            Rectangle { Layout.fillHeight: true; width: 1; color: launcher.pal.line }
-
-            Item {
-                id: pageArea
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.leftMargin: launcher.u * 0.9
-                Layout.rightMargin: launcher.u * 0.25
-                clip: true
-
-                // Pinned, with what was used last under it.
-                Flickable {
-                    id: pinnedPage
-                    anchors.fill: parent
-                    visible: !launcher.searching && launcher.page === "pinned"
-                    contentHeight: pinnedColumn.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    ColumnLayout {
-                        id: pinnedColumn
-                        width: pinnedPage.width - launcher.u * 0.5
-                        spacing: launcher.u * 0.5
-
-                        SectionHead { pal: launcher.pal; label: "Pinned"; count: launcher.backend.favorites.count; Layout.fillWidth: true }
-
-                        GridView {
-                            id: pinnedGrid
-                            Layout.fillWidth: true
-                            readonly property int columns: Math.max(1, Math.floor(width / (launcher.u * 6.2)))
-                            cellWidth: Math.floor(width / columns)
-                            cellHeight: Math.round(launcher.u * 5.6)
-                            implicitHeight: Math.ceil(count / columns) * cellHeight
-                            interactive: false
-                            model: launcher.backend.favorites
-                            currentIndex: 0
-                            highlightFollowsCurrentItem: false
-                            keyNavigationEnabled: true
-                            delegate: Tile {}
-                        }
-                        Text {
-                            visible: launcher.backend.favorites.count === 0
-                            text: "Right-click any app and choose Pin to keep it here."
-                            color: launcher.pal.dim
-                            font.pixelSize: Math.round(launcher.u * 0.75)
-                        }
-
-                        SectionHead {
-                            visible: launcher.backend.showRecent && recentGrid.count > 0
-                            pal: launcher.pal; label: "Recent"; Layout.fillWidth: true
-                            Layout.topMargin: launcher.u * 0.6
-                        }
-                        GridView {
-                            id: recentGrid
-                            visible: launcher.backend.showRecent && count > 0
-                            Layout.fillWidth: true
-                            cellWidth: Math.floor(width / 2)
-                            cellHeight: Math.round(launcher.u * 2.6)
-                            implicitHeight: Math.ceil(Math.min(count, 6) / 2) * cellHeight
-                            interactive: false
-                            clip: true
-                            model: launcher.backend.recent
-                            currentIndex: -1
-                            delegate: Row_ { compact: true; width: recentGrid.cellWidth - launcher.u * 0.3 }
-                        }
-                    }
-                }
-                ScrollMark { view: pinnedPage; pal: launcher.pal }
-
-                // Recently used apps and files.
-                ListView {
-                    id: recentList
-                    anchors.fill: parent
-                    anchors.rightMargin: launcher.u * 0.5
-                    visible: !launcher.searching && launcher.page === "recent"
-                    model: visible ? launcher.backend.recent : null
-                    boundsBehavior: Flickable.StopAtBounds
-                    header: SectionHead { pal: launcher.pal; label: "Recent"; width: recentList.width; height: launcher.u * 1.6 }
-                    delegate: Row_ { width: recentList.width }
-                    highlightMoveDuration: 0
-                }
-                ScrollMark { view: recentList; pal: launcher.pal }
-
-                // A category, or every app A to Z.
-                ListView {
-                    id: categoryList
-                    anchors.fill: parent
-                    anchors.rightMargin: launcher.u * 0.5
-                    visible: !launcher.searching && launcher.page === "category"
-                    model: visible ? launcher.backend.categoryModel(launcher.categoryRow) : null
-                    boundsBehavior: Flickable.StopAtBounds
-                    highlightMoveDuration: 0
-                    delegate: Row_ { width: categoryList.width }
-                    section.property: launcher.categoryRow === 0 ? "group" : ""   // the first letter, from the apps model
-                    section.criteria: ViewSection.FirstCharacter
-                    section.delegate: Item {
-                        id: letter
-                        required property string section
-                        width: categoryList.width
-                        height: launcher.u * 1.4
-                        SectionHead {
-                            anchors.fill: parent; anchors.topMargin: launcher.u * 0.25
-                            pal: launcher.pal; label: letter.section.toUpperCase()
-                        }
-                    }
-                }
-                ScrollMark { view: categoryList; pal: launcher.pal }
-
-                // Search results, grouped by where they come from.
-                ListView {
-                    id: searchView
-                    anchors.fill: parent
-                    anchors.rightMargin: launcher.u * 0.5
-                    visible: launcher.searching
-                    model: launcher.backend.results
-                    boundsBehavior: Flickable.StopAtBounds
-                    highlightMoveDuration: 0
-                    currentIndex: 0
-                    onCountChanged: currentIndex = 0
-                    delegate: Row_ { width: searchView.width }
-                    section.property: "group"
-                    section.delegate: Item {
-                        id: group
-                        required property string section
-                        width: searchView.width
-                        height: launcher.u * 1.7
-                        SectionHead {
-                            anchors.fill: parent; anchors.topMargin: launcher.u * 0.4
-                            pal: launcher.pal; label: group.section
-                        }
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        visible: searchView.count === 0 && !launcher.backend.querying
-                        text: "Nothing found for “" + search.text + "”"
-                        color: launcher.pal.dim
-                        font.pixelSize: Math.round(launcher.u * 0.8)
-                    }
-                }
-                ScrollMark { view: searchView; pal: launcher.pal }
-            }
-        }
-
-        // Footer: Game Mode on the left, the session on the right.
         Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: launcher.u * 0.6
-            height: 1
+            anchors.fill: parent
+            color: "transparent"
+            border.width: 1
+            border.color: search.activeFocus ? launcher.pal.rule2 : launcher.pal.line
+        }
+        Rectangle { x: -1; y: -1; width: 3; height: parent.height + 2; color: launcher.pal.red }
+        Kirigami.Icon {
+            id: glass
+            x: launcher.px(18)
+            anchors.verticalCenter: parent.verticalCenter
+            width: launcher.px(16); height: width
+            source: "photon-launcher-search"
+            color: launcher.pal.dim
+            isMask: true
+        }
+        Rectangle {
+            id: bar
+            anchors.left: glass.right; anchors.leftMargin: launcher.px(14)
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1; height: launcher.px(22)
             color: launcher.pal.line
         }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: launcher.u * 0.6
-            Layout.leftMargin: launcher.u * 0.25
-            Layout.rightMargin: launcher.u * 0.25
-            spacing: launcher.u * 0.3
-
-            Item {
-                id: gameMode
-                implicitWidth: gmRow.implicitWidth + launcher.u * 1.6
-                implicitHeight: Math.round(launcher.u * 2)
-                readonly property bool hot: gmArea.containsMouse
-                ChamferRect {
-                    anchors.fill: parent
-                    cut: launcher.u * 0.45
-                    fill: gameMode.hot ? launcher.pal.lift : launcher.pal.raised
-                    stroke: gameMode.hot ? Qt.alpha(launcher.pal.text, 0.55) : launcher.pal.edge
-                }
-                Row {
-                    id: gmRow
-                    anchors.centerIn: parent
-                    spacing: launcher.u * 0.5
-                    Kirigami.Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Kirigami.Units.iconSizes.small; height: width
-                        source: "photon-launcher-gamemode"
-                        color: launcher.pal.text
-                        isMask: true
-                    }
-                    Caps {
-                        pal: launcher.pal
-                        text: "Game Mode"
-                        color: launcher.pal.text
-                        font.pixelSize: Math.round(launcher.u * 0.8)
-                    }
-                }
-                MouseArea {
-                    id: gmArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: launcher.backend.run("gamemode")
-                    onContainsMouseChanged: launcher.hint = containsMouse ? "Leave the desktop for Steam's full-screen session" : ""
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Game Mode"
-            }
-
+        TextInput {
+            id: search
+            objectName: "search"
+            anchors.left: bar.right
+            anchors.leftMargin: launcher.px(14)
+            anchors.right: keyhint.left
+            anchors.rightMargin: launcher.px(14)
+            anchors.verticalCenter: parent.verticalCenter
+            focus: true
+            color: launcher.pal.text
+            selectionColor: launcher.pal.rule2
+            selectedTextColor: launcher.pal.text
+            font.family: launcher.uiFont
+            font.pixelSize: launcher.px(17)
+            clip: true
+            onTextChanged: launcher.backend.query(text)
             Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignRight
-                text: launcher.hint.toUpperCase()
-                elide: Text.ElideLeft
-                color: launcher.pal.dim
-                font.family: launcher.pal.mono
-                font.pixelSize: Math.round(launcher.u * 0.6)
+                anchors.verticalCenter: parent.verticalCenter
+                visible: search.text.length === 0
+                text: "Search apps, files, settings — or describe it"
+                color: launcher.pal.faint
+                font: search.font
             }
-
-            IconButton { pal: launcher.pal; icon: "system-lock-screen"; label: "Lock"; onClicked: launcher.backend.session("lock-screen") }
-            IconButton { pal: launcher.pal; icon: "system-log-out"; label: "Log out"; onClicked: launcher.backend.session("logout") }
-            IconButton { pal: launcher.pal; icon: "system-suspend"; label: "Sleep"; onClicked: launcher.backend.session("suspend") }
-            IconButton { pal: launcher.pal; icon: "system-reboot"; label: "Restart"; onClicked: launcher.backend.session("reboot") }
-
-            // Shut down: the one control that ends the session gets the red tick.
-            Item {
-                id: shutdown
-                implicitWidth: sdRow.implicitWidth + launcher.u * 1.6
-                implicitHeight: Math.round(launcher.u * 2)
-                readonly property bool hot: sdArea.containsMouse
-                ChamferRect {
-                    anchors.fill: parent
-                    cut: launcher.u * 0.45
-                    fill: shutdown.hot ? launcher.pal.lift : "transparent"
-                    stroke: shutdown.hot ? Qt.alpha(launcher.pal.text, 0.55) : launcher.pal.edge
+            Keys.onPressed: event => {
+                const v = launcher.activeView;
+                const grid = v === launcher.pinnedGridView;
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    launcher.activateCurrent();
+                } else if (event.key === Qt.Key_Escape) {
+                    if (search.text.length) search.text = ""; else launcher.backend.close();
+                } else if (event.key === Qt.Key_Down && v) {
+                    if (grid) v.moveCurrentIndexDown(); else v.incrementCurrentIndex();
+                } else if (event.key === Qt.Key_Up && v) {
+                    if (grid) v.moveCurrentIndexUp(); else v.decrementCurrentIndex();
+                } else if (grid && event.key === Qt.Key_Right && search.text.length === 0) {
+                    v.moveCurrentIndexRight();
+                } else if (grid && event.key === Qt.Key_Left && search.text.length === 0) {
+                    v.moveCurrentIndexLeft();
+                } else if (event.key === Qt.Key_Menu && v && v.currentItem) {
+                    v.currentItem.menu();
+                } else {
+                    return;
                 }
-                Shape_tick { anchors.fill: parent; cut: launcher.u * 0.45; color: launcher.pal.red }
-                Row {
-                    id: sdRow
-                    anchors.centerIn: parent
-                    spacing: launcher.u * 0.5
-                    Kirigami.Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Kirigami.Units.iconSizes.small; height: width
-                        source: "system-shutdown"
-                        color: launcher.pal.text
-                        isMask: true
+                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Escape)
+                    launcher.keyNav = true;
+                event.accepted = true;
+            }
+        }
+        Cap {
+            id: keyhint
+            anchors.right: parent.right
+            anchors.rightMargin: launcher.px(20)
+            anchors.verticalCenter: parent.verticalCenter
+            text: launcher.searching ? "01 / Enter to open" : "01 / Type to search"
+        }
+    }
+
+    // The index: pages, then categories.
+    Flickable {
+        id: rail
+        x: launcher.px(40); y: launcher.px(246)
+        width: launcher.px(220)
+        height: footer.y - y - launcher.px(16)
+        contentHeight: railColumn.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+
+        ColumnLayout {
+            id: railColumn
+            width: rail.width
+            spacing: 0
+            IndexHead { number: "02"; label: "Index"; Layout.bottomMargin: launcher.px(10) }
+            RailButton {
+                number: "01"; label: "Pinned"
+                current: !launcher.searching && launcher.page === "pinned"
+                onClicked: launcher.show("pinned")
+            }
+            RailButton {
+                number: "02"; label: "Recent"
+                current: !launcher.searching && launcher.page === "recent"
+                onClicked: launcher.show("recent")
+            }
+            RailButton {
+                number: "03"; label: "All apps"
+                current: !launcher.searching && launcher.page === "category" && launcher.categoryRow === 0
+                onClicked: launcher.show("category", 0)
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: launcher.px(10)
+                Layout.bottomMargin: launcher.px(10)
+                height: 1
+                color: launcher.pal.line
+            }
+            Repeater {
+                model: launcher.backend.categories
+                delegate: RailButton {
+                    required property int index
+                    required property var model
+                    visible: index > 0 && !model.isSeparator
+                    number: launcher.two(index + 3)
+                    // KDE calls apps without a category "Lost & Found".
+                    label: model.display === "Lost & Found" ? "Other" : model.display
+                    fresh: !!model.isNewlyInstalled
+                    current: !launcher.searching && launcher.page === "category" && launcher.categoryRow === index
+                    onClicked: launcher.show("category", index)
+                }
+            }
+        }
+    }
+    ScrollMark { view: rail }
+
+    Item {
+        id: pageArea
+        x: launcher.px(290); y: launcher.px(246)
+        width: launcher.width - x - launcher.px(40)
+        height: footer.y - y - launcher.px(16)
+        clip: true
+
+        // Pinned apps in a grid of hairlines, recent files under them.
+        Flickable {
+            id: pinnedPage
+            anchors.fill: parent
+            visible: !launcher.searching && launcher.page === "pinned"
+            contentHeight: pinnedColumn.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: pinnedColumn
+                width: pinnedPage.width
+                spacing: launcher.px(14)
+
+                IndexHead { number: "03"; label: "Pinned · " + launcher.backend.favorites.count }
+
+                Item {
+                    width: parent.width
+                    height: pinnedGrid.height
+                    visible: launcher.backend.favorites.count > 0
+                    // The grid's outer rules; each cell draws its right and bottom.
+                    Rectangle { width: parent.width; height: 1; color: launcher.pal.line }
+                    Rectangle { width: 1; height: parent.height; color: launcher.pal.line }
+                    GridView {
+                        id: pinnedGrid
+                        width: parent.width
+                        readonly property int columns: 5
+                        readonly property int rows: Math.ceil(count / columns)
+                        cellWidth: width / columns
+                        cellHeight: launcher.px(132)
+                        height: rows * cellHeight
+                        interactive: false
+                        model: launcher.backend.favorites
+                        currentIndex: 0
+                        highlightFollowsCurrentItem: false
+                        keyNavigationEnabled: true
+                        delegate: Tile {}
                     }
-                    Caps { pal: launcher.pal; text: "Shut down"; color: launcher.pal.text; font.pixelSize: Math.round(launcher.u * 0.8) }
+                    // Crosshairs where the rules meet.
+                    Repeater {
+                        model: (pinnedGrid.rows + 1) * (pinnedGrid.columns + 1)
+                        delegate: Cross {
+                            required property int index
+                            size: launcher.px(9)
+                            x: (index % (pinnedGrid.columns + 1)) * pinnedGrid.cellWidth - Math.floor(size / 2)
+                            y: Math.floor(index / (pinnedGrid.columns + 1)) * pinnedGrid.cellHeight - Math.floor(size / 2)
+                        }
+                    }
                 }
-                MouseArea {
-                    id: sdArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: launcher.backend.session("shutdown")
+                Text {
+                    visible: launcher.backend.favorites.count === 0
+                    text: "Right-click any app and choose Pin to keep it here."
+                    color: launcher.pal.dim
+                    font.pixelSize: launcher.px(13)
                 }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Shut down"
+
+                Item { width: 1; height: launcher.px(18); visible: recentFiles.visible }
+                IndexHead {
+                    visible: recentFiles.visible
+                    number: "04"; label: "Recent files"
+                }
+                ListView {
+                    id: recentFiles
+                    visible: launcher.backend.showRecent && count > 0
+                    width: parent.width
+                    height: Math.min(count, 3) * launcher.px(30)
+                    interactive: false
+                    clip: true
+                    model: launcher.backend.recentFiles || null
+                    currentIndex: -1
+                    delegate: FileRow {}
+                }
+            }
+        }
+        ScrollMark { view: pinnedPage }
+
+        // Recently used apps and files.
+        ListView {
+            id: recentList
+            anchors.fill: parent
+            anchors.rightMargin: launcher.px(8)
+            visible: !launcher.searching && launcher.page === "recent"
+            model: visible ? launcher.backend.recent : null
+            boundsBehavior: Flickable.StopAtBounds
+            header: Item {
+                width: recentList.width; height: launcher.px(32)
+                IndexHead { number: "02"; label: "Recent" }
+            }
+            delegate: Row_ { width: recentList.width }
+            highlightMoveDuration: 0
+        }
+        ScrollMark { view: recentList }
+
+        // A category, or every app A to Z.
+        ListView {
+            id: categoryList
+            anchors.fill: parent
+            anchors.rightMargin: launcher.px(8)
+            visible: !launcher.searching && launcher.page === "category"
+            model: visible ? launcher.backend.categoryModel(launcher.categoryRow) : null
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            header: Item {
+                width: categoryList.width; height: launcher.px(32)
+                IndexHead {
+                    number: launcher.two(launcher.categoryRow <= 0 ? 3 : launcher.categoryRow + 3)
+                    label: launcher.categoryRow <= 0 ? "All apps · " + categoryList.count : launcher.categoryName() + " · " + categoryList.count
+                }
+            }
+            delegate: Row_ { width: categoryList.width }
+            section.property: launcher.categoryRow === 0 ? "group" : ""   // the first letter, from the apps model
+            section.criteria: ViewSection.FirstCharacter
+            section.delegate: Item {
+                id: letter
+                required property string section
+                width: categoryList.width
+                height: launcher.px(30)
+                Cap {
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: launcher.px(6)
+                    text: letter.section.toUpperCase()
+                    color: launcher.pal.dim
+                }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: launcher.pal.line }
+            }
+        }
+        ScrollMark { view: categoryList }
+
+        // Search results, grouped by where they come from.
+        ListView {
+            id: searchView
+            anchors.fill: parent
+            anchors.rightMargin: launcher.px(8)
+            visible: launcher.searching
+            model: launcher.backend.results
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            currentIndex: 0
+            onCountChanged: currentIndex = 0
+            delegate: Row_ { width: searchView.width }
+            section.property: "group"
+            section.delegate: Item {
+                id: group
+                required property string section
+                width: searchView.width
+                height: launcher.px(34)
+                Cap {
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: launcher.px(6)
+                    text: group.section
+                    color: group.section === "Suggested" ? launcher.pal.text : launcher.pal.dim
+                }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: launcher.pal.line }
+            }
+            Text {
+                anchors.centerIn: parent
+                visible: searchView.count === 0 && !launcher.backend.querying
+                text: "Nothing found for “" + search.text + "”"
+                color: launcher.pal.dim
+                font.family: launcher.pal.serif
+                font.italic: true
+                font.pixelSize: launcher.px(19)
+            }
+        }
+        ScrollMark { view: searchView }
+    }
+
+    function categoryName() {
+        const m = backend.categories;
+        if (!m || categoryRow < 0 || categoryRow >= m.count) return "";
+        const n = (m.get ? m.get(categoryRow).display : m.data(m.index(categoryRow, 0), Qt.DisplayRole)) || "";
+        return n === "Lost & Found" ? "Other" : n;
+    }
+
+    // Footer: Game Mode on the left, the session on the right.
+    Item {
+        id: footer
+        x: 0; y: launcher.height - height
+        width: launcher.width
+        height: launcher.px(78)
+        Rectangle { width: parent.width; height: 1; color: launcher.pal.line }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: launcher.px(40)
+            anchors.rightMargin: launcher.px(40)
+            spacing: launcher.px(10)
+
+            Chip {
+                label: "Game mode"
+                help: "Steam's full-screen session"
+                onClicked: launcher.backend.run("gamemode")
+            }
+            Cap {
+                Layout.leftMargin: launcher.px(8)
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: launcher.hint || launcher.backend.display || ""
+            }
+            IconButton { icon: "system-lock-screen"; label: "Lock"; onClicked: launcher.backend.session("lock-screen") }
+            IconButton { icon: "system-log-out"; label: "Log out"; onClicked: launcher.backend.session("logout") }
+            IconButton { icon: "system-suspend"; label: "Sleep"; onClicked: launcher.backend.session("suspend") }
+            IconButton { icon: "system-reboot"; label: "Restart"; onClicked: launcher.backend.session("reboot") }
+            Chip {
+                label: "Shut down"
+                filled: true
+                help: "Turn the computer off"
+                onClicked: launcher.backend.session("shutdown")
             }
         }
     }
 
     readonly property alias pinnedGridView: pinnedGrid
 
-    // The red tick on the bottom right cut, as on Photon's icons.
-    component Shape_tick: Canvas {
-        property real cut: 8
-        property color color
-        onColorChanged: requestPaint()
-        onPaint: {
-            const g = getContext("2d"), w = width, h = height, c = cut;
-            g.clearRect(0, 0, w, h);
-            g.fillStyle = color;
-            g.beginPath();
-            g.moveTo(w, h - c); g.lineTo(w - c, h); g.lineTo(w - c - 4, h); g.lineTo(w, h - c - 4);
-            g.closePath(); g.fill();
-        }
-    }
-
-    // A pinned app: big icon, name under it.
+    // A pinned app: its code, the icon, its name; the current one is lifted
+    // with a rule along its top.
     component Tile: Item {
         id: tile
         required property int index
@@ -712,44 +764,49 @@ FocusScope {
         height: view.cellHeight
         readonly property bool hot: area.containsMouse
         readonly property bool current: view.currentIndex === index && launcher.activeView === view && !area.containsMouse && launcher.keyNav
+        readonly property bool lit: hot || current
         function menu() { launcher.backend.openMenu(view.model, index, tile, width / 2, height / 2, true) }
 
-        ChamferRect {
-            anchors.fill: parent
-            anchors.margins: launcher.u * 0.15
-            cut: launcher.u * 0.5
-            fill: tile.hot || tile.current ? launcher.pal.lift : "transparent"
-            stroke: tile.current ? Qt.alpha(launcher.pal.text, 0.55) : tile.hot ? launcher.pal.edge : "transparent"
+        Rectangle { anchors.fill: parent; anchors.rightMargin: 1; anchors.bottomMargin: 1; color: tile.lit ? launcher.pal.lift : "transparent" }
+        Rectangle { visible: tile.lit; width: parent.width - 1; height: 2; color: launcher.pal.text }
+        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: launcher.pal.line }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: launcher.pal.line }
+        Cap {
+            x: launcher.px(10); y: launcher.px(9)
+            text: "A-" + launcher.two(tile.index + 1)
+            font.pixelSize: launcher.px(9)
+            font.letterSpacing: launcher.px(9) * 0.14
+            color: tile.lit ? launcher.pal.dim : launcher.pal.ghost
+        }
+        Rectangle {
+            visible: !!tile.model.isNewlyInstalled
+            x: parent.width - width - launcher.px(10); y: launcher.px(10)
+            width: launcher.px(5); height: width
+            color: launcher.pal.red
         }
         Kirigami.Icon {
             id: icon
             anchors.horizontalCenter: parent.horizontalCenter
-            y: launcher.u * 0.75
-            width: Kirigami.Units.iconSizes.large
+            y: (parent.height - height - launcher.px(12) - label.height) / 2
+            width: launcher.px(56)
             height: width
             source: tile.model.decoration
         }
-        Rectangle {
-            visible: !!tile.model.isNewlyInstalled
-            width: 6; height: 6
-            anchors.left: icon.right
-            anchors.top: icon.top
-            color: launcher.pal.red
-        }
         Text {
+            id: label
             anchors.top: icon.bottom
-            anchors.topMargin: launcher.u * 0.4
+            anchors.topMargin: launcher.px(12)
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: launcher.u * 0.3
-            anchors.rightMargin: launcher.u * 0.3
+            anchors.leftMargin: launcher.px(8)
+            anchors.rightMargin: launcher.px(8)
             horizontalAlignment: Text.AlignHCenter
             text: tile.model.display
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
             elide: Text.ElideRight
-            color: tile.hot || tile.current ? launcher.pal.text : Qt.tint(launcher.pal.text, Qt.alpha(launcher.pal.dim, 0.35))
-            font.pixelSize: Math.round(launcher.u * 0.74)
+            color: launcher.pal.text
+            font.family: launcher.uiFont
+            font.weight: Font.Medium
+            font.pixelSize: launcher.px(13.5)
         }
         MouseArea {
             id: area
@@ -767,18 +824,74 @@ FocusScope {
         Accessible.name: model.display
     }
 
+    // A recent file on the pinned page: its type, its name, a leader, its place.
+    component FileRow: Item {
+        id: file
+        required property int index
+        required property var model
+        readonly property ListView view: ListView.view
+        height: launcher.px(30)
+        width: view.width
+        readonly property bool hot: area.containsMouse
+        Cap {
+            id: kind
+            width: launcher.px(54) + launcher.px(14)
+            anchors.verticalCenter: parent.verticalCenter
+            text: launcher.extension(file.model.display)
+            color: launcher.pal.ghost
+            font.letterSpacing: launcher.px(10) * 0.12
+        }
+        Text {
+            id: fname
+            anchors.left: kind.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width * 0.6)
+            text: file.model.display
+            elide: Text.ElideMiddle
+            color: file.hot ? launcher.pal.text : launcher.pal.dim
+            font.family: launcher.uiFont
+            font.pixelSize: launcher.px(13.5)
+        }
+        Leader {
+            anchors.left: fname.right; anchors.leftMargin: launcher.px(14)
+            anchors.right: where.left; anchors.rightMargin: launcher.px(14)
+            anchors.verticalCenter: parent.verticalCenter
+            height: 1
+        }
+        Cap {
+            id: where
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width * 0.3)
+            elide: Text.ElideLeft
+            text: launcher.place(file.model.description)
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton)
+                    launcher.backend.openMenu(file.view.model, file.index, file, mouse.x, mouse.y, false);
+                else
+                    launcher.backend.activate(file.view.model, file.index);
+            }
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: model.display
+    }
+
     // An app, file or search result in a list.
     component Row_: Item {
         id: row
         required property int index
         required property var model
-        property bool compact: false
         readonly property ListView list: ListView.view
-        readonly property GridView grid: GridView.view
-        readonly property var view: list ? list : grid
-        height: Math.round(launcher.u * (compact ? 2.4 : 2.5))
+        readonly property var view: list
+        height: launcher.px(44)
         readonly property bool hot: area.containsMouse
-        readonly property bool current: !compact && view && view.currentIndex === index && launcher.activeView === view && !area.containsMouse
+        readonly property bool current: view && view.currentIndex === index && launcher.activeView === view && !area.containsMouse
             && (launcher.searching || launcher.keyNav)
         function menu() { launcher.backend.openMenu(view.model, index, row, width / 2, height / 2, false) }
 
@@ -792,46 +905,42 @@ FocusScope {
             width: 3; height: parent.height - 1
             color: launcher.pal.red
         }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: launcher.pal.line; opacity: 0.6 }
         Kirigami.Icon {
             id: ricon
-            x: launcher.u * 0.6
+            x: launcher.px(12)
             anchors.verticalCenter: parent.verticalCenter
-            width: row.compact ? Kirigami.Units.iconSizes.smallMedium : Kirigami.Units.iconSizes.medium
+            width: launcher.px(28)
             height: width
             source: row.model.decoration
         }
         Text {
             id: name
             anchors.left: ricon.right
-            anchors.leftMargin: launcher.u * 0.65
+            anchors.leftMargin: launcher.px(14)
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: row.compact && desc.text ? -launcher.u * 0.38 : 0
-            width: Math.min(implicitWidth, parent.width - x - (row.compact ? launcher.u * 0.5 : launcher.u * 8))
+            width: Math.min(implicitWidth, parent.width - x - launcher.u * 8)
             text: row.model.display
             elide: Text.ElideRight
             color: launcher.pal.text
-            font.pixelSize: Math.round(launcher.u * (row.compact ? 0.74 : 0.8))
+            font.family: launcher.uiFont
+            font.pixelSize: launcher.px(14)
         }
         Rectangle {
             visible: !!row.model.isNewlyInstalled
-            width: 5; height: 5
-            anchors.left: name.right; anchors.leftMargin: launcher.u * 0.4
+            width: launcher.px(5); height: width
+            anchors.left: name.right; anchors.leftMargin: launcher.px(8)
             anchors.verticalCenter: name.verticalCenter
             color: launcher.pal.red
         }
-        Text {
+        Cap {
             id: desc
             text: row.model.description || ""
             elide: Text.ElideRight
-            color: launcher.pal.dim
-            font.pixelSize: Math.round(launcher.u * (row.compact ? 0.62 : 0.7))
-            // In a list: right-aligned beside the name. Compact: under it.
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: row.compact ? launcher.u * 0.42 : 0
-            x: row.compact ? name.x : Math.max(name.x + name.width + launcher.u, parent.width - width - launcher.u * 0.6)
-            width: row.compact ? parent.width - name.x - launcher.u * 0.5
-                               : Math.min(implicitWidth, parent.width - name.x - name.width - launcher.u * 1.6)
-            horizontalAlignment: row.compact ? Text.AlignLeft : Text.AlignRight
+            x: Math.max(name.x + name.width + launcher.u, parent.width - width - launcher.px(12))
+            width: Math.min(implicitWidth, parent.width - name.x - name.width - launcher.u * 1.6)
+            horizontalAlignment: Text.AlignRight
         }
         MouseArea {
             id: area
