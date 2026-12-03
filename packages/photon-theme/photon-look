@@ -1,0 +1,351 @@
+#!/usr/bin/python3
+"""photon-look: switch the desktop's Look (D-46), and the choices around it.
+
+  photon-look list [--json]          the installed Looks
+  photon-look get [--json]           what is applied now
+  photon-look set <look>             colours, window frames, panels, controls,
+                                     icons, terminal, wallpaper, photon-ui apps
+  photon-look folders <style>        graphite | red-tab | outline | light
+  photon-look panel <style>          top | rail | island | classic
+  photon-look motion <level>         full | reduced | off
+  photon-look undo                   go back to the choices before the last change
+  photon-look boot [<look>]          the boot menu's colours (asks for a password)
+  photon-look apply                  put the saved choices in place again
+
+Looks are data: each one is a folder under /usr/share/photon/theme/looks with
+a look.json that names its colour scheme, Kvantum theme, window frames, Plasma
+style, icon themes and wallpaper (photon-theme's generate.py writes them from
+looks.json). Adding a Look there is enough for it to show up here and in
+Control Center > Looks.
+
+Everything happens in the user's own settings, so no password is needed,
+except for the boot menu, which is the system's. A wallpaper the user chose
+themselves is left alone: only Photon's own pictures follow the Look.
+Changes apply at once; photon-ui apps pick up the new palette when they
+restart. Adapted in spirit from Ryoku's theme switcher (GPL-3.0, see NOTICE).
+"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+LOOKS = pathlib.Path(os.environ.get("PHOTON_LOOK_DIR", "/usr/share/photon/theme/looks"))
+HOME = pathlib.Path.home()
+CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+DATA = pathlib.Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+STATE = CONFIG / "photon" / "look.json"
+DRY = os.environ.get("PHOTON_LOOK_DRYRUN") == "1"   # print the commands instead (tests)
+
+FOLDERS = ("graphite", "red-tab", "outline", "light")
+PANELS = ("top", "rail", "island", "classic")
+MOTION = {"full": "1", "reduced": "0.5", "off": "0"}
+DEFAULTS = {"folders": "graphite", "panel": "classic", "motion": "full"}
+
+
+def die(msg, code=1):
+    print(f"photon-look: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def index():
+    try:
+        idx = json.loads((LOOKS / "index.json").read_text())
+    except (OSError, ValueError):
+        idx = {}
+    order = idx.get("order")
+    if not order:
+        order = sorted(p.name for p in LOOKS.iterdir() if (p / "look.json").is_file()) if LOOKS.is_dir() else []
+    return idx.get("default", order[0] if order else "dossier"), order
+
+
+def manifest(ident):
+    try:
+        return json.loads((LOOKS / ident / "look.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def load_state():
+    default, _ = index()
+    st = {"look": default, **DEFAULTS}
+    try:
+        saved = json.loads(STATE.read_text())
+        st.update({k: v for k, v in saved.items() if k in ("look", "folders", "panel", "motion", "boot", "previous")})
+    except (OSError, ValueError):
+        pass
+    return st
+
+
+def save_state(st):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, indent=2) + "\n")
+    tmp.replace(STATE)
+
+
+def run(argv, check=False, quiet=True):
+    """Run a desktop command. A missing tool or a failure is reported, not
+    fatal: a Look half applied is better than none (the next `apply` fixes it)."""
+    if DRY:
+        print("run: " + " ".join(argv))
+        return True
+    if not shutil.which(argv[0]) and not os.path.exists(argv[0]):
+        print(f"photon-look: {argv[0]} is not installed; skipped", file=sys.stderr)
+        return False
+    r = subprocess.run(argv, stdout=subprocess.DEVNULL if quiet else None, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        print(f"photon-look: {' '.join(argv[:2])} failed: {r.stderr.strip()}", file=sys.stderr)
+        if check:
+            sys.exit(1)
+    return r.returncode == 0
+
+
+def ini_set(path, section, key, value):
+    """Set one key in an INI file, leaving everything else as it is."""
+    path = pathlib.Path(path)
+    lines = path.read_text().split("\n") if path.exists() else []
+    head = f"[{section}]"
+    out, inside, done = [], False, False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if inside and not done:
+                out.append(f"{key}={value}")
+                done = True
+            inside = s == head
+        elif inside and not done and s.split("=", 1)[0].strip() == key:
+            out.append(f"{key}={value}")
+            done = True
+            continue
+        out.append(line)
+    if not done:
+        if not inside:
+            while out and out[-1] == "":
+                out.pop()
+            if out:
+                out.append("")
+            out.append(head)
+        out.append(f"{key}={value}")
+    text = "\n".join(out).rstrip("\n") + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def plasma_script(js):
+    return run(["dbus-send", "--session", "--print-reply", "--dest=org.kde.plasmashell", "/PlasmaShell",
+                "org.kde.PlasmaShell.evaluateScript", "string:" + js])
+
+
+def notify_kde(kind=0):
+    run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+         "org.kde.KGlobalSettings.notifyChange", f"int32:{kind}", "int32:0"])
+
+
+# --- The pieces ---------------------------------------------------------------
+
+def apply_icons(m, folders):
+    theme = m.get("folders", {}).get(folders) or m["icons"]
+    if not run(["/usr/lib/plasma-changeicons", theme]):
+        ini_set(CONFIG / "kdeglobals", "Icons", "Theme", theme)
+        notify_kde(4)   # IconChanged
+
+
+def apply_konsole(m):
+    """Konsole's Photon profile, with this Look's colours. A profile the user
+    edited keeps their edits; only the colour scheme changes."""
+    own = DATA / "konsole" / "Photon.profile"
+    if not own.exists():
+        base = pathlib.Path("/usr/share/konsole/Photon.profile")
+        own.parent.mkdir(parents=True, exist_ok=True)
+        own.write_text(base.read_text() if base.exists() else "[General]\nName=Photon\nParent=FALLBACK/\n")
+    ini_set(own, "Appearance", "ColorScheme", m["konsole"])
+
+
+def apply_wallpaper(m):
+    folder = f"/usr/share/wallpapers/{m['wallpaper']}/"
+    plugin = m["wallpaperPlugin"]
+    # Only Photon's own backdrops follow the Look: the animated grid, or one
+    # of Photon's pictures (or none set). Any other wallpaper is the user's.
+    plasma_script(f"""
+var plugin = {json.dumps(plugin)}, folder = {json.dumps(folder)};
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {{
+    var d = ds[i];
+    if (String(d.wallpaperPlugin).indexOf("org.photon.grid") === 0) {{
+        d.wallpaperPlugin = plugin;
+    }} else if (d.wallpaperPlugin === "org.kde.image") {{
+        d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+        var img = String(d.readConfig("Image", ""));
+        if (img === "" || img.indexOf("/usr/share/wallpapers/Photon") >= 0) d.writeConfig("Image", folder);
+    }}
+}}""")
+    # The lock screen's fallback picture (photon-ui's plate is drawn on top).
+    rc = CONFIG / "kscreenlockerrc"
+    ini_set(rc, "Greeter][Wallpaper][org.kde.image][General", "Image", folder)
+    ini_set(rc, "Greeter][Wallpaper][org.kde.image][General", "PreviewImage", folder)
+
+
+def apply_ui(ident):
+    """photon-ui's Tokens.qml reads ~/.local/share/photon/look/Look.qml."""
+    link = DATA / "photon" / "look" / "Look.qml"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    target = LOOKS / ident / "Look.qml"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    default, _ = index()
+    if ident != default:                       # no link: the built-in palette
+        link.symlink_to(target)
+
+
+def apply_look(ident, folders):
+    m = manifest(ident)
+    if not m:
+        die(f"no Look called '{ident}' (photon-look list)")
+    run(["plasma-apply-colorscheme", m["colorScheme"]])
+    run(["plasma-apply-desktoptheme", m["plasmaStyle"]])
+    ini_set(CONFIG / "Kvantum" / "kvantum.kvconfig", "General", "theme", m["kvantum"])
+    ini_set(CONFIG / "kwinrc", "org.kde.kdecoration2", "library", "org.kde.kwin.aurorae")
+    ini_set(CONFIG / "kwinrc", "org.kde.kdecoration2", "theme", f"__aurorae__svg__{m['aurorae']}")
+    run(["dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure"])
+    apply_icons(m, folders)
+    apply_konsole(m)
+    apply_wallpaper(m)
+    apply_ui(ident)
+    notify_kde(2)   # StyleChanged: Kvantum apps restyle
+
+
+PANEL_JS = {
+    # Thin bar along the top, like Ryoku's.
+    "top": 'p.location = "top"; p.floating = false; p.lengthMode = "fill"; p.height = Math.round(u * 1.6);',
+    # A strip down the left edge.
+    "rail": 'p.location = "left"; p.floating = false; p.lengthMode = "fill"; p.height = Math.round(u * 2.6);',
+    # Only as wide as its contents, floating in the middle at the bottom.
+    "island": 'p.location = "bottom"; p.floating = true; p.lengthMode = "fit"; p.alignment = "center"; p.height = Math.round(u * 2.4);',
+    # Plasma's own: the whole width of the bottom edge.
+    "classic": 'p.location = "bottom"; p.floating = true; p.lengthMode = "fill"; p.alignment = "center"; p.height = Math.round(u * 2.4);',
+}
+
+
+def apply_panel(style):
+    """Moves and shapes the main panel (the one with the launcher, else the
+    first); its widgets stay as they are."""
+    plasma_script(f"""
+var u = (typeof gridUnit === "number" && gridUnit > 0) ? gridUnit : 18;
+var ps = panels(), p = null;
+for (var i = 0; i < ps.length && !p; i++)
+    if (ps[i].widgets("org.photon.launcher").length || ps[i].widgets("org.kde.plasma.kickoff").length) p = ps[i];
+if (!p && ps.length) p = ps[0];
+if (p) {{ {PANEL_JS[style]} }}""")
+
+
+def apply_motion(level):
+    ini_set(CONFIG / "kdeglobals", "KDE", "AnimationDurationFactor", MOTION[level])
+    notify_kde(3)   # SettingsChanged
+
+
+def apply_all(st):
+    apply_look(st["look"], st["folders"])
+    apply_panel(st["panel"])
+    apply_motion(st["motion"])
+
+
+# --- Commands -----------------------------------------------------------------
+
+def remember(st):
+    prev = {k: st[k] for k in ("look", "folders", "panel", "motion")}
+    st["previous"] = prev
+    return st
+
+
+def cmd_list(args):
+    default, order = index()
+    current = load_state()["look"]
+    looks = []
+    for ident in order:
+        m = manifest(ident)
+        if m:
+            looks.append({**m, "default": ident == default, "active": ident == current})
+    if "--json" in args:
+        print(json.dumps(looks, indent=2))
+        return
+    for m in looks:
+        mark = "*" if m["active"] else " "
+        print(f"{mark} {m['id']:<10} {m['label']:<10} {m.get('caption', '')}")
+
+
+def cmd_get(args):
+    st = load_state()
+    out = {k: st[k] for k in ("look", "folders", "panel", "motion")}
+    out["boot"] = st.get("boot", index()[0])
+    out["canUndo"] = "previous" in st
+    if "--json" in args:
+        print(json.dumps(out, indent=2))
+    else:
+        for k, v in out.items():
+            print(f"{k}: {v}")
+
+
+def set_one(key, value, allowed, applier):
+    if value not in allowed:
+        die(f"{key} must be one of: {', '.join(allowed)}", 2)
+    st = remember(load_state())
+    st[key] = value
+    save_state(st)
+    applier(st)
+
+
+def cmd_set(args):
+    if not args:
+        die("which Look? (photon-look list)", 2)
+    _, order = index()
+    set_one("look", args[0], order, lambda st: apply_look(st["look"], st["folders"]))
+
+
+def cmd_undo(args):
+    st = load_state()
+    prev = st.pop("previous", None)
+    if not prev:
+        die("nothing to undo")
+    now = {k: st[k] for k in ("look", "folders", "panel", "motion")}
+    st.update(prev)
+    st["previous"] = now           # undo again = redo
+    save_state(st)
+    apply_all(st)
+
+
+def cmd_boot(args):
+    default, order = index()
+    ident = args[0] if args else load_state()["look"]
+    if ident not in order:
+        die(f"no Look called '{ident}'", 2)
+    argv = ["/usr/lib/photon/photon-limine-theme", "--look", ident]
+    if os.geteuid() != 0:
+        argv = ["pkexec"] + argv
+    if run(argv, check=True):
+        st = load_state()
+        st["boot"] = ident
+        save_state(st)
+
+
+def main():
+    argv = sys.argv[1:]
+    cmd, args = (argv[0], argv[1:]) if argv else ("get", [])
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__.strip().split("\n\n")[0])
+        return
+    table = {
+        "list": cmd_list, "get": cmd_get, "set": cmd_set, "undo": cmd_undo, "boot": cmd_boot,
+        "folders": lambda a: set_one("folders", a[0] if a else "", FOLDERS, lambda st: apply_icons(manifest(st["look"]) or die("unknown Look"), st["folders"])),
+        "panel": lambda a: set_one("panel", a[0] if a else "", PANELS, lambda st: apply_panel(st["panel"])),
+        "motion": lambda a: set_one("motion", a[0] if a else "", tuple(MOTION), lambda st: apply_motion(st["motion"])),
+        "apply": lambda a: apply_all(load_state()),
+    }
+    if cmd not in table:
+        die(f"unknown command '{cmd}' (photon-look --help)", 2)
+    table[cmd](args)
+
+
+if __name__ == "__main__":
+    main()

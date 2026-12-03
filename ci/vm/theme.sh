@@ -6,6 +6,8 @@
 #   launcher  opens the application launcher over the desktop
 #   gtk       opens a GTK window with the usual controls
 #   icons     opens the icon theme picker, where the folder finish is chosen
+#   looks     switches to the Paper Look with photon-look, checks what changed,
+#             shows Control Center > Looks, and switches back
 # install-test.sh takes the screenshot when the phase reports done, so
 # whatever this script leaves on the screen is what a reviewer sees.
 set -u
@@ -228,6 +230,35 @@ elif [[ $phase == launcher ]]; then
   say "INFO launcher: log: $(tr '\n' '|' <<< "${qmllog:-none}" | cut -c1-600)"
   grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the Photon launcher logged QML errors"; }
   say "SHOT"; sleep 8
+fi
+if [[ $phase == looks ]]; then
+  # The Looks (D-46): every Look is installed, and switching one changes the
+  # user's colour scheme, Plasma style, window frames, controls, icons and
+  # photon-ui palette in the running session. The screenshot is the Looks
+  # page in Paper with the panel along the top; then everything goes back.
+  [[ -s /usr/share/photon/theme/looks/index.json ]] || fail "no Looks installed"
+  as_user photon-look list | dump
+  out=$(as_user photon-look set paper 2>&1) || { dump <<< "$out"; fail "photon-look set paper failed"; }
+  [[ -n $out ]] && dump <<< "$out"
+  as_user photon-look panel top 2>&1 | dump
+  cfg=$(as_user sh -c 'echo ${XDG_CONFIG_HOME:-$HOME/.config}')
+  data=$(as_user sh -c 'echo ${XDG_DATA_HOME:-$HOME/.local/share}')
+  grep -qx 'ColorScheme=PhotonPaper' "$cfg/kdeglobals" || { grep -A2 '^\[General\]' "$cfg/kdeglobals" | dump; fail "the colour scheme did not change"; }
+  grep -q '^Theme=PhotonPaper' "$cfg/kdeglobals" || fail "the icon theme did not change"
+  grep -qx 'name=PhotonPaper' "$cfg/plasmarc" || fail "the Plasma style did not change"
+  grep -qx 'theme=PhotonPaper' "$cfg/Kvantum/kvantum.kvconfig" || fail "the Kvantum theme did not change"
+  grep -qx 'theme=__aurorae__svg__PhotonPaper' "$cfg/kwinrc" || fail "the window frames did not change"
+  [[ $(readlink "$data/photon/look/Look.qml") == /usr/share/photon/theme/looks/paper/Look.qml ]] || fail "photon-ui's Look.qml is not linked"
+  sleep 3
+  open photon-control-center kcm_photon_looks
+  sleep 14
+  say "SHOT"; sleep 9
+  pkill -u "$user" -x photon-control-center || true
+  as_user photon-look set dossier > /dev/null 2>&1 || fail "photon-look could not switch back"
+  as_user photon-look panel classic > /dev/null 2>&1 || true
+  grep -qx 'ColorScheme=PhotonNightgrid' "$cfg/kdeglobals" || fail "switching back did not restore the colour scheme"
+  [[ ! -e $data/photon/look/Look.qml ]] || fail "switching back left photon-ui's Look.qml"
+  sleep 3
 fi
 if [[ $phase == curtain ]]; then
   # The power animations (D-40): installed, the service runs and holds its

@@ -49,5 +49,11 @@ Adapted from Ryoku:
   packages/photon-ui/wallpaper/org.photon.dossier
       After the Ryoku Hub's profile plate (ProfilePage.qml).
 
+  packages/photon-theme/photon-look, looks.json,
+  packages/photon-kcms/src/looks
+      Looks and the Looks page, after the Ryoku Hub's Appearance scheme
+      picker (SchemeCard, `ryoku-shell theme`) and its bar presets
+      (BarStudioPage.qml). Written anew for Plasma.
+
 Photon's look borrows from Ryoku's design language (see packages/photon-ui
 and docs/DECISIONS.md, D-45). Ryoku's names, logo and artwork are not used.

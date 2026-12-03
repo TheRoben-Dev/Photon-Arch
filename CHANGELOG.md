@@ -4,6 +4,12 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Looks (2026-12-03)
+
+- Five Looks, switched in one go from Control Center > Appearance > Looks or `photon-look set` (D-46, Roben): **Dossier** (default, warm black), **Graphite** (cool grey), **Blackout** (pure black for OLED), **Paper** (light, ink on paper) and **Mono** (no red at all). A Look changes the colours, window frames, controls in apps, Plasma style, icons and folders, the terminal, Photon's own wallpaper and Photon's own apps, live and without logging out.
+- The same page sets the panel style (top bar, rail, island or classic), the folder style and how much the desktop animates, and has Undo (Ctrl+Z). The boot menu can take the Look too, with an administrator's password.
+- New Looks are one entry in `packages/photon-theme/looks.json`.
+
 ### Control Center: Login page (2026-12-03)
 
 - New page under System, "Login". It has a **Power animations** switch with previews of the login, wake, sleep and power-off scenes (D-40, `photon-curtain`). It also has **Open the wallet at login without asking** (D-41, `photon-wallet`), which asks for the wallet's password once and says plainly that this is as safe as an empty wallet password. Neither needs root, so the page never shows a polkit prompt. The password reaches the tool on stdin, never on its command line (new `ToolKcm::runInput`).

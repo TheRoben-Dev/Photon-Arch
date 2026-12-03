@@ -738,3 +738,18 @@ is the apps thread's part.
 **Not taken:** Ryoku's AUR set, its CachyOS repositories and its own package repository (D-32), Rashin, the Void, Fedora and NixOS editions, and the BlueZ restart workaround (a Bluetooth restart at every login is too blunt while the bug is not seen here).
 
 **Not verified yet:** the boot guard on real hardware. CI covers its logic (`ci/tests/rollback.sh`) and the snapshot boot it starts (`ci/vm/rollback.sh` now goes through `photon-rollback`), not two real failed boots.
+
+### D-46 · Looks: one switch for the whole desktop
+
+**Asked (Roben, 2026-12-02):** "im absolutely in love with how Ryoku looks, so that but with a Nightgrid coat of paint", and take a lot of Ryoku's theming and customization. He picked five Looks from the mockup (`ryoku-port/looks-page.png`): "Go ahead with those, we might expand it in the future".
+
+**Decided.**
+- A **Look** is a palette over Nightgrid's shapes. `packages/photon-theme/looks.json` lists them: Dossier (default), Graphite, Blackout (pure black for OLED), Paper (light) and Mono (no red). Each starts from the dossier palette and replaces what it names. Neutrals lead and red stays the only accent (Mono has none).
+- `generate.py` builds every piece that carries colour for each Look: colour scheme, Konsole colours, wallpaper and the animated grid, Kvantum, window frames, Plasma style, icons and the four folder styles, the boot menu, and photon-ui's `Look.qml`. A `look.json` manifest names them. Adding a Look is one entry in `looks.json`; the switcher and the page read the manifests and need no change.
+- `photon-look` (photon-theme) switches it all in the user's own settings, live, with no log-out and no password. It also sets the panel style (top bar, rail, island, classic: where the main panel sits and how wide it is, widgets untouched), the folder style and motion (full, reduced, off). `photon-look undo` goes back one step. A wallpaper the user chose themselves is left alone; only Photon's own pictures follow the Look.
+- **Control Center > Appearance > Looks** (`kcm_photon_looks`), after the Ryoku Hub's scheme picker: cards drawn in each Look's colours, panel style sketches, folder and motion chips, Ctrl+Z to undo.
+- The **boot menu** is shared by every user, so it does not follow a Look by itself. The page has a button for it, which asks for an administrator's password (`photon-look boot`, polkit `org.photon.theme.boot`), and only when pressed.
+
+**Not yet:** the desktop widgets from the mockup (clock, system readings, now playing: waiting for the theme thread's designs), "carry the Look into apps" (GTK, Flatpak, Zen) and a Red signal switch. The launcher's colours are fixed at build time (`tokens.js`), the login screen, splash, power animations and Plymouth stay Dossier.
+
+**Not verified yet:** switching on real hardware. CI covers the files and the switcher (`ci/tests/look.sh`) and a switch in a running Plasma session (`ci/vm/theme.sh`, phase `looks`).
