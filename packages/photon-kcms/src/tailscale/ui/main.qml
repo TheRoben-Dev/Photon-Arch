@@ -30,6 +30,13 @@ KCM.SimpleKCM {
     // Busy with a change; the regular status read does not count.
     readonly property bool working: kcm.busy.some(k => k !== "status")
     property string loginUrl: ""
+    // Devices that share a network (subnet routes), and whether Tailscale
+    // says routes are offered but not used here.
+    readonly property var sharers: peers.filter(p => p.routes && p.routes.length > 0)
+    readonly property bool routesWaiting: !!st && !st.prefs.acceptRoutes
+        && (sharers.length > 0 || st.health.some(h => h.indexOf("accept-routes") >= 0))
+    // Tailscale's own warnings, minus the ones this page answers with a switch.
+    readonly property var warnings: st ? st.health.filter(h => h.indexOf("accept-routes") < 0) : []
 
     function refresh() { if (installed) kcm.run("status", ["photon-tailscale", "status", "--json"]) }
     // Operator changes run directly; anything else asks through pkexec.
@@ -210,6 +217,29 @@ KCM.SimpleKCM {
                     onClicked: kcm.copyText(page.st.self.ipv4 || page.st.self.ips[0])
                 }
             }
+            P.SettingRow {
+                label: i18n("Use networks your devices share")
+                hint: {
+                    const shared = page.sharers.map(p => i18n("%1 (%2)", p.name, p.routes.join(", "))).join(", ")
+                    if (page.routesWaiting)
+                        return shared.length ? i18n("%1 shares its network. Turn this on to reach the devices on it from here.", shared)
+                                             : i18n("One of your devices shares its network. Turn this on to reach the devices on it from here.")
+                    if (page.st && page.st.prefs.acceptRoutes)
+                        return shared.length ? i18n("On: this computer reaches %1.", shared)
+                                             : i18n("On: when one of your devices shares its network, this computer reaches it.")
+                    return i18n("Reach whole networks one of your devices shares, such as the home network behind your NAS. None is shared right now.")
+                }
+                P.StatusPill {
+                    visible: page.routesWaiting
+                    level: "warn"
+                    text: i18n("Available")
+                }
+                QQC2.Switch {
+                    checked: !!page.st && page.st.prefs.acceptRoutes
+                    enabled: !page.working
+                    onToggled: page.change("routes", ["set", "routes", checked ? "on" : "off"])
+                }
+            }
             QQC2.Label {
                 visible: page.backend === "NeedsMachineAuth"
                 text: i18n("Your tailnet needs to approve this computer first: open the admin console and approve it.")
@@ -218,7 +248,7 @@ KCM.SimpleKCM {
                 Layout.fillWidth: true
             }
             Repeater {
-                model: page.st ? page.st.health : []
+                model: page.warnings
                 delegate: QQC2.Label {
                     required property string modelData
                     text: modelData
@@ -228,7 +258,7 @@ KCM.SimpleKCM {
                 }
             }
             QQC2.Label {
-                readonly property string e: page.err("connect") || page.err("logout")
+                readonly property string e: page.err("connect") || page.err("logout") || page.err("routes")
                 visible: e.length > 0
                 text: e
                 color: P.Tokens.danger
@@ -308,7 +338,8 @@ KCM.SimpleKCM {
                     hint: [modelData.ipv4, page.osName(modelData.os),
                            modelData.online ? (modelData.direct ? i18n("direct") : modelData.relay ? i18n("relayed via %1", modelData.relay) : "")
                                             : page.ago(modelData.lastSeen),
-                           modelData.exitNode ? i18n("exit node in use") : ""].filter(s => s && s.length).join(" · ")
+                           modelData.exitNode ? i18n("exit node in use") : "",
+                           modelData.routes && modelData.routes.length ? i18n("shares %1", modelData.routes.join(", ")) : ""].filter(s => s && s.length).join(" · ")
                     P.StatusPill {
                         level: modelData.online ? "ok" : "off"
                         text: modelData.online ? i18n("Online") : i18n("Offline")
@@ -337,15 +368,6 @@ KCM.SimpleKCM {
                 }
             }
             P.SettingRow {
-                label: i18n("Use subnet routes")
-                hint: i18n("Reach whole networks that one of your devices shares, such as another home's LAN.")
-                QQC2.Switch {
-                    checked: !!page.st && page.st.prefs.acceptRoutes
-                    enabled: !page.working
-                    onToggled: page.change("routes", ["set", "routes", checked ? "on" : "off"])
-                }
-            }
-            P.SettingRow {
                 label: i18n("Tailscale SSH")
                 hint: i18n("Your tailnet's access rules decide who may log in here over SSH, with no keys to copy. Separate from Remote access, which stays as it is.")
                 QQC2.Switch {
@@ -355,7 +377,7 @@ KCM.SimpleKCM {
                 }
             }
             QQC2.Label {
-                readonly property string e: page.err("dns") || page.err("routes") || page.err("ssh")
+                readonly property string e: page.err("dns") || page.err("ssh")
                 visible: e.length > 0
                 text: e
                 color: P.Tokens.danger
