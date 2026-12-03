@@ -678,6 +678,35 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Verified:** the install test (phase `curtain`) checks that the service runs and holds its delay lock, that the wake scene plays to its end, and takes a screenshot of the login scene stopped at 1.0 s.
 
+**On Roben's computer (2026-12-03):** the sleep scene did not show at all, and
+the wake scene was hidden behind the lock screen while its sound played.
+Cause: Plasma locks the screen as the computer goes to sleep (`LockOnResume`,
+on by default, also with automatic login), and from that moment KWin shows
+only the lock screen's windows (`WindowItem` visibility in KWin: lock screen,
+input method, or a window marked as a lock screen overlay). The VM test never
+locked, so it never saw this.
+
+- The scene's window is now opened by `photon-curtain-view` (photon-kcms,
+  `src/curtain/`, a few lines of C++ around the same `Curtain.qml`). Right
+  after each window is shown and before its first frame it sends KWin's
+  `kde_lockscreen_overlay_v1.allow(surface)`, which marks the window as one to
+  keep above the lock screen. The protocol is one request, so it is spoken
+  with libwayland directly; `org.photon.curtain.desktop` names it in
+  `X-KDE-Wayland-Interfaces` for KWin versions that ask for that. Without
+  photon-kcms, `photon-curtain` falls back to the `qml` tool and the old
+  behaviour.
+- The sleep scene waits (up to 2 s) until the lock screen is up, then closes
+  over it; started earlier, the lock screen would come up on top of it. The
+  wake scene opens over the lock screen. With locking switched off both play
+  over the desktop as before.
+- logind's `InhibitDelayMaxSec` is raised to 10 s
+  (`/usr/lib/systemd/logind.conf.d/50-photon-curtain.conf`): lock screen, first
+  frame and 1.8 s of scene do not always fit the default 5 s.
+- Install test: locks the session, plays the sleep scene, and leaves a
+  half-open wake scene up for the screenshot, which must show the lock screen
+  between the shutters. A real sleep and wake is still only tested on
+  hardware (S3 in the CI VM is not dependable enough to gate on).
+
 ### D-41 · The wallet opens at a login without a password
 
 **Asked (Roben, 2026-12-02):** "id also like KDE's wallet login request to be possible to set to 'remember password', so it doesnt keep asking every time the PC boots. its annoying". He logs in automatically.

@@ -60,6 +60,7 @@ QtObject {{
     readonly property var sc: scenes[sceneName]
     readonly property string goFile: arg("go")
     readonly property bool closing: sc.start === 1
+    property bool overlay: false      // KWin took the request to stay above the lock screen
     readonly property real freeze: Number(arg("freeze")) || 0      // for the install test: stop the clock here
     property real t: -1                 // seconds on the sound's clock
     property bool running: false
@@ -135,7 +136,14 @@ QtObject {{
             required property var modelData
             screen: modelData
             width: modelData.width; height: modelData.height
-            visible: true
+            // Shown from below, so that the request to stay above the lock
+            // screen goes out before the first frame (photon-curtain-view;
+            // the plain qml tool has no lockOverlay and skips it).
+            visible: false
+            Component.onCompleted: {{
+                visible = true
+                if (typeof lockOverlay !== "undefined" && lockOverlay.allow(win)) app.overlay = true
+            }}
             color: "transparent"
             flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
             title: "Photon"
@@ -144,7 +152,7 @@ QtObject {{
             LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
             LayerShell.Window.exclusionZone: -1
             LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
-            onFrameSwapped: if (!app.ready) {{ app.ready = true; console.log("PHOTON_CURTAIN_READY") }}
+            onFrameSwapped: if (!app.ready) {{ app.ready = true; console.log("PHOTON_CURTAIN_OVERLAY " + (app.overlay ? "yes" : "no")); console.log("PHOTON_CURTAIN_READY") }}
 
             Item {{
                 id: view

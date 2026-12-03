@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Photon power animations
+Exec=/usr/lib/photon/photon-curtain-view
+NoDisplay=true
+X-KDE-Wayland-Interfaces=kde_lockscreen_overlay_v1

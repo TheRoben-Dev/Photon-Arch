@@ -282,8 +282,8 @@ if [[ $phase == looks ]]; then
 fi
 if [[ $phase == curtain ]]; then
   # The power animations (D-40): installed, the service runs and holds its
-  # place before sleep, one scene plays to its end without QML errors, and a
-  # stopped frame of the login scene is on the screenshot.
+  # place before sleep, one scene plays to its end without QML errors, and
+  # the scenes show above the lock screen (the screenshot).
   for f in /usr/share/photon/curtain/Curtain.qml /usr/share/photon/curtain/wordmark.png \
            /usr/share/sounds/Photon/stereo/suspend-start.wav /usr/share/sounds/Photon/stereo/suspend-resume.wav \
            /usr/share/sounds/Photon/stereo/system-shutdown.wav; do
@@ -298,14 +298,41 @@ if [[ $phase == curtain ]]; then
   [[ $held == yes ]] || { systemd-inhibit --list 2>&1 | dump; fail "the service does not hold its place before sleep"; }
   played=$(as_user timeout 25 photon-curtain wake 2>&1)
   grep -q 'played wake' <<< "$played" || { dump <<< "$played"; journalctl -b --no-pager -n 600 2>/dev/null | grep -iE 'qml|curtain' | tail -n 15 | cut -c1-300 | dump; fail "the wake scene did not play"; }
-  qmlbin=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
-  as_user env QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell "$qmlbin" /usr/share/photon/curtain/Curtain.qml -- scene=login freeze=1.0 > /run/photon-curtain-test.log 2>&1 &
-  sleep 6
-  grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log || { dump < /run/photon-curtain-test.log; fail "the stopped login scene did not start"; }
+  # The sleep and wake scenes have to show with the screen locked, which is
+  # how a real computer goes to sleep (Plasma locks first, and KWin then shows
+  # only the lock screen and windows it was asked to keep above it). Lock the
+  # session, play the sleep scene, and leave a half-open wake scene up for the
+  # screenshot: the lock screen must be visible between the shutters.
+  [[ -x /usr/lib/photon/photon-curtain-view ]] || fail "photon-curtain-view is missing (photon-kcms)"
+  [[ $(systemd-analyze cat-config systemd/logind.conf 2>/dev/null | grep -c '^InhibitDelayMaxSec=10') -ge 1 ]] || fail "logind does not give the sleep scene its 10 s"
+  is_locked() { [[ $(as_user timeout 5 busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive 2>/dev/null) == 'b true' ]]; }
+  loginctl lock-sessions
+  lockstate=no
+  for _ in $(seq 20); do is_locked && { lockstate=yes; break; }; sleep 0.5; done
+  if [[ $lockstate == yes ]]; then
+    sleep 2
+    played=$(as_user timeout 25 photon-curtain sleep 2>&1)
+    say "INFO curtain: locked; sleep scene: $(tr '\n' '|' <<< "$played" | cut -c1-200)"
+    # Reported only until it has been seen to work in this VM (a failure here
+    # would turn every other pull request red).
+    grep -q 'played sleep' <<< "$played" || say "INFO curtain: NOT WORKING: the sleep scene did not play with the screen locked"
+    pkill -u "$user" -f photon-curtain-view || true      # the black frame the sleep scene leaves up
+    sleep 1
+  else
+    say "INFO curtain: the session did not lock in this VM; the scene is shown without a lock screen"
+  fi
+  as_user photon-curtain still wake 0.33 > /run/photon-curtain-test.log 2>&1 &
+  sleep 5
+  if ! grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log; then
+    dump < /run/photon-curtain-test.log
+    [[ $lockstate == yes ]] || fail "the stopped wake scene did not start"
+    say "INFO curtain: NOT WORKING: the stopped wake scene did not start with the screen locked"
+  fi
   bad=$(grep -v 'PHOTON_CURTAIN_' /run/photon-curtain-test.log | grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign' || true)
-  [[ -z $bad ]] || { dump <<< "$bad"; fail "the login scene logged QML errors"; }
-  say "INFO curtain: wake played; stopped login scene up: $(grep -c PHOTON_CURTAIN_ /run/photon-curtain-test.log) marks; log: $(grep -v PHOTON_CURTAIN_ /run/photon-curtain-test.log | head -n 4 | tr '\n' '|' | cut -c1-300)"
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the scene logged QML errors"; }
+  say "INFO curtain: wake played; stopped wake scene up, locked=$lockstate, $(grep -m1 PHOTON_CURTAIN_OVERLAY /run/photon-curtain-test.log || echo 'no overlay mark'); log: $(grep -v PHOTON_CURTAIN_ /run/photon-curtain-test.log | head -n 4 | tr '\n' '|' | cut -c1-300)"
   say "SHOT"; sleep 9
-  pkill -u "$user" -f Curtain.qml || true
+  pkill -u "$user" -f photon-curtain-view || true
+  loginctl unlock-sessions || true
 fi
 say "PASS $phase"

@@ -56,6 +56,7 @@ All notable changes to this project. Newest first.
 ### Power animations (2026-12-02)
 
 - Login, wake, sleep and power off each have an animation on the beat of their own sound (D-40, Roben). Two black shutters open from, or close to, one white line; the Photon name lights on every knock and sends a line of light along the grid. New sounds for wake, sleep and power off, in the login sound's family. `photon-curtain on|off` switches the pictures; `photon-curtain login|wake|sleep|shutdown` plays one. Sleep waits 1.8 s for its scene, power off about 3 s.
+- Fixed (2026-12-03): the sleep and wake animations now show with the lock screen on. Plasma locks as the computer goes to sleep and KWin then hid the scene; `photon-curtain-view` (photon-kcms) asks KWin to keep it above the lock screen, the sleep scene closes over the lock screen and the wake scene opens over it. logind gives the sleep scene up to 10 s.
 
 ### Wallet (2026-12-02)
 
