@@ -45,7 +45,8 @@ package() {
   install -Dm644 photon-claude-desktop-update.timer "$pkgdir/usr/lib/systemd/system/photon-claude-desktop-update.timer"
   install -d "$pkgdir/usr/lib/systemd/system/timers.target.wants"
   ln -s ../photon-claude-desktop-update.timer "$pkgdir/usr/lib/systemd/system/timers.target.wants/photon-claude-desktop-update.timer"
-  install -Dm644 50-photon-claude-desktop.rules "$pkgdir/usr/share/polkit-1/rules.d/50-photon-claude-desktop.rules"
+  install -d -o root -g 102 -m 750 "$pkgdir/usr/share/polkit-1/rules.d"
+  install -m644 50-photon-claude-desktop.rules "$pkgdir/usr/share/polkit-1/rules.d/50-photon-claude-desktop.rules"
   install -Dm644 vhost_vsock.conf "$pkgdir/usr/lib/modules-load.d/photon-claude-desktop.conf"
   # Cowork looks for Debian's file names: /usr/share/OVMF/OVMF_CODE_4M.fd
   # (Arch: /usr/share/OVMF -> edk2, x64/OVMF_CODE.4m.fd), the VARS file next

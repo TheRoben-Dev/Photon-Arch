@@ -80,7 +80,10 @@ M
   # package, and a package that adds a rule must ship it the same way (as
   # Arch's own do); namcap calls any non-root group an error, and prints the
   # group by name once polkit is installed in the build container.
-  if grep ' E: ' "$work/namcap-$pkg.txt" | grep -qvE 'File \(usr/share/polkit-1/rules\.d\) is owned by root:(102|polkitd)$'; then
+  # photon-claude-desktop links Debian's file names to files of its
+  # dependencies (edk2-ovmf, virtiofsd), which the build container lacks.
+  if grep ' E: ' "$work/namcap-$pkg.txt" | grep -vE 'File \(usr/share/polkit-1/rules\.d\) is owned by root:(102|polkitd)$' \
+       | grep -qvE '^photon-claude-desktop E: Symlink \((usr/libexec/virtiofsd|usr/share/edk2/OVMF_(CODE|VARS)_4M\.fd)\) points to non-existing '; then
     echo "namcap reported errors for $pkg" >&2
     status=1
   fi
