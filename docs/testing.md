@@ -213,3 +213,14 @@ On the installed system, after updating to a build with `photon-apple`. Everythi
 
 **Apple Music**
 - [ ] Cider and Sidra both install from the Apple Music page, sign in, and play.
+
+### Tailscale (D-44)
+
+- [ ] Control Center → Network → Tailscale shows **Off** and asks for no password just by opening it.
+- [ ] **Turn on**: one password prompt, then the browser opens Tailscale's sign-in page. Sign in; the page moves to **Connected** by itself within a few seconds and lists your other devices.
+- [ ] `cat /etc/resolv.conf` points at `127.0.0.53`; websites still load; `ping <another device's name>` works (MagicDNS).
+- [ ] Flip **Connected** off and on, change **Use subnet routes**: no password prompt.
+- [ ] From the iPhone on mobile data (Wi-Fi off) with Tailscale on: `ssh roben@<pc name>` works when Remote access is on; AirPlay does not show up (expected: AirPlay needs the local network).
+- [ ] Pick the iPhone or another device as **Exit node** if one offers itself; `curl ifconfig.me` shows that device's address. Set it back to None.
+- [ ] **Offer this computer as an exit node** (password), approve it in the admin console, then use it as exit node from the iPhone on mobile data: the iPhone's public address becomes the home one.
+- [ ] Restart: Tailscale comes back connected, no prompt. **Turn off** (password): tailscaled stops and stays off after a restart.

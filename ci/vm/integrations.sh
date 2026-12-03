@@ -130,7 +130,7 @@ info "kcm list: $(as_user timeout 20 kcmshell6 --list 2>/dev/null | grep -i -m3 
 command -v photon-control-center >/dev/null || fail "photon-control-center is not installed"
 pages=$(as_user timeout 60 photon-control-center --list 2>/dev/null)
 info "control center: $(wc -l <<<"$pages") pages; per section: $(cut -f1 <<<"$pages" | uniq -c | awk '{printf "%s=%s ", $2, $1}')"
-for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about kcm_photon_home kcm_photon_graphics kcm_photon_apps kcm_photon_login; do
+for p in kcm_photon_airplay kcm_photon_updates kcm_photon_remote kcm_photon_gaming kcm_photon_power kcm_photon_peripherals kcm_photon_about kcm_photon_home kcm_photon_graphics kcm_photon_apps kcm_photon_login kcm_photon_tailscale; do
   grep -q "	$p	" <<<"$pages" || fail "Control Center does not list $p"
 done
 info "control center in 'system' (unmapped KDE pages): $(awk -F'\t' '$1 == "system" { printf "%s ", $2 }' <<<"$pages")"
@@ -165,6 +165,43 @@ q=$(as_user timeout 20 firewall-cmd --zone=home --query-service=ssh 2>&1)
 c=$(as_user timeout 20 firewall-cmd --permanent --zone=home --add-service=http 2>&1) && fail "the user changed the firewall without a password"
 info "firewall: read as user: $q; change as user refused: $(cut -c1-120 <<<"$c" | tr '\n' ' ')"
 info "photon-ssh status firewall line: $(as_user photon-ssh status 2>&1 | grep '^firewall' | cut -c1-160)"
+
+# Tailscale (D-44): off by default; reading its state as the user needs no
+# password before or after it is on; "on" (as if through pkexec) starts it,
+# makes the user the operator, moves DNS to systemd-resolved with names still
+# resolving, and puts the tailnet in the home zone; the user then changes
+# settings and starts signing in without root.
+command -v photon-tailscale >/dev/null || fail "photon-tailscale is not installed"
+systemctl -q is-enabled tailscaled.service 2>/dev/null && fail "tailscaled is on by default"
+ts=$(as_user timeout 20 photon-tailscale status --json 2>&1)
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["installed"] and not d["service"]["active"]' "$ts" 2>/dev/null \
+  || fail "photon-tailscale status --json while off: $(cut -c1-200 <<<"$ts")"
+dns_before=$(readlink /etc/resolv.conf || echo file)
+on=$(PKEXEC_UID=$(id -u "$user") timeout 120 photon-tailscale on 2>&1) || fail "photon-tailscale on failed: $(cut -c1-200 <<<"$on")"
+info "tailscale on: $on; resolv.conf before: $dns_before, after: $(readlink /etc/resolv.conf || echo file)"
+systemctl -q is-active tailscaled.service || fail "tailscaled is not running after 'on'"
+ts=$(as_user timeout 20 photon-tailscale status --json 2>&1)
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["service"]["active"] and d["canChange"], d' "$ts" 2>/dev/null \
+  || fail "after 'on' the user is not Tailscale's operator: $(cut -c1-240 <<<"$ts")"
+info "tailscale status: $(cut -c1-240 <<<"$ts")"
+[[ $(firewall-cmd --permanent --get-zone-of-interface=tailscale0 2>/dev/null) == home ]] || fail "the tailnet is not in the home zone"
+if [[ $(readlink /etc/resolv.conf) == */run/systemd/resolve/stub-resolv.conf ]]; then
+  timeout 10 getent ahosts archlinux.org >/dev/null || fail "names do not resolve after the move to systemd-resolved"
+  info "dns: systemd-resolved, $(resolvectl status 2>/dev/null | grep -m1 'Current DNS' | xargs)"
+else
+  info "dns: left as it was (no working DNS before, or the move was undone)"
+fi
+as_user timeout 20 photon-tailscale set routes on >/dev/null 2>&1 || fail "the operator could not change a Tailscale setting"
+as_user timeout 20 photon-tailscale status --json | grep -q '"acceptRoutes":true' || fail "accept-routes did not stick"
+as_user timeout 20 photon-tailscale set routes off >/dev/null 2>&1
+url=$(as_user timeout 60 photon-tailscale login 2>&1)
+if [[ $url == https://* ]]; then info "tailscale login address: ${url%%/a/*}/a/…"
+elif grep -qi 'sudo\|denied' <<<"$url"; then fail "the operator was refused while signing in: $(cut -c1-200 <<<"$url")"
+else info "tailscale login gave no address (no internet in the VM?): $(cut -c1-160 <<<"$url")"; fi
+sleep 3
+as_user timeout 20 photon-tailscale status --json | grep -q '"canChange":true' || fail "the user is no longer Tailscale's operator after starting to sign in"
+timeout 60 photon-tailscale off >/dev/null || fail "photon-tailscale off failed"
+systemctl -q is-active tailscaled.service && fail "tailscaled still runs after 'off'"
 
 # 5. Welcome: installed, starts at login (not in this test: photon.smoke).
 for f in /usr/bin/photon-welcome /etc/xdg/autostart/org.photon.Welcome.desktop /usr/share/applications/org.photon.Welcome.desktop; do
