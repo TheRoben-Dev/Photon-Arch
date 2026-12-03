@@ -10,6 +10,10 @@ All notable changes to this project. Newest first.
 - The same page sets the panel style (top bar, rail, island or classic), the folder style and how much the desktop animates, and has Undo (Ctrl+Z). The boot menu can take the Look too, with an administrator's password.
 - New Looks are one entry in `packages/photon-theme/looks.json`.
 
+### Launcher follows the Look (2026-12-03)
+
+- Photon Launcher takes its colours from the active Look (D-46): it reads the Look that `photon-look` links into `~/.local/share/photon/look/` at start, each time it opens, and shortly after the Plasma style changes, so a new Look shows without restarting Plasma. Any Look works, including ones added later; colours a Look leaves out come from the built-in dossier palette, and no Look means the dossier.
+
 ### Control Center: Login page (2026-12-03)
 
 - New page under System, "Login". It has a **Power animations** switch with previews of the login, wake, sleep and power-off scenes (D-40, `photon-curtain`). It also has **Open the wallet at login without asking** (D-41, `photon-wallet`), which asks for the wallet's password once and says plainly that this is as safe as an empty wallet password. Neither needs root, so the page never shows a polkit prompt. The password reaches the tool on stdin, never on its command line (new `ToolKcm::runInput`).

@@ -16,7 +16,6 @@ import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.private.kicker as Kicker
 import org.kde.coreaddons as KCoreAddons
 import org.kde.kirigami as Kirigami
-import "tokens.js" as Tokens
 
 PlasmoidItem {
     id: root
@@ -89,9 +88,42 @@ PlasmoidItem {
         onNewData: sourceName => disconnectSource(sourceName)
     }
 
+    // --- The active Look ----------------------------------------------------
+
+    // photon-look links the chosen Look's Look.qml into the user's data folder
+    // (no link: the built-in palette). Plasma keeps running when the Look
+    // changes, so look again at start, each time the launcher opens, and
+    // shortly after the Plasma style changes (photon-look switches that first).
+    readonly property LookPalette lookPalette: LookPalette {}
+
+    P5Support.DataSource {
+        id: lookProbe
+        engine: "executable"
+        readonly property string command: 'f="${XDG_DATA_HOME:-$HOME/.local/share}/photon/look/Look.qml"; '
+            + '[ -e "$f" ] && printf "%s?%s" "$(readlink -f "$f")" "$(stat -L -c %Y "$f")"; true'
+        onNewData: (sourceName, data) => {
+            const out = (data.stdout || "").trim();
+            root.lookPalette.source = out ? "file://" + out : "";
+            disconnectSource(sourceName);
+        }
+    }
+    function checkLook() {
+        lookProbe.connectSource(lookProbe.command);
+    }
+    Timer {
+        id: lookSettle
+        interval: 2000
+        onTriggered: root.checkLook()
+    }
+    readonly property color plasmaStyle: Kirigami.Theme.backgroundColor
+    onPlasmaStyleChanged: lookSettle.restart()
+    onExpandedChanged: if (expanded) checkLook()
+    Component.onCompleted: checkLook()
+
     // --- What Launcher.qml calls ------------------------------------------
 
     readonly property QtObject backend: QtObject {
+        readonly property QtObject lookPalette: root.lookPalette
         readonly property var favorites: root.rootModel.favoritesModel
         readonly property var categories: root.rootModel
         readonly property var recent: root.recentModel
@@ -247,13 +279,13 @@ PlasmoidItem {
                 anchors.fill: parent
                 cut: width * 0.28
                 strokeWidth: Math.max(1.5, width / 14)
-                stroke: button.containsMouse || root.expanded ? Tokens.c["text-0"] : Tokens.mix(Tokens.c["text-0"], Tokens.c["text-1"], 0.35)
+                stroke: button.containsMouse || root.expanded ? root.lookPalette.text : root.lookPalette.mix(root.lookPalette.text, root.lookPalette.dim, 0.35)
             }
             Rectangle {
                 anchors.centerIn: parent
                 width: parent.width * 0.26
                 height: width
-                color: root.expanded ? Tokens.c["magenta"] : Tokens.c["text-0"]
+                color: root.expanded ? root.lookPalette.red : root.lookPalette.text
             }
         }
     }

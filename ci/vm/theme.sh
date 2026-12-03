@@ -223,13 +223,32 @@ elif [[ $phase == launcher ]]; then
   for q in "connect my headphones" "check for updates" "take a screenshot" "lock the computer"; do
     say "INFO launcher: search '$q': $(as_user timeout 30 photon-search --json "$q" 2>&1 | cut -c1-200)"
   done
+  # The launcher follows the active Look (D-46): photon-look links the Look's
+  # Look.qml into the user's data folder, and the launcher reads it each time
+  # it opens. A light test Look, so the picture shows paper, not the dossier.
+  home=$(getent passwd "$user" | cut -d: -f6)
+  as_user mkdir -p "$home/.local/share/photon/look" "$home/.local/share/photon-test"
+  as_user tee "$home/.local/share/photon-test/Look.qml" > /dev/null <<'QML'
+import QtQuick
+QtObject {
+    readonly property color bg_0: "#ECEAE5"
+    readonly property color bg_1: "#E2DFD9"
+    readonly property color bg_2: "#D6D3CC"
+    readonly property color line: "#C4C0B8"
+    readonly property color text_0: "#111113"
+    readonly property color text_1: "#4E4C48"
+    readonly property color magenta: "#D11F35"
+}
+QML
+  as_user ln -sfn "$home/.local/share/photon-test/Look.qml" "$home/.local/share/photon/look/Look.qml"
   as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu > /dev/null 2>&1 \
     || say "INFO launcher: could not open the application launcher"
   sleep 8
   qmllog=$(journalctl -b --no-pager -o cat 2>/dev/null | grep -i 'org\.photon\.launcher' | sort -u | head -n 12)
   say "INFO launcher: log: $(tr '\n' '|' <<< "${qmllog:-none}" | cut -c1-600)"
-  grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the Photon launcher logged QML errors"; }
+  grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError|cannot read the Look' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the Photon launcher logged QML errors"; }
   say "SHOT"; sleep 8
+  rm -f "$home/.local/share/photon/look/Look.qml"; rm -rf "$home/.local/share/photon-test"
 fi
 if [[ $phase == looks ]]; then
   # The Looks (D-46): every Look is installed, and switching one changes the

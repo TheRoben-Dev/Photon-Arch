@@ -11,7 +11,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import "tokens.js" as Tokens
 
 FocusScope {
     id: launcher
@@ -23,19 +22,11 @@ FocusScope {
     implicitWidth: Math.round(u * 50)
     implicitHeight: Math.round(u * 35)
 
-    // Nightgrid's colours, from the theme's tokens: black, white and red.
-    readonly property QtObject pal: QtObject {
-        readonly property color bg: Tokens.c["bg-0"]
-        readonly property color raised: Tokens.c["bg-1"]
-        readonly property color lift: Tokens.c["bg-2"]
-        readonly property color line: Tokens.c["line"]
-        readonly property color edge: Tokens.mix(Tokens.c["line"], Tokens.c["text-1"], 0.45)
-        readonly property color text: Tokens.c["text-0"]
-        readonly property color dim: Tokens.c["text-1"]
-        readonly property color red: Tokens.c["magenta"]
-        readonly property string display: Tokens.fonts.display
-        readonly property string mono: Tokens.fonts.mono
-    }
+    // The colours: the active Look's, else Nightgrid's black, white and red
+    // (LookPalette.qml). main.qml hands over the one it keeps current; drawn on
+    // its own (a review harness), the launcher makes its own.
+    readonly property QtObject pal: backend.lookPalette ? backend.lookPalette : ownPalette
+    readonly property LookPalette ownPalette: LookPalette {}
 
     // What the right side shows: "pinned", "recent", or a category row.
     property string page: "pinned"
