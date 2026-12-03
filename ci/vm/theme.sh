@@ -238,8 +238,9 @@ if [[ $phase == looks ]]; then
   # page in Paper with the panel along the top; then everything goes back.
   [[ -s /usr/share/photon/theme/looks/index.json ]] || fail "no Looks installed"
   as_user photon-look list | dump
-  out=$(as_user photon-look set paper 2>&1) || { dump <<< "$out"; fail "photon-look set paper failed"; }
-  [[ -n $out ]] && dump <<< "$out"
+  # (not $out: that is where say and dump write)
+  res=$(as_user photon-look set paper 2>&1) || { dump <<< "$res"; fail "photon-look set paper failed"; }
+  [[ -n $res ]] && dump <<< "$res"
   as_user photon-look panel top 2>&1 | dump
   cfg=$(as_user sh -c 'echo ${XDG_CONFIG_HOME:-$HOME/.config}')
   data=$(as_user sh -c 'echo ${XDG_DATA_HOME:-$HOME/.local/share}')
