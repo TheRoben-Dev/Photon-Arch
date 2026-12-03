@@ -6,7 +6,8 @@
 # and drivers, Photon apps, Looks and About. Each page is a
 # front end for a Photon command-line tool and says so when the tool is missing.
 # Also photon-curtain-view, the window of the power animations (D-40), which
-# has to be a program of its own to stay above the lock screen.
+# has to be a program of its own to stay above the lock screen, and
+# photon-lockkeys, the Caps Lock and Num Lock indicator that never takes focus.
 pkgname=photon-kcms
 pkgver=${PHOTON_PKGVER:-0.1.0}
 pkgrel=1
@@ -16,7 +17,7 @@ url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami' 'systemsettings'
          'photon-ui' 'photon-airplay' 'photon-apple' 'libpulse' 'gcc-libs' 'glibc'
-         'python' 'hwdata' 'util-linux' 'ffmpeg' 'wayland')
+         'python' 'hwdata' 'util-linux' 'ffmpeg' 'wayland' 'kguiaddons' 'kconfig' 'layer-shell-qt')
 optdepends=('photon-control-center: photon-update, for the Updates page'
             'photon-settings: photon-ssh, for the Remote access page; photon-wallet, for the Login page'
             'photon-theme: photon-curtain, for the power animations on the Login page; photon-look, for the Looks page'
@@ -25,7 +26,7 @@ optdepends=('photon-control-center: photon-update, for the Updates page'
             'photon-peripherals: the Peripherals page'
             'photon-tailscale: the Tailscale page'
             'libkscreen: current resolution and refresh rate on the About page')
-makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'kcmutils' 'kcoreaddons' 'ki18n' 'qt6-declarative' 'gcc' 'make' 'pkgconf' 'wayland')
+makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'kcmutils' 'kcoreaddons' 'ki18n' 'qt6-declarative' 'gcc' 'make' 'pkgconf' 'wayland' 'kguiaddons' 'kconfig' 'layer-shell-qt')
 source=('src.tar' 'LICENSE')
 sha256sums=('SKIP' 'SKIP')
 
