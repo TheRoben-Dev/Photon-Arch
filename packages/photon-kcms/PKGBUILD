@@ -3,7 +3,7 @@
 # Photon's pages in Control Center and System Settings (D-21, D-24): Qt 6 QML
 # with a small C++ plugin each, drawn with org.photon.ui. AirPlay, Updates,
 # Remote access, Game Mode, Idle Node, Peripherals, Home network, Tailscale, Graphics
-# and drivers, Photon apps and About. Each page is a
+# and drivers, Photon apps, Looks and About. Each page is a
 # front end for a Photon command-line tool and says so when the tool is missing.
 pkgname=photon-kcms
 pkgver=${PHOTON_PKGVER:-0.1.0}
@@ -17,7 +17,7 @@ depends=('qt6-base' 'qt6-declarative' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami
          'python' 'hwdata' 'util-linux' 'ffmpeg')
 optdepends=('photon-control-center: photon-update, for the Updates page'
             'photon-settings: photon-ssh, for the Remote access page; photon-wallet, for the Login page'
-            'photon-theme: photon-curtain, for the power animations on the Login page'
+            'photon-theme: photon-curtain, for the power animations on the Login page; photon-look, for the Looks page'
             'photon-gamemode: the Game Mode page'
             'photon-idle: the Idle Node page'
             'photon-peripherals: the Peripherals page'

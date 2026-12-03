@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Name": "Looks",
+        "Description": "Colours, panel, folders and wallpaper in one switch",
+        "Icon": "preferences-desktop-theme-global",
+        "FormFactors": [
+            "desktop"
+        ]
+    },
+    "X-KDE-Keywords": "look,looks,theme,colours,colors,dark,light,oled,black,paper,graphite,mono,panel,folders,wallpaper,animations,motion,boot menu",
+    "X-Photon-Section": "appearance",
+    "X-Photon-Order": 0
+}
