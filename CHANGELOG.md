@@ -4,6 +4,10 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Claude desktop app (2026-12-03)
+
+- New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.
+
 ### Secure Boot fixes (2026-12-03)
 
 - With `photon-secureboot setup` done, changing the boot menu's Look or a boot-guard rollback would have left Limine refusing to start ("CHECKSUM MISMATCH FOR CONFIG FILE"). Both now re-enroll and re-sign through the new `photon-secureboot reseal`.

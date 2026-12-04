@@ -1,0 +1,22 @@
+post_install() {
+  # Fetch Claude now, in the background, so pacman never waits on Anthropic
+  # (D-32). Skipped in a chroot (ISO build, installer); the timer or the
+  # first start of the app fetches it there.
+  if [ -d /run/systemd/system ] && ! systemd-detect-virt -qr 2>/dev/null; then
+    systemctl start --no-block photon-claude-desktop-update.timer photon-claude-desktop-update.service 2>/dev/null || true
+    modprobe -q vhost_vsock 2>/dev/null || true
+  fi
+  echo "  Claude downloads from Anthropic in the background (photon-claude-desktop status)."
+  echo "  Linux support for the Claude desktop app is a beta, and Arch is not a distribution Anthropic supports."
+}
+
+post_upgrade() {
+  if [ -d /run/systemd/system ] && ! systemd-detect-virt -qr 2>/dev/null; then
+    systemctl start --no-block photon-claude-desktop-update.timer 2>/dev/null || true
+  fi
+}
+
+post_remove() {
+  # The app itself lives outside pacman's files: remove it with the package.
+  rm -rf /opt/claude-desktop /var/cache/photon-claude-desktop
+}

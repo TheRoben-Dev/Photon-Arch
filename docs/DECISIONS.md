@@ -829,3 +829,18 @@ is the apps thread's part.
 - OpenLogi's own popup is turned off once per user (`[app_settings] lock_key_notifications = false`, by `photon-lockkeys-openlogi`, recorded as `photonrc [LockKeys] OpenLogiQuieted`). A value the user already set is kept, and turning it back on in OpenLogi sticks.
 - Safety net: `/etc/xdg/kwinrulesrc` (photon-desktop) forces `openlogi-lock-key-osd` to never accept focus.
 - Upstream request: `docs/upstream-requests/openlogi.md`.
+
+### D-49 · The Claude desktop app, fetched from Anthropic
+
+**Asked (Roben, 2026-12-03):** the Claude desktop app (Chat, Cowork, Claude Code desktop) on Photon, next to the `claude` command from D-47.
+
+**Checked.** Anthropic's Linux desktop app is a beta and comes only as a .deb from their signed apt repository (`downloads.claude.ai/claude-desktop/apt/stable`, amd64 and arm64). Their docs support Debian and Ubuntu and point Arch users to the CLI. It is proprietary, so Photon may not put it on its own GitHub Releases. In a clean Arch container the unpacked .deb starts and loads claude.ai with Arch's libraries. Cowork's start-up check looks for Debian's paths: `/usr/bin/qemu-system-x86_64` (Arch has it), `/usr/share/OVMF/OVMF_CODE_4M.fd` and its `OVMF_VARS_4M.fd` (Arch: `/usr/share/OVMF` is a link to `/usr/share/edk2`, files `x64/OVMF_CODE.4m.fd`), and virtiofsd in `/usr/libexec` or `/usr/bin` (Arch: `/usr/lib/virtiofsd`). It needs read and write on `/dev/kvm` and `/dev/vhost-vsock`; Arch's udev makes both 0666, so no `kvm` group is needed. Sign-in goes to KDE Wallet over its own D-Bus calls, which D-41 unlocks at login.
+
+**Decided (by Claude).**
+- Optional package `photon-claude-desktop`, not in `photon-desktop`. It ships no Anthropic file. `photon-claude-desktop update` (root) downloads Anthropic's `key.asc` and accepts it only with fingerprint `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE` (the one in Anthropic's docs), checks the `Release` signature and its Valid-Until, checks `Packages` and then the .deb against the SHA-256 sums from there, and unpacks `usr/lib/claude-desktop` into `/opt/claude-desktop/<version>` with an atomic `current` link. It keeps the version before too (an open window still reads its files), drops the set-uid bit from `chrome-sandbox` (Arch allows user namespaces, so Chromium's own sandbox works without it), and never runs the .deb's maintainer scripts (they add an apt source and AppArmor profile Photon has no use for).
+- **Updates:** Linux builds don't update themselves, and pacman can't track a package Photon may not host. `photon-claude-desktop-update.timer` checks daily. A new version is used from the next start of Claude. pacman never contacts Anthropic, and installing the package only starts the download in the background, so an outage there cannot hold up `pacman -Syu` (D-32). `ci/check-updates.sh` doesn't track it: there is nothing to bump.
+- **First start:** the menu entry runs `/usr/bin/claude-desktop`, which starts the download service when the app isn't there yet. A polkit rule lets a local, active user start that one unit without a password, and nothing else.
+- **Cowork:** depends on `qemu-system-x86`, `edk2-ovmf` and `virtiofsd`, adds the links Cowork looks for (`/usr/share/edk2/OVMF_{CODE,VARS}_4M.fd`, `/usr/libexec/virtiofsd`), and loads `vhost_vsock` at boot.
+- Removing the package removes `/opt/claude-desktop`.
+
+**Known gaps (Anthropic's beta):** no Computer Use or dictation on Linux; Quick Entry on Wayland needs the GlobalShortcuts portal (Plasma 6's portal has one). Anthropic doesn't support Arch, so a release may need a fix on Photon's side; the CI install test starts the app in Plasma Wayland on every build to catch that (reported, not enforced, because it downloads from Anthropic).

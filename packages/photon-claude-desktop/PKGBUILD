@@ -1,0 +1,58 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# The Claude desktop app (Chat, Cowork, Claude Code) from Anthropic, on
+# Photon (D-49). Optional: not part of photon-desktop. The app is Anthropic's
+# ("All rights reserved") and ships only as a .deb from their signed apt
+# repository, so Photon does not rehost it. This package holds what makes it
+# work on Arch: photon-claude-desktop, which downloads the newest .deb from
+# Anthropic on this computer, verifies it against Anthropic's pinned signing
+# key and the signed index, and unpacks it into /opt/claude-desktop; a daily
+# timer that keeps it current; the menu entry and launcher; and the paths and
+# packages Cowork's virtual machine expects (QEMU, OVMF, virtiofsd, vsock).
+# pacman never reaches Anthropic, so their outages cannot block an update (D-32).
+pkgname=photon-claude-desktop
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: the Claude desktop app, fetched from Anthropic and kept up to date'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('GPL-3.0-or-later')
+# The .deb's Depends, mapped to Arch, plus what the installer itself uses.
+depends=('bash' 'curl' 'gnupg' 'libarchive' 'coreutils' 'util-linux' 'gawk' 'findutils' 'systemd' 'polkit' 'libnotify'
+         'gtk3' 'nss' 'xdg-utils' 'at-spi2-core' 'libdrm' 'mesa' 'libxcb' 'libsecret' 'libxtst' 'util-linux-libs'
+         'libpipewire' 'alsa-lib' 'libcups' 'libxkbcommon' 'xdg-desktop-portal'
+         # Cowork runs its tasks in a small QEMU/KVM virtual machine.
+         'qemu-system-x86' 'edk2-ovmf' 'virtiofsd')
+optdepends=('xdg-desktop-portal-kde: file dialogs and global shortcuts on Plasma (Quick Entry on Wayland)'
+            'libappindicator-gtk3: tray icon'
+            'kwallet: keeps the sign-in (Photon unlocks the wallet at login)'
+            'bubblewrap: sandboxing for local Claude Code sessions'
+            'socat: used by Claude Code sessions'
+            'openssh: SSH remote sessions')
+conflicts=('claude-desktop' 'claude-desktop-bin')
+install=photon-claude-desktop.install
+source=('photon-claude-desktop' 'claude-desktop' 'com.anthropic.Claude.desktop'
+        'photon-claude-desktop-update.service' 'photon-claude-desktop-update.timer'
+        '50-photon-claude-desktop.rules' 'vhost_vsock.conf' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm755 photon-claude-desktop "$pkgdir/usr/bin/photon-claude-desktop"
+  install -Dm755 claude-desktop "$pkgdir/usr/bin/claude-desktop"
+  install -Dm644 com.anthropic.Claude.desktop "$pkgdir/usr/share/applications/com.anthropic.Claude.desktop"
+  install -Dm644 photon-claude-desktop-update.service "$pkgdir/usr/lib/systemd/system/photon-claude-desktop-update.service"
+  install -Dm644 photon-claude-desktop-update.timer "$pkgdir/usr/lib/systemd/system/photon-claude-desktop-update.timer"
+  install -d "$pkgdir/usr/lib/systemd/system/timers.target.wants"
+  ln -s ../photon-claude-desktop-update.timer "$pkgdir/usr/lib/systemd/system/timers.target.wants/photon-claude-desktop-update.timer"
+  install -d -o root -g 102 -m 750 "$pkgdir/usr/share/polkit-1/rules.d"
+  install -m644 50-photon-claude-desktop.rules "$pkgdir/usr/share/polkit-1/rules.d/50-photon-claude-desktop.rules"
+  install -Dm644 vhost_vsock.conf "$pkgdir/usr/lib/modules-load.d/photon-claude-desktop.conf"
+  # Cowork looks for Debian's file names: /usr/share/OVMF/OVMF_CODE_4M.fd
+  # (Arch: /usr/share/OVMF -> edk2, x64/OVMF_CODE.4m.fd), the VARS file next
+  # to it, and virtiofsd in /usr/libexec or /usr/bin (Arch: /usr/lib).
+  install -d "$pkgdir/usr/share/edk2" "$pkgdir/usr/libexec"
+  ln -s x64/OVMF_CODE.4m.fd "$pkgdir/usr/share/edk2/OVMF_CODE_4M.fd"
+  ln -s x64/OVMF_VARS.4m.fd "$pkgdir/usr/share/edk2/OVMF_VARS_4M.fd"
+  ln -s ../lib/virtiofsd "$pkgdir/usr/libexec/virtiofsd"
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Download or update the Claude desktop app from Anthropic
+Documentation=https://code.claude.com/docs/en/desktop-linux
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/photon-claude-desktop update
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt /var/cache
+NoNewPrivileges=yes

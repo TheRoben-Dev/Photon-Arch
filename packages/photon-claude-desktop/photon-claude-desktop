@@ -1,0 +1,157 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Photon's installer and updater for the Claude desktop app (D-49).
+#
+# Claude's desktop app for Linux is Anthropic's, "All rights reserved", and
+# ships only as a .deb from Anthropic's signed apt repository. Photon does not
+# rehost it. This fetches the newest .deb straight from Anthropic on this
+# computer, checks it against Anthropic's signing key (pinned below) and the
+# signed index's SHA-256 sums, and unpacks it into /opt/claude-desktop.
+# pacman never touches Anthropic's servers, so an outage there can never hold
+# up an OS update (D-32).
+#
+#   photon-claude-desktop update [--force]   install or update (root)
+#   photon-claude-desktop check              newest version vs installed;
+#                                            exit 10 when an update is waiting
+#   photon-claude-desktop status             what is installed
+#   photon-claude-desktop remove             delete the app from /opt (root)
+set -uo pipefail
+umask 022
+
+# Anthropic Claude Code Release Signing <security@anthropic.com>, the key
+# Anthropic's Linux docs print for this repository.
+FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+BASE=${PHOTON_CLAUDE_DESKTOP_REPO:-https://downloads.claude.ai/claude-desktop}
+DEST=${PHOTON_CLAUDE_DESKTOP_DIR:-/opt/claude-desktop}
+CACHE=${PHOTON_CLAUDE_DESKTOP_CACHE:-/var/cache/photon-claude-desktop}
+# Tests point FPR at their own key; nothing else should.
+[[ -n ${PHOTON_CLAUDE_DESKTOP_TEST_FPR:-} ]] && FPR=$PHOTON_CLAUDE_DESKTOP_TEST_FPR
+
+case $(uname -m) in
+  x86_64) DEBARCH=amd64 ;;
+  aarch64) DEBARCH=arm64 ;;
+  *) echo "photon-claude-desktop: Anthropic builds the app only for x86_64 and aarch64" >&2; exit 1 ;;
+esac
+
+say() { printf 'photon-claude-desktop: %s\n' "$*" >&2; }
+die() { say "$*"; exit 1; }
+APT=$BASE/apt/stable   # Anthropic's apt repository; key.asc sits at $BASE
+fetch() { curl -fsSL --proto '=https,file' --retry 2 --connect-timeout 20 -o "$2" "$1"; }
+installed_version() { cat "$DEST/current/.photon-version" 2>/dev/null; }
+
+work=
+cleanup() { [[ -n $work ]] || return 0; gpgconf --homedir "$work/gnupg" --kill all >/dev/null 2>&1; rm -rf "$work"; }
+trap cleanup EXIT
+
+# Fills LATEST_VERSION, LATEST_FILE, LATEST_SHA256, LATEST_SIZE from the
+# signed index. Every step that fails leaves the installed app as it is.
+read_index() {
+  work=$(mktemp -d) || die "no temporary directory"
+  local gh=$work/gnupg; mkdir -m700 "$gh"
+  fetch "$BASE/key.asc" "$work/key.asc" || die "could not reach $BASE (Anthropic's download server). Nothing changed."
+  gpg --homedir "$gh" --batch --quiet --import "$work/key.asc" 2>/dev/null || die "Anthropic's signing key did not import"
+  local fprs; fprs=$(gpg --homedir "$gh" --batch --with-colons --list-keys 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')
+  [[ $fprs == "$FPR" ]] || die "the signing key on the server is not the one Photon expects ($fprs). Nothing changed."
+  gpg --homedir "$gh" --batch --export "$FPR" > "$work/key.gpg"
+
+  local rel=$APT/dists/stable
+  fetch "$rel/Release" "$work/Release" && fetch "$rel/Release.gpg" "$work/Release.gpg" || die "could not download the repository index"
+  gpgv --keyring "$work/key.gpg" "$work/Release.gpg" "$work/Release" >/dev/null 2>&1 || die "the repository index is not signed by Anthropic's key. Nothing changed."
+  local until; until=$(sed -n 's/^Valid-Until: //p' "$work/Release")
+  if [[ -n $until ]] && (( $(date -d "$until" +%s 2>/dev/null || echo 0) < $(date +%s) )); then
+    die "the repository index expired on $until (stale mirror?). Nothing changed."
+  fi
+  local want="main/binary-$DEBARCH/Packages" sum size
+  read -r sum size < <(awk -v f="$want" '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s && $3==f {print $1, $2; exit}' "$work/Release")
+  [[ -n ${sum:-} ]] || die "the index lists no $want"
+  fetch "$rel/$want" "$work/Packages" || die "could not download $want"
+  [[ $(sha256sum < "$work/Packages" | cut -d' ' -f1) == "$sum" ]] || die "$want does not match the signed index. Nothing changed."
+
+  # Newest claude-desktop stanza.
+  local best
+  best=$(awk -v RS= '{ p=v=f=h=z=""; n=split($0, L, "\n"); for (i=1;i<=n;i++) {
+          if (L[i] ~ /^Package: /) p=substr(L[i],10); else if (L[i] ~ /^Version: /) v=substr(L[i],10);
+          else if (L[i] ~ /^Filename: /) f=substr(L[i],11); else if (L[i] ~ /^SHA256: /) h=substr(L[i],9);
+          else if (L[i] ~ /^Size: /) z=substr(L[i],7) }
+        if (p=="claude-desktop" && v!="" && f!="" && h!="") print v, f, h, z }' "$work/Packages" | sort -V -k1,1 | tail -n1)
+  read -r LATEST_VERSION LATEST_FILE LATEST_SHA256 LATEST_SIZE <<<"$best"
+  [[ -n ${LATEST_VERSION:-} ]] || die "the index has no claude-desktop package"
+  [[ $LATEST_VERSION =~ ^[0-9][0-9A-Za-z.+~-]*$ ]] || die "odd version in the index: $LATEST_VERSION"
+  [[ $LATEST_FILE =~ ^pool/[A-Za-z0-9._+~/-]+\.deb$ && $LATEST_FILE != *..* ]] || die "odd file name in the index: $LATEST_FILE"
+  [[ $LATEST_SHA256 =~ ^[0-9a-f]{64}$ ]] || die "odd checksum in the index"
+}
+
+cmd_update() {
+  local force=0; [[ ${1:-} == --force ]] && force=1
+  (( EUID == 0 )) || die "run as root: sudo photon-claude-desktop update"
+  mkdir -p "$DEST" "$CACHE"
+  exec 9> "$CACHE/.lock"; flock -n 9 || die "another update is running"
+  read_index
+  local have; have=$(installed_version)
+  if [[ $have == "$LATEST_VERSION" ]] && (( ! force )) && [[ -x $DEST/current/claude-desktop ]]; then
+    say "Claude $have is up to date."; return 0
+  fi
+  say "downloading Claude $LATEST_VERSION from Anthropic (${LATEST_SIZE:-?} bytes)..."
+  local deb=$CACHE/claude-desktop_${LATEST_VERSION}_$DEBARCH.deb
+  if ! [[ -f $deb && $(sha256sum < "$deb" | cut -d' ' -f1) == "$LATEST_SHA256" ]]; then
+    rm -f "$CACHE"/*.deb
+    fetch "$APT/$LATEST_FILE" "$deb.part" || { rm -f "$deb.part"; die "download failed. Nothing changed."; }
+    mv -f "$deb.part" "$deb"
+  fi
+  [[ $(sha256sum < "$deb" | cut -d' ' -f1) == "$LATEST_SHA256" ]] || { rm -f "$deb"; die "the download does not match the signed index. Nothing changed."; }
+
+  # Unpack next to the live copy, then switch the "current" link in one step.
+  local stage=$DEST/.stage-$LATEST_VERSION root=$DEST/.unpack
+  rm -rf "$stage" "$root"; mkdir -p "$root"
+  local data; data=$(bsdtar -tf "$deb" | grep -m1 '^data\.tar') || die "the .deb has no data archive"
+  bsdtar -xOf "$deb" "$data" | bsdtar -xf - -C "$root" || { rm -rf "$root"; die "could not unpack the .deb. Nothing changed."; }
+  [[ -x $root/usr/lib/claude-desktop/claude-desktop ]] || { rm -rf "$root"; die "the .deb does not hold usr/lib/claude-desktop/claude-desktop"; }
+  mv "$root/usr/lib/claude-desktop" "$stage"
+  if [[ -d $root/usr/share/icons/hicolor ]]; then mv "$root/usr/share/icons/hicolor" "$stage/.photon-icons"; fi
+  rm -rf "$root"
+  # Arch lets programs use user namespaces, so Chromium's own sandbox works
+  # without the set-uid helper: keep no set-uid file from outside under /opt.
+  find "$stage" -perm -4000 -exec chmod u-s {} +
+  chown -R root:root "$stage"; chmod -R go-w "$stage"
+  printf '%s\n' "$LATEST_VERSION" > "$stage/.photon-version"
+  rm -rf "${DEST:?}/$LATEST_VERSION"; mv "$stage" "$DEST/$LATEST_VERSION"
+  ln -sfn "$LATEST_VERSION" "$DEST/.current.new" && mv -Tf "$DEST/.current.new" "$DEST/current"
+  # Keep the version before as well: a Claude window still open keeps
+  # reading its files until it is restarted.
+  local d keep_prev=${have:-}
+  for d in "$DEST"/*/; do
+    d=$(basename "$d")
+    [[ $d == current || $d == "$LATEST_VERSION" || $d == "$keep_prev" ]] && continue
+    rm -rf "${DEST:?}/$d"
+  done
+  rm -f "$deb"
+  say "Claude $LATEST_VERSION installed${have:+ (was $have)}. It is used from the next start of the app."
+}
+
+cmd_check() {
+  read_index
+  local have; have=$(installed_version)
+  echo "installed: ${have:-none}"
+  echo "available: $LATEST_VERSION"
+  [[ $have == "$LATEST_VERSION" ]] || exit 10
+}
+
+cmd_status() {
+  local have; have=$(installed_version)
+  if [[ -n $have ]]; then echo "Claude $have in $DEST/current"; else echo "Claude is not downloaded yet (sudo photon-claude-desktop update)"; fi
+  systemctl list-timers --no-pager photon-claude-desktop-update.timer 2>/dev/null | sed -n 2p
+}
+
+cmd_remove() {
+  (( EUID == 0 )) || die "run as root"
+  rm -rf "${DEST:?}" "${CACHE:?}"
+  say "removed $DEST"
+}
+
+case ${1:-} in
+  update) shift; cmd_update "$@" ;;
+  check) cmd_check ;;
+  status) cmd_status ;;
+  remove) cmd_remove ;;
+  *) sed -n '15,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

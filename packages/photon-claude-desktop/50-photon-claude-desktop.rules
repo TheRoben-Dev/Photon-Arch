@@ -1,0 +1,11 @@
+// Lets a person at the computer start the Claude download/update service
+// (photon-claude-desktop-update.service) without a password: the launcher
+// needs it the first time Claude opens. Nothing else is allowed by this.
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units" &&
+      action.lookup("unit") == "photon-claude-desktop-update.service" &&
+      action.lookup("verb") == "start" &&
+      subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});
