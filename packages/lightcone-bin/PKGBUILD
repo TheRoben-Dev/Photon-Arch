@@ -7,7 +7,7 @@
 pkgname=lightcone-bin
 _tag=v0.14.0-test.104
 pkgver=0.14.0.test104
-pkgrel=1
+pkgrel=2
 pkgdesc='Controller-first media hub for local files, Jellyfin and Plex'
 arch=('x86_64')
 url='https://github.com/TheRoben-Dev/Lightcone'
@@ -25,7 +25,7 @@ source=("Lightcone-$pkgver-linux-x86_64.tar.gz::$url/releases/download/$_tag/Lig
 sha256sums=('1170226e3b8224d1e501c6a1f12e4ccd176c16550c1859d96d31553b232acfc8'
             'cd76b918e644fbb0f1043e5989770f01b1c4f6ab03bb1a98055ce816be64f2c6'
             '8559c7d097b8cbeeb4edc258872927d6684eca372b650ca6455e0f59593095b0'
-            'f2d96a50f21bb0e9d52623744f2399c2b82a27260cc955b5fd10581c109188e2'
+            'dd4678d79134c9750db296e77f3f31f939d4b0b0ab11bd4617201e12ec1de0b8'
             '69fae52607cc5b43840cb39591914b5679d6cbf0dffd3b27258e6be1358cb1e7')
 
 package() {
@@ -35,8 +35,20 @@ package() {
   rm -f "$pkgdir/opt/lightcone/install.sh"   # per-user installer; the package replaces it
   install -Dm755 lightcone "$pkgdir/usr/bin/lightcone"
   install -Dm755 lightcone-app "$pkgdir/usr/bin/lightcone-app"
+  # Photon's own entry keeps the id "lightcone" (KRunner, shortcuts and panel
+  # pins use it) and opens files and URLs: since 0.12.1 the app plays what it
+  # is handed, in the running copy if there is one. Photon makes it the
+  # default video and music player (photon-desktop's mimeapps.list). The
+  # release's own dev.theroben.lightcone entry is left out so the menu has one.
   install -Dm644 lightcone.desktop "$pkgdir/usr/share/applications/lightcone.desktop"
-  install -Dm644 Lightcone/steam-art/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/lightcone.png"
+  local share=Lightcone/share/icons/hicolor
+  if [[ -f $share/scalable/apps/dev.theroben.lightcone.svg ]]; then
+    install -Dm644 $share/scalable/apps/dev.theroben.lightcone.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/lightcone.svg"
+    install -Dm644 $share/256x256/apps/dev.theroben.lightcone.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/lightcone.png"
+  else
+    install -Dm644 Lightcone/steam-art/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/lightcone.png"
+  fi
+  rm -rf "$pkgdir/opt/lightcone/share"
   install -Dm644 io.github.theroben_dev.Lightcone.metainfo.xml \
     "$pkgdir/usr/share/metainfo/io.github.theroben_dev.Lightcone.metainfo.xml"
   install -Dm644 Lightcone/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
