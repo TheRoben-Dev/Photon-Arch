@@ -40,12 +40,20 @@ if [[ $phase == theme ]]; then
   done
   # The icon theme beyond folders, and the sound theme.
   for f in apps/scalable/org.photon.Welcome.svg apps/small/systemsettings.svg preferences/scalable/preferences-desktop-color.svg \
-           devices/scalable/computer.svg mimetypes/scalable/text-plain.svg status/small/audio-volume-high.svg status/small@2x; do
+           devices/scalable/computer.svg mimetypes/scalable/text-plain.svg status/small/audio-volume-high.svg status/small@2x \
+           actions/scalable/edit-copy.svg actions/scalable/go-next-symbolic.svg actions/scalable@2x \
+           animations/scalable/process-working.svg emotes/scalable/face-smile.svg status/scalable/klipper-symbolic.svg; do
     [[ -e /usr/share/icons/Photon/$f ]] || fail "missing icon $f"
   done
   [[ -s /usr/share/icons/hicolor/scalable/apps/org.photon.Welcome.svg ]] || fail "Welcome has no icon outside the Photon icon theme"
   [[ -s /usr/share/sounds/Photon/index.theme && -s /usr/share/sounds/Photon/stereo/dialog-information.wav ]] || fail "the Photon sound theme is missing"
   [[ -d /usr/share/sounds/ocean ]] || fail "the sound theme Photon inherits (ocean) is missing"
+  # No stock sound left (2026-12-04): every name of the freedesktop theme is drawn here.
+  for f in message-new-email window-attention camera-shutter network-connectivity-lost audio-channel-front-left; do
+    [[ -s /usr/share/sounds/Photon/stereo/$f.wav ]] || fail "the Photon sound theme has no $f"
+  done
+  [[ -s /usr/share/sounds/Photon-Dossier/index.theme && -s /usr/share/sounds/Photon-Dossier/stereo/dialog-information.wav ]] \
+    || fail "the Photon Dossier sound theme is missing"
   sound=$(as_user kreadconfig6 --file kdeglobals --group Sounds --key Theme)
   [[ $sound == Photon ]] || fail "the sound theme is '$sound', not Photon"
   if command -v canberra-gtk-play >/dev/null; then
@@ -100,6 +108,9 @@ if [[ $phase == theme ]]; then
   [[ $pdf == org.kde.okular.desktop ]] || fail "PDFs open with '$pdf', not Okular"
   # Mouse pointer: Photon's arrow, the other shapes from Breeze.
   [[ -s /usr/share/icons/Photon-cursors/cursors/default && -d /usr/share/icons/breeze_cursors/cursors ]] || fail "the pointer theme or the Breeze pointers it inherits are missing"
+  for f in wait progress not-allowed grab grabbing crosshair help copy alias col-resize; do
+    [[ -e /usr/share/icons/Photon-cursors/cursors/$f ]] || fail "the pointer theme has no $f pointer"
+  done
   pointer=$(as_user kreadconfig6 --file kcminputrc --group Mouse --key cursorTheme)
   [[ $pointer == Photon-cursors ]] || fail "the pointer theme is '$pointer', not Photon-cursors"
   # Boot splash: on after a fresh install, in the initramfs, and Plymouth ran with the theme.

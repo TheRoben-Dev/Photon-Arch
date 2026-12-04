@@ -25,10 +25,12 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | KDE colour schemes (Nightgrid, Ice, Bloodline) | `/usr/share/color-schemes/Photon*.colors` |
 | Window decoration (Aurorae): cut corner, red bracket on the active window, line glyph buttons | `/usr/share/aurorae/themes/Photon/` |
 | Plasma style: panel, popups, tooltips as Nightgrid panels | `/usr/share/plasma/desktoptheme/Photon/` |
-| Icon theme (D-35): folders, applications, settings pages, launcher categories, devices, file types, the panel's status icons and dialogs. Every name Breeze has in those contexts gets a Photon icon (`nightgrid_icons.py` maps names to glyphs; `breeze-names.txt` is Breeze's list, read by `ci/probe.sh`). Two drawings each: a tile, sheet or line drawing from 25 px up, the bare glyph in the scheme's text colour below. Breeze's one-colour action icons for menus and toolbars are not replaced | `/usr/share/icons/Photon/` |
+| Icon theme (D-35, dossier pass D-50): folders, applications, settings pages, launcher categories, devices, file types, the panel's status and tray icons and dialogs. Every name Breeze has in those contexts gets a Photon icon (`nightgrid_icons.py` maps names to glyphs; `breeze-names.txt` is Breeze's list, read by `ci/probe.sh`). Two drawings each: a dossier plate (square, one chamfer, a registration cross on the corner), a sheet with the file type's code in JetBrains Mono ("PDF", "PY"; outlines in `code-glyphs.json`, written by `make-code-glyphs.py`) or a line drawing from 25 px up, the bare glyph in the scheme's text colour below | `/usr/share/icons/Photon/` |
+| Menu and toolbar icons, the busy spinner and emoji (D-50, `dossier_actions.py`): 4,023 of Breeze's 4,354 action names drawn as line glyphs, some with a mark in the corner (add, remove, edit...). The rest are names only applications Photon doesn't ship ask for (Gnumeric, LabPlot, Umbrello, KStars...); those stay Breeze's. `actions-names.txt` is Breeze's list | `/usr/share/icons/Photon/{actions,animations,emotes}/` |
 | Outside apps (76 marks, 194 icon names: Steam, Discord, Spotify, OBS, browsers, editors, JetBrains IDEs...): each app's own mark in its brand colour on the Nightgrid tile (Roben, 2026-12-02: keep their colour and identity). Marks from Simple Icons (CC0, trademarks of their owners) in `brand-icons.json`, written by `make-brand-icons.py` | `/usr/share/icons/Photon/apps/` |
 | Photon's own application icons (`org.photon.*`) for any other icon theme | `/usr/share/icons/hicolor/scalable/apps/` |
-| Sound theme `Photon` (D-35): 46 sounds synthesised in `sounds.py` from machine voices (relay thunks, switch ticks, drive seeks, muted sine knocks, low thuds, noise; dark and dry, no square waves); inherits `ocean`. Default through `[Sounds] Theme` in `/etc/xdg/kdeglobals` | `/usr/share/sounds/Photon/` |
+| Sound theme `Photon` (D-35): 78 sounds synthesised in `sounds.py`, every name of the freedesktop theme and the specification Plasma uses (the speaker test included) from machine voices (relay thunks, switch ticks, drive seeks, muted sine knocks, low thuds, noise; dark and dry, no square waves); inherits `ocean` only as a safety net. Default through `[Sounds] Theme` in `/etc/xdg/kdeglobals` | `/usr/share/sounds/Photon/` |
+| Sound theme `Photon Dossier` (D-50): the alerts redone as a record being kept (a dot-matrix print head, a rubber stamp, paper feed); everything else, the login signature too, from `Photon`. Chosen in System Settings, Notifications | `/usr/share/sounds/Photon-Dossier/` |
 | Three more folder finishes (red tab, outline, light) as icon themes that inherit `Photon`; chosen in System Settings, Colours & Themes, Icons | `/usr/share/icons/Photon-{RedTab,Outline,Light}/` |
 | Konsole colour schemes and the default profile | `/usr/share/konsole/Photon*.colorscheme`, `Photon.profile` |
 | Wallpapers, 3840x2160: grid, a soft grey lift, grey corner brackets, the name in grey | `/usr/share/wallpapers/Photon*/` |
@@ -40,7 +42,7 @@ The shapes are Nightgrid's: hairline boxes with the top left and bottom right co
 | Login screen wallpaper | `/usr/lib/plasmalogin/plasmalogin.conf.d/50-photon-theme.conf` |
 | Boot menu options and wallpaper, applied to `limine.conf` by `photon-limine-theme` | `/usr/share/photon/theme/limine.conf`, `boot-wallpaper.png` |
 | Boot splash (Plymouth, script theme): the name, a hairline, six segments that fill, as in the session splash | `/usr/share/plymouth/themes/photon/` |
-| Mouse pointers in the macOS manner, drawn for Photon: black with a white edge. Arrow, pointing hand, text, the four resize directions and move; the rest inherited from Breeze | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
+| Mouse pointers in the macOS manner, drawn for Photon: black with a white edge. Every shape a toolkit asks for (D-50: busy and progress as the dossier ring of ticks, forbidden, grab, crosshair, help, copy, link, column and row resize, zoom, pencil...); Breeze is inherited only as a safety net | `/usr/share/icons/Photon-cursors/`, `/etc/xdg/kcminputrc` |
 | The tokens, for tests and other packages | `/usr/share/photon/theme/` |
 
 `nightgrid_svg.py` holds the shapes (frames, title bar buttons, icon glyphs). To add an icon, add a glyph path to `GLYPHS` and a line to `APPS` or `FOLDERS`.
@@ -70,4 +72,4 @@ Commit `tokens.json`. The next package build carries the new palette to every sy
 
 ## Not done yet
 
-A GTK theme with the cut corners, the other pointer shapes, sounds, and the Plasma style's smaller parts (task buttons, sliders, scroll bars in Plasma's own popups).
+A GTK theme with the cut corners, and the Plasma style's smaller parts (task buttons, sliders, scroll bars in Plasma's own popups).

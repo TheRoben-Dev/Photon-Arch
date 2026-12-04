@@ -350,33 +350,58 @@ def icon_folder(c, glyph=None, style="graphite"):
                 '<path d="M6,27 H58 V29 H6 Z" fill="#FFFFFF" opacity="0.5"/>']
         mark = (c["bg-0"], 41, 2.4)
     else:
-        body = ['<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1">'
-                f'<stop offset="0" stop-color="{_blend(c["bg-2"], c["text-1"], 0.62)}"/>'
-                f'<stop offset="1" stop-color="{_blend(c["bg-2"], c["text-1"], 0.36)}"/></linearGradient></defs>',
-                f'<path d="{_FOLDER_BACK}" fill="{_blend(c["bg-2"], c["text-1"], 0.30)}"/>']
+        # Dossier: flat ink plates, a paper hairline on the front's top edge.
+        body = [f'<path d="{_FOLDER_BACK}" fill="{_blend(c["bg-2"], c["text-1"], 0.26)}"/>']
         if style == "red-tab":
             body.append(f'<path d="{_FOLDER_TAB}" fill="{c["magenta"]}"/>')
-        body += [f'<path d="{_FOLDER_FRONT}" fill="url(#f)"/>',
-                 f'<path d="M6,27 H58 V28.5 H6 Z" fill="{c["text-0"]}" opacity="0.45"/>']
+        body += [f'<path d="{_FOLDER_FRONT}" fill="{_blend(c["bg-2"], c["text-1"], 0.46)}"/>',
+                 f'<path d="M6,27 H58 V28.2 H6 Z" fill="{c["text-0"]}" opacity="0.55"/>']
         mark = (c["text-0"], 41, 2.3)
     if glyph:
         body.append(_glyph_at(glyph, 30, mark[1], 19, mark[0], mark[2]))
     return _svg(64, 64, body)
 
 
-def icon_app(c, glyph, mark=None):
-    """An application: a black tile with the two cut corners, a grey hairline
-    and one white line glyph. `mark` names a colour for a small tick on the
-    bottom right cut; only a few icons get one."""
-    edge = _blend(c["line"], c["text-1"], 0.60)
-    tile = "M16,5 H59 V48 L48,59 H5 V16 Z"
-    body = [
-        f'<path d="{tile}" fill="{_blend(c["bg-2"], c["text-1"], 0.08)}"/>',
-        _stroke(tile, edge, 2),
-    ]
+# --- Dossier icon language (Roben, 2026-12-04: "redesign them to fit Dossier") --
+# Square plates with one chamfer (bottom right), flat ink, a 1.5 unit rule,
+# a registration cross on the top left corner, one paper-white line glyph.
+# Red is a 2 unit line along the chamfer, on Photon's own apps only.
+TILE = "M6,6 H58 V47 L47,58 H6 Z"
+CHAMFER = "M58,47 L47,58"
+
+
+def _ink(c, key, fallback):
+    return c.get(key) or fallback
+
+
+def tile_ground(c):
+    return _blend(c["bg-2"], c["text-1"], 0.05)
+
+
+def tile_rule(c):
+    return _ink(c, "rule-2", _blend(c["line"], c["text-1"], 0.35))
+
+
+def registration(c, x=6, y=6, arm=3.2):
+    col = _ink(c, "text-2", c["text-1"])
+    return (f'<path d="M{x - arm:g},{y:g} H{x + arm:g} M{x:g},{y - arm:g} V{y + arm:g}" stroke="{col}" '
+            'stroke-width="1.2" fill="none"/>')
+
+
+def plate(c, mark=None):
+    """The dossier plate every application, settings page and dialog sits on."""
+    body = [f'<path d="{TILE}" fill="{tile_ground(c)}"/>', _stroke(TILE, tile_rule(c), 1.5),
+            registration(c)]
     if mark:
-        body.append(f'<path d="M59,48 L48,59 H43 L59,43 Z" fill="{c[mark]}"/>')
-    body.append(_glyph_at(glyph, 32, 32, 36, c["text-0"], 2.8))
+        body.append(_stroke(CHAMFER, c[mark], 2.6))
+    return body
+
+
+def icon_app(c, glyph, mark=None):
+    """An application: the dossier plate and one paper-white line glyph.
+    `mark` names a colour for the line on the chamfer; few icons get one."""
+    body = plate(c, mark)
+    body.append(_glyph_at(glyph, 32, 32, 34, c["text-0"], 2.4))
     return _svg(64, 64, body)
 
 
@@ -465,6 +490,20 @@ def icon_theme(c):
         files[f"{ctx}/scalable/{name}.svg"] = large
         files[f"{ctx}/small/{name}.svg"] = small
     dirs, sections = ["places/scalable"], list(_PLACES)
+    # Menus, toolbars, the busy spinner and emoji (dossier_actions): one
+    # drawing for every size, in the colour scheme's text colour.
+    import dossier_actions
+    singles, _left = dossier_actions.icons()
+    for (ctx, name), svg in singles.items():
+        files[f"{ctx}/scalable/{name}.svg"] = svg
+    for ctx, context in (("actions", "Actions"), ("animations", "Animations"), ("emotes", "Emotes")):
+        for scale in (1, 2, 3):
+            d = f"{ctx}/scalable" + (f"@{scale}x" if scale > 1 else "")
+            dirs.append(d)
+            sections += [f"[{d}]", "Size=22", f"Context={context}", "Type=Scalable", "MinSize=8", "MaxSize=512"] \
+                + ([f"Scale={scale}"] if scale > 1 else []) + [""]
+            if scale > 1:
+                links[d] = "scalable"
     for ctx, context in _ICON_DIRS:
         for sub, size, low, high in (("scalable", 64, 25, 512), ("small", 22, 8, 24)):
             for scale in (1, 2, 3):
