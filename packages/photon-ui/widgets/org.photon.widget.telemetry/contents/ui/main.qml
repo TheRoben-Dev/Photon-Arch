@@ -21,17 +21,17 @@ PlasmoidItem {
     component S: Sensors.Sensor { updateRateLimit: 1000 }
     function num(s) { const v = Number(s.value); return isFinite(v) ? v : NaN }
 
-    S { id: cpu; sensorId: "cpu/all/usage" }
-    S { id: cpuTemp; sensorId: "cpu/all/averageTemperature" }
-    S { id: load; sensorId: "cpu/loadaverages/loadaverage1" }
-    S { id: memUsed; sensorId: "memory/physical/used" }
-    S { id: memTotal; sensorId: "memory/physical/total" }
-    S { id: rx; sensorId: "network/all/download" }
-    S { id: tx; sensorId: "network/all/upload" }
-    S { id: diskUsed; sensorId: "disk/all/used"; updateRateLimit: 30000 }
-    S { id: diskTotal; sensorId: "disk/all/total"; updateRateLimit: 30000 }
-    S { id: uptime; sensorId: "os/system/uptime"; updateRateLimit: 60000 }
-    S { id: hostname; sensorId: "os/system/hostname"; updateRateLimit: 600000 }
+    S { id: sCpu; sensorId: "cpu/all/usage" }
+    S { id: sCpuTemp; sensorId: "cpu/all/averageTemperature" }
+    S { id: sLoad; sensorId: "cpu/loadaverages/loadaverage1" }
+    S { id: sMemUsed; sensorId: "memory/physical/used" }
+    S { id: sMemTotal; sensorId: "memory/physical/total" }
+    S { id: sRx; sensorId: "network/all/download" }
+    S { id: sTx; sensorId: "network/all/upload" }
+    S { id: sDiskUsed; sensorId: "disk/all/used"; updateRateLimit: 30000 }
+    S { id: sDiskTotal; sensorId: "disk/all/total"; updateRateLimit: 30000 }
+    S { id: sUptime; sensorId: "os/system/uptime"; updateRateLimit: 60000 }
+    S { id: sHostname; sensorId: "os/system/hostname"; updateRateLimit: 600000 }
 
     // which GPU: the configured one, else the first with a discrete name
     S { id: gpuName0; sensorId: "gpu/gpu0/name"; updateRateLimit: 600000 }
@@ -43,8 +43,8 @@ PlasmoidItem {
         const i = gpuNames.findIndex(n => /nvidia|geforce|rtx|gtx|radeon rx|radeon pro|arc a|arc b/i.test(n))
         return i >= 0 ? i : 0
     }
-    S { id: gpu; sensorId: "gpu/gpu" + root.gpuIndex + "/usage" }
-    S { id: gpuTemp; sensorId: "gpu/gpu" + root.gpuIndex + "/temperature" }
+    S { id: sGpu; sensorId: "gpu/gpu" + root.gpuIndex + "/usage" }
+    S { id: sGpuTemp; sensorId: "gpu/gpu" + root.gpuIndex + "/temperature" }
     readonly property string gpuLabel: (gpuNames[gpuIndex] || "")
         .replace(/\b(NVIDIA|AMD|Intel\(R\)|Corporation|GeForce|Radeon(?= RX)|Graphics)\b/gi, "")
         .replace(/\[|\]/g, "").replace(/\s+/g, " ").trim()
@@ -55,12 +55,12 @@ PlasmoidItem {
         interval: 1000; repeat: true; running: true
         onTriggered: {
             const a = root.history.slice(-89)
-            a.push(Math.max(0, Math.min(1, (root.num(cpu) || 0) / 100)))
+            a.push(Math.max(0, Math.min(1, (root.num(sCpu) || 0) / 100)))
             root.history = a
         }
     }
 
-    toolTipMainText: i18n("Processor %1%", Math.round(num(cpu) || 0))
+    toolTipMainText: i18n("Processor %1%", Math.round(num(sCpu) || 0))
 
     D.LookWatch {}
 
@@ -70,20 +70,20 @@ PlasmoidItem {
         Layout.minimumWidth: 300
         Layout.minimumHeight: 250
         fill: Plasmoid.configuration.plate
-        host: String(hostname.value || "").toUpperCase()
-        cpu: (root.num(cpu) || 0) / 100
-        cpuTemp: root.num(cpuTemp)
-        load: root.num(load)
-        gpu: isNaN(root.num(gpu)) ? NaN : root.num(gpu) / 100
-        gpuTemp: root.num(gpuTemp)
+        host: String(sHostname.value || "").toUpperCase()
+        cpu: (root.num(sCpu) || 0) / 100
+        cpuTemp: root.num(sCpuTemp)
+        load: root.num(sLoad)
+        gpu: isNaN(root.num(sGpu)) ? NaN : root.num(sGpu) / 100
+        gpuTemp: root.num(sGpuTemp)
         gpuName: root.gpuLabel
-        memUsed: root.num(memUsed) || 0
-        memTotal: root.num(memTotal) || 0
-        rx: root.num(rx) || 0
-        tx: root.num(tx) || 0
-        diskUsed: root.num(diskUsed) || 0
-        diskTotal: root.num(diskTotal) || 0
-        uptime: root.num(uptime) || 0
+        memUsed: root.num(sMemUsed) || 0
+        memTotal: root.num(sMemTotal) || 0
+        rx: root.num(sRx) || 0
+        tx: root.num(sTx) || 0
+        diskUsed: root.num(sDiskUsed) || 0
+        diskTotal: root.num(sDiskTotal) || 0
+        uptime: root.num(sUptime) || 0
         history: root.history
     }
 }

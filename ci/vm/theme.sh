@@ -429,7 +429,7 @@ dial.currentConfigGroup = ["General"]; dial.writeConfig("face", "dial");'
   done
   qmllog=$(journalctl -b --no-pager -o cat --since "$since" 2>/dev/null | grep -iE 'org\.photon\.(widget|desk|ui)' | sort -u | head -n 16)
   say "INFO widgets: log: $(tr '\n' '|' <<< "${qmllog:-none}" | cut -c1-800)"
-  grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError|module .* is not' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the widgets logged QML errors"; }
+  grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError|module .* is not|Binding loop' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the widgets logged QML errors"; }
   # what the status widget reads, as the user (it must never ask for a password)
   for c in "photon-update status --json" "photon-tailscale status --json" "photon-idle status --json"; do
     say "INFO widgets: $c: $(as_user timeout 30 $c 2>&1 | head -c 160 | tr '\n' ' ')"
