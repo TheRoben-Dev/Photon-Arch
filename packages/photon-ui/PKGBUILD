@@ -5,6 +5,9 @@
 # System Settings pages (D-21), in the dossier style that adapts Ryoku's ui kit
 # (photon-meridian, GPL-3.0). Pure QML plus two fragment shaders compiled with
 # qsb. Tokens.qml is generated from photon-theme's tokens.json and dossier.json.
+# Also the desktop widgets: org.photon.desk (their faces, plain QML on these
+# components) and four Plasma widgets built on it (clock, telemetry, now
+# playing, system status), which follow the active Look without a restart.
 pkgname=photon-ui
 pkgver=${PHOTON_PKGVER:-0.1.0}
 pkgrel=1
@@ -12,7 +15,10 @@ pkgdesc='Photon Orchestrator: QML components in Nightgrid style'
 arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('GPL-3.0-or-later')
-depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono' 'kcoreaddons')
+depends=('qt6-declarative' 'photon-theme' 'ttf-jetbrains-mono' 'kcoreaddons'
+         # the desktop widgets (QML modules they import); all part of Photon's desktop anyway
+         'kirigami' 'kcmutils' 'libplasma' 'plasma5support' 'libksysguard' 'plasma-workspace')
+optdepends=('ksystemstats: the readings of the Telemetry widget')
 makedepends=('python' 'qt6-shadertools')
 # makepkg takes sources by file name only, so the qml/ folder comes as a tar
 # that the build script makes (ci/build-packages.sh) and makepkg unpacks.
@@ -31,6 +37,15 @@ package() {
   local dir="$pkgdir/usr/lib/qt6/qml/org/photon/ui"
   install -Dm644 -t "$dir" qml/qmldir qml/*.qml Tokens.qml
   install -Dm644 -t "$dir/shaders" qml/shaders/*.qsb
+  # the desktop widgets' faces, and the widgets
+  install -Dm644 -t "$pkgdir/usr/lib/qt6/qml/org/photon/desk" desk/qmldir desk/*.qml desk/*.js
+  local w
+  for w in widgets/org.photon.widget.*; do
+    local pd="$pkgdir/usr/share/plasma/plasmoids/${w#widgets/}"
+    install -Dm644 -t "$pd" "$w/metadata.json"
+    install -Dm644 -t "$pd/contents/ui" "$w"/contents/ui/*.qml
+    install -Dm644 -t "$pd/contents/config" "$w"/contents/config/*
+  done
   # the lock screen's plate, a Plasma wallpaper plugin built on these components
   local wp="$pkgdir/usr/share/plasma/wallpapers/org.photon.dossier"
   install -Dm644 -t "$wp" wallpaper/org.photon.dossier/metadata.json

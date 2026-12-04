@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Photon Orchestrator"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "The playing track with a dithered cover and player controls",
+        "EnabledByDefault": true,
+        "Icon": "media-playback-start",
+        "Id": "org.photon.widget.nowplaying",
+        "License": "GPL-3.0-or-later",
+        "Name": "Photon Now Playing",
+        "Website": "https://github.com/TheRoben-Dev/Photon-Arch"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-FormFactors": [
+        "desktop"
+    ]
+}

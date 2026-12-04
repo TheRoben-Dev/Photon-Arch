@@ -9,6 +9,9 @@
 #   lockkeys  presses Caps Lock and shows Photon's lock-key strip
 #   looks     switches to the Paper Look with photon-look, checks what changed,
 #             shows Control Center > Looks, and switches back
+#   widgets   puts Photon's desktop widgets on the desktop, checks they load
+#             without QML errors, then switches to Paper so the screenshot
+#             shows them following the Look live
 # install-test.sh takes the screenshot when the phase reports done, so
 # whatever this script leaves on the screen is what a reviewer sees.
 set -u
@@ -395,5 +398,46 @@ if [[ $phase == lockkeys ]]; then
   [[ -z $bad ]] || { dump <<< "$bad"; fail "the strip logged QML errors"; }
   say "SHOT"; sleep 6
   pkill -u "$user" -x konsole || true
+fi
+if [[ $phase == widgets ]]; then
+  # Photon's desktop widgets (org.photon.desk): installed, added to the
+  # desktop by script, loaded without QML errors and reading real data. Then
+  # the Paper Look, which they must follow without plasmashell restarting:
+  # the screenshot is the four widgets (and the dial) in Paper.
+  for w in clock telemetry nowplaying status; do
+    [[ -s /usr/share/plasma/plasmoids/org.photon.widget.$w/contents/ui/main.qml ]] || fail "the $w widget is not installed"
+  done
+  [[ -s /usr/lib/qt6/qml/org/photon/desk/qmldir ]] || fail "org.photon.desk is not installed"
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  js='var d = desktops()[0];
+var g = screenGeometry(d.screen);
+var R = g.x + g.width;
+function add(id, x, y, w, h) { return d.addWidget(id, R - x, g.y + y, w, h); }
+add("org.photon.widget.clock", 520, 60, 460, 262);
+add("org.photon.widget.telemetry", 540, 360, 480, 400);
+add("org.photon.widget.nowplaying", 1120, 60, 540, 228);
+add("org.photon.widget.status", 960, 330, 380, 318);
+var dial = add("org.photon.widget.clock", 960, 680, 240, 264);
+dial.currentConfigGroup = ["General"]; dial.writeConfig("face", "dial");'
+  res=$(as_user qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js" 2>&1) \
+    || { dump <<< "$res"; fail "could not add the widgets"; }
+  [[ -n $res ]] && dump <<< "$res"
+  sleep 12
+  rc=$(getent passwd "$user" | cut -d: -f6)/.config/plasma-org.kde.plasma.desktop-appletsrc
+  for w in clock telemetry nowplaying status; do
+    grep -q "^plugin=org.photon.widget.$w$" "$rc" || fail "the $w widget is not on the desktop"
+  done
+  qmllog=$(journalctl -b --no-pager -o cat --since "$since" 2>/dev/null | grep -iE 'org\.photon\.(widget|desk|ui)' | sort -u | head -n 16)
+  say "INFO widgets: log: $(tr '\n' '|' <<< "${qmllog:-none}" | cut -c1-800)"
+  grep -qiE 'error|is not a type|not installed|ReferenceError|TypeError|module .* is not|Binding loop' <<< "$qmllog" && { dump <<< "$qmllog"; fail "the widgets logged QML errors"; }
+  # what the status widget reads, as the user (it must never ask for a password)
+  for c in "photon-update status --json" "photon-tailscale status --json" "photon-idle status --json"; do
+    say "INFO widgets: $c: $(as_user timeout 30 $c 2>&1 | head -c 160 | tr '\n' ' ')"
+  done
+  as_user photon-look set paper > /dev/null 2>&1 || fail "photon-look set paper failed"
+  sleep 14
+  say "SHOT"; sleep 8
+  as_user photon-look set dossier > /dev/null 2>&1 || true
+  sleep 3
 fi
 say "PASS $phase"

@@ -35,7 +35,7 @@ for pkg in "${PACKAGES[@]}"; do
   if [[ $pkg == photon-ui ]]; then
     cp "$ROOT/packages/photon-theme/tokens.json" "$work/$pkg/tokens.json"
     cp "$ROOT/packages/photon-theme/dossier.json" "$work/$pkg/dossier.json"
-    tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/qml.tar" qml wallpaper
+    tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/qml.tar" qml wallpaper desk widgets
   fi
   # photon-theme ships the launcher's QML package (generate.py copies it in).
   if [[ $pkg == photon-theme ]]; then

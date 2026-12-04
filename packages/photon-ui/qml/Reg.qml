@@ -49,4 +49,6 @@ Canvas {
             c.fillRect(px, py - 7, 1, 15);
         }
     }
+    // a new Look (useLook) recolours the drawing
+    Connections { target: Tokens; function on_LookChanged() { reg.requestPaint() } }
 }

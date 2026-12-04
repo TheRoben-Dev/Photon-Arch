@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- 0: lines only, 1: veil (paper at 86%), 2: solid paper -->
+    <entry name="plate" type="Int"><default>1</default></entry>
+    <entry name="face" type="String"><default>figures</default></entry>
+    <entry name="seconds" type="Bool"><default>true</default></entry>
+    <entry name="twelveHour" type="Bool"><default>false</default></entry>
+    <!-- empty: the city of the system time zone -->
+    <entry name="place" type="String"><default></default></entry>
+    <!-- a second time zone, for example Asia/Tokyo, and its label -->
+    <entry name="otherZone" type="String"><default></default></entry>
+    <entry name="otherLabel" type="String"><default></default></entry>
+  </group>
+</kcfg>

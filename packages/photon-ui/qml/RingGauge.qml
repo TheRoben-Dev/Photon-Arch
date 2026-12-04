@@ -35,4 +35,6 @@ Canvas {
             g.fillRect(cx + Math.cos(te) * R - 3, cy + Math.sin(te) * R - 3, 6, 6)
         }
     }
+    // a new Look (useLook) recolours the drawing
+    Connections { target: Tokens; function on_LookChanged() { root.requestPaint() } }
 }

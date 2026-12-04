@@ -4,6 +4,11 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Desktop widgets (2026-12-04)
+
+- Four desktop widgets in the dossier style (Add Widgets, search "Photon"): **Photon Clock** (serif figures with a 60-tick second ruler, or a line-circle dial; optional second time zone), **Photon Telemetry** (processor, graphics, memory, network as dot meters with leader lines, storage, a load trace; the discrete GPU is picked automatically), **Photon Now Playing** (the cover through a 1-bit dither, the track as a signal line you can click to seek, player buttons) and **Photon System Status** (updates, network, Tailscale, SSH, power; a click opens that Control Center page, never a password prompt).
+- They follow the active Look live, scale as one print when resized, and each has a plate setting: lines only, veil or solid.
+
 ### Field guide (2026-12-04)
 
 - New user guide, `docs/guide/` (Roben): eleven chapters on installing, updates and rollback with the boot guard, Control Center, login and the wallet, Secure Boot, Looks and the desktop widgets, home network, SSH and Tailscale, AirPlay and Apple devices, Game Mode and power, Claude, and troubleshooting. Plain Markdown that GitHub shows as is.
