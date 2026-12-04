@@ -18,7 +18,7 @@ import json
 import pathlib
 import re
 
-from nightgrid_svg import GLYPHS, _blend, _glyph_at, _stroke, _svg, icon_app
+from nightgrid_svg import GLYPHS, _blend, _glyph_at, _stroke, _svg, icon_app, plate, tile_ground, tile_rule
 
 GLYPHS.update({
     "swatches": "M12,12 H36 V36 H12 Z M28,28 H52 V52 H28 Z",
@@ -122,6 +122,8 @@ GLYPHS.update({
     "pause": "M22,14 V50 M42,14 V50",
     "stop": "M16,16 H48 V48 H16 Z",
     "pin": "M32,56 L16,30 V20 L24,10 H40 L48,20 V30 Z M32,20 A4,4 0 1 1 31.9,20",
+    "thermometer": "M28,10 H36 V38 L42,44 V50 L36,56 H28 L22,50 V44 L28,38 Z M32,22 V46",
+    "chat": "M8,10 H44 V36 H22 L12,44 V36 H8 Z M50,22 H56 V48 H52 V56 L42,48 H26 V42",
     "note": "M14,10 H50 V42 L38,54 H14 Z M38,54 V42 H50 M22,22 H42 M22,32 H36",
 })
 
@@ -144,20 +146,99 @@ def bare(glyph, width=5.0):
     return _svg(64, 64, body)
 
 
-def page(c, glyph=None, mark=None):
-    """A file: a graphite sheet with a folded corner and the glyph of its kind."""
-    edge = _blend(c["line"], c["text-1"], 0.60)
-    sheet = "M12,5 H40 L53,18 V59 H12 Z"
-    body = ['<defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1">'
-            f'<stop offset="0" stop-color="{_blend(c["bg-2"], c["text-1"], 0.34)}"/>'
-            f'<stop offset="1" stop-color="{_blend(c["bg-2"], c["text-1"], 0.16)}"/></linearGradient></defs>',
-            f'<path d="{sheet}" fill="url(#p)"/>', _stroke(sheet, edge, 2),
-            f'<path d="M40,5 V18 H53 Z" fill="{_blend(c["bg-2"], c["text-1"], 0.55)}"/>']
+def page(c, glyph=None, mark=None, code=None):
+    """A file: a dossier sheet (one chamfer, the fold, drawn as a rule), the
+    glyph of its kind and, below it, its code in mono caps ("PDF", "PY")."""
+    sheet = "M13,5 H41 L52,16 V59 H13 Z"
+    rule = tile_rule(c)
+    body = [f'<path d="{sheet}" fill="{tile_ground(c)}"/>', _stroke(sheet, rule, 1.5),
+            _stroke("M41,5 V16 H52", rule, 1.5)]
     if mark:
-        body.append(f'<path d="M12,52 H19 V59 H12 Z" fill="{c[mark]}"/>')
-    if glyph:
-        body.append(_glyph_at(glyph, 32.5, 38, 27, c["text-0"], 2.5))
+        body.append(f'<path d="M13,53 H19 V59 H13 Z" fill="{c[mark]}"/>')
+    if code:
+        if glyph:
+            body.append(_glyph_at(glyph, 32.5, 29, 20, c["text-0"], 2.3))
+        body.append(_stroke("M19,41.5 H46", rule, 1))
+        body.append(code_label(code, 32.5, 53.5, c["text-0"]))
+    elif glyph:
+        body.append(_glyph_at(glyph, 32.5, 36, 26, c["text-0"], 2.4))
     return _svg(64, 64, body)
+
+
+_CODE_FONT = None
+
+
+def code_label(text, cx, baseline, col, cap=8.0, max_w=30.0):
+    """`text` in JetBrains Mono Bold (outlines in code-glyphs.json), centred
+    on cx with its baseline at `baseline`."""
+    global _CODE_FONT
+    if _CODE_FONT is None:
+        _CODE_FONT = json.loads((pathlib.Path(__file__).parent / "code-glyphs.json").read_text())
+    f = _CODE_FONT
+    k = cap / f["cap"]
+    track = 0.06 * f["upm"]
+    width = (len(text) * f["advance"] + (len(text) - 1) * track) * k
+    if width > max_w:
+        k *= max_w / width
+        width = max_w
+    x0 = cx - width / 2
+    parts = []
+    for i, ch in enumerate(text):
+        d = f["glyphs"].get(ch)
+        if d:
+            x = x0 + i * (f["advance"] + track) * k
+            parts.append(f'<path d="{d}" transform="translate({x:.2f},{baseline:g}) scale({k:.5f},{-k:.5f})"/>')
+    return f'<g fill="{col}">' + "".join(parts) + "</g>"
+
+
+# Codes for file types whose subtype is not a good code by itself.
+CODES = {
+    "x-python": "PY", "x-python3": "PY", "javascript": "JS", "x-javascript": "JS", "typescript": "TS",
+    "x-csrc": "C", "x-chdr": "H", "x-c++src": "CPP", "x-c++hdr": "HPP", "x-csharp": "CS", "x-java": "JAVA",
+    "x-shellscript": "SH", "x-rust": "RS", "x-go": "GO", "x-ruby": "RB", "x-perl": "PL", "x-php": "PHP",
+    "x-lua": "LUA", "x-kotlin": "KT", "x-swift": "SWFT", "x-qml": "QML", "x-cmake": "CMK", "x-makefile": "MAKE",
+    "x-patch": "DIFF", "x-diff": "DIFF", "markdown": "MD", "x-markdown": "MD", "plain": "TXT", "html": "HTML",
+    "css": "CSS", "xml": "XML", "json": "JSON", "x-yaml": "YAML", "yaml": "YAML", "x-toml": "TOML", "csv": "CSV",
+    "x-tex": "TEX", "x-sql": "SQL", "x-log": "LOG", "x-desktop": "DESK", "rtf": "RTF",
+    "msword": "DOC", "vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
+    "vnd.ms-excel": "XLS", "vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
+    "vnd.ms-powerpoint": "PPT", "vnd.openxmlformats-officedocument.presentationml.presentation": "PPTX",
+    "vnd.oasis.opendocument.text": "ODT", "vnd.oasis.opendocument.spreadsheet": "ODS",
+    "vnd.oasis.opendocument.presentation": "ODP", "vnd.oasis.opendocument.graphics": "ODG",
+    "x-7z-compressed": "7Z", "x-rar": "RAR", "vnd.rar": "RAR", "x-tar": "TAR", "x-compressed-tar": "TGZ",
+    "gzip": "GZ", "x-gzip": "GZ", "x-bzip": "BZ2", "x-xz": "XZ", "x-xz-compressed-tar": "TXZ", "zstd": "ZST",
+    "x-zstd-compressed-tar": "TZST", "x-iso9660-image": "ISO", "x-cd-image": "ISO", "x-raw-disk-image": "IMG",
+    "x-executable": "EXE", "x-ms-dos-executable": "EXE", "x-msdownload": "EXE", "x-msi": "MSI",
+    "x-sharedlib": "SO", "x-object": "O", "x-appimage": "APP", "vnd.flatpak.ref": "FLAT", "x-deb": "DEB",
+    "x-rpm": "RPM", "vnd.android.package-archive": "APK", "x-bittorrent": "TOR", "epub+zip": "EPUB",
+    "postscript": "PS", "x-matroska": "MKV", "x-msvideo": "AVI", "quicktime": "MOV", "x-flac": "FLAC",
+    "mpeg": "MPG", "x-wav": "WAV", "vnd.wave": "WAV", "x-vorbis+ogg": "OGG", "ogg": "OGG", "svg+xml": "SVG",
+    "audio-mpeg": "MP3", "video-mpeg": "MPG", "audio-mp4": "M4A", "audio-x-m4a": "M4A",
+    "vnd.adobe.photoshop": "PSD", "x-xcf": "XCF", "x-krita": "KRA", "x-blender": "BLND", "x-font-ttf": "TTF",
+    "x-font-otf": "OTF", "pgp-keys": "KEY", "pgp-signature": "SIG", "pgp-encrypted": "PGP", "x-x509-ca-cert": "CERT",
+    "pkcs12": "P12", "x-pem-file": "PEM", "calendar": "ICS", "vcard": "VCF", "x-vcard": "VCF", "rss+xml": "RSS",
+    "atom+xml": "ATOM", "x-sqlite3": "SQL", "vnd.sqlite3": "SQL", "x-trash": None, "x-zerosize": None,
+}
+_GENERIC = {"x-generic", "x-template", "generic", "x-script", "x-source", "x-plain", "unknown", "none",
+            "x-mswinurl", "octet-stream", "x-symbolic", "x-ms-shortcut"}
+
+
+def code_for(name):
+    """The code shown on a file type's icon, or None to show no code."""
+    base = re.sub(r"-(symbolic|rtl)$", "", name)
+    major, _, sub = base.partition("-")
+    if not sub or major in ("inode", "x"):
+        return None
+    if base in CODES:
+        return CODES[base]
+    if sub in CODES:
+        return CODES[sub]
+    if sub in _GENERIC or sub.endswith("-template"):
+        return None
+    word = re.sub(r"^(x-|vnd\.|ms-)+", "", sub)
+    word = re.split(r"[.+_-]", word)[-1] if len(word) > 5 else word
+    word = re.sub(r"[^a-z0-9]", "", word)
+    return word.upper()[:4] or None
 
 
 def battery(level, charging=False):
@@ -264,6 +345,13 @@ RULES = {
         (r"lock-screen|object-locked", "lock"), (r"camera", "camera"), (r"keyboard-layout", "keyboard"),
         (r"cloudstatus", "cloud"), (r"image-missing", "pictures"), (r"appointment|task-reminder|task-recurring", "calendar"),
         (r"kdeconnect", "phone"), (r"suspend-inhibited|suspend-uninhibited", "moon"),
+        # The rest of the panel's tray (2026-12-04: no stock icon left).
+        (r"device-notifier", "usb"), (r"klipper", "clipboard"), (r"redshift-status-on", "moon"),
+        (r"redshift-status-off", "sun"), (r"avatar-default", "user"), (r"temperature", "thermometer"),
+        (r"touchpad", "touchpad"), (r"^uninstall", "trash"), (r"^install", "install"), (r"kalarm", "bell-off"),
+        (r"apport", "bug"), (r"flameshot", "capture"), (r"transmission", "download"), (r"zeal", "book"),
+        (r"pidgin|quassel", "chat"), (r"dropbox", "cloud"), (r"fcitx-kbd", "keyboard"),
+        (r"fcitx-emoji|ime-emoji", "smile"),
     ],
 }
 
@@ -337,11 +425,18 @@ def icons(c):
         out["devices", name] = (bare(g, 3.4), bare(g))
     for name in names["mimetypes"]:
         g = glyph_for("mimetypes", name)
-        out["mimetypes", name] = (page(c, g), bare(g or "page"))
+        out["mimetypes", name] = (page(c, g, code=code_for(name)), bare(g or "page"))
     for name in names["status"]:
         g = glyph_for("status", name)
         if g is None:
-            continue                    # Breeze's own one-colour glyph stays
+            # No status rule: the action drawing of the same idea (2026-12-04,
+            # no stock icon left), else Breeze's own one-colour glyph.
+            import dossier_actions
+            ag, am = dossier_actions.glyph_for(name)
+            if ag and not re.match(r"battery-", name):
+                svg = dossier_actions.action_svg(ag, am)
+                out["status", name] = (svg, svg)
+            continue
         big = name.startswith(("dialog-", "data-", "state-", "security-"))
         mark = "magenta" if g == "error" else None
         out["status", name] = (icon_app(c, g, mark) if big else bare(g, 3.4), bare(g))
@@ -403,13 +498,10 @@ def brand_marks():
 
 
 def brand(c, mark):
-    """(tile, small): the mark in its colour on the tile; bare below 25 px."""
-    ground = _blend(c["bg-2"], c["text-1"], 0.08)
+    """(plate, small): the mark in its colour on the dossier plate; bare below 25 px."""
+    ground = tile_ground(c)
     col = readable(mark["hex"], ground, c["text-0"])
-    edge = _blend(c["line"], c["text-1"], 0.60)
-    tile = "M16,5 H59 V48 L48,59 H5 V16 Z"
     shape = f'<path d="{mark["path"]}" fill="{col}" transform="translate({{x}},{{y}}) scale({{k}})"/>'
-    big = _svg(64, 64, [f'<path d="{tile}" fill="{ground}"/>', _stroke(tile, edge, 2),
-                        shape.format(x=17, y=17, k=1.25)])
+    big = _svg(64, 64, plate(c) + [shape.format(x=17, y=17, k=1.25)])
     small = _svg(64, 64, [shape.format(x=5, y=5, k=54 / 24)])
     return big, small
