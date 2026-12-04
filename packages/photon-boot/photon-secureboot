@@ -5,6 +5,7 @@
 #   photon-secureboot status    firmware state, keys, what is signed
 #   photon-secureboot setup     create keys, enroll them (Microsoft's stay), protect and sign the boot loader
 #   photon-secureboot disable   stop protecting the boot loader configuration (keys stay enrolled)
+#   photon-secureboot reseal    after limine.conf changed: enroll its checksum again and re-sign
 #
 # How the chain holds together: the firmware checks Limine's signature; the
 # checksum of limine.conf is written into Limine before it is signed; and
@@ -101,6 +102,19 @@ Secure Boot off in the firmware: nothing on disk depends on it being on.
 T
 }
 
+# Anything that edits limine.conf outside limine-update (the boot menu theme,
+# the boot guard's default entry) calls this afterwards. Without it Limine
+# stops at "CHECKSUM MISMATCH FOR CONFIG FILE", with Secure Boot on or off.
+# Does nothing while the configuration is not protected.
+reseal() {
+  [[ $EUID -eq 0 ]] || die "run as root (sudo photon-secureboot reseal)"
+  protecting || return 0
+  command -v limine-enroll-config >/dev/null || die "limine-enroll-config is not installed; limine.conf no longer matches the boot loader"
+  limine-enroll-config >/dev/null || die "could not enroll the changed limine.conf into the boot loader; run 'sudo photon-secureboot reseal' before restarting"
+  /usr/lib/photon/photon-secureboot-fallback || die "could not update the fallback loader"
+  signed "$(limine_efi)" || die "the boot loader is not signed after re-enrolling; run 'sudo photon-secureboot reseal' before restarting"
+}
+
 disable() {
   [[ $EUID -eq 0 ]] || die "run as root (sudo photon-secureboot disable)"
   rm -f "$dropin" "$hooks/post.d/95-photon-secureboot-fallback"
@@ -115,6 +129,7 @@ case ${1:-status} in
   status) status ;;
   setup) setup ;;
   disable) disable ;;
-  -h|--help|help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+  reseal) reseal ;;
+  -h|--help|help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$1' (try --help)" ;;
 esac

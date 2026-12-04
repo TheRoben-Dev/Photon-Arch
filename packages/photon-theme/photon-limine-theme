@@ -41,12 +41,20 @@ if [[ $look =~ ^[a-z0-9-]+$ && -r $src/looks/$look/limine.conf ]]; then
   [[ -r $src/looks/$look/boot-wallpaper.png ]] && picture=$src/looks/$look/boot-wallpaper.png
 fi
 
+# The wallpaper goes on the ESP first, so the menu can carry its checksum:
+# with Secure Boot on, Limine skips any file without one.
+wallpaper_hash=
+if [[ ! -e $optout && -r $picture ]]; then
+  install -Dm644 "$picture" "$(dirname "$conf")/photon/boot-wallpaper.png"
+  wallpaper_hash=$(b2sum "$(dirname "$conf")/photon/boot-wallpaper.png" | cut -d' ' -f1)
+fi
+
 tmp=$(mktemp "$conf.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 {
   if [[ ! -e $optout && -r $theme ]]; then
     printf '%s\n' "$begin"
-    cat "$theme"
+    sed "s|^\(wallpaper: boot():/photon/boot-wallpaper\.png\)\(#[0-9a-f]*\)\{0,1\}\$|\1${wallpaper_hash:+#$wallpaper_hash}|" "$theme"
     printf '%s\n\n' "$end"
   fi
   # The old block, and any global option the block sets, go; the rest stays.
@@ -63,9 +71,11 @@ trap 'rm -f "$tmp"' EXIT
   ' "$conf"
 } > "$tmp"
 
-if [[ ! -e $optout && -r $picture ]]; then
-  install -Dm644 "$picture" "$(dirname "$conf")/photon/boot-wallpaper.png"
-fi
 if ! cmp -s "$tmp" "$conf"; then
   cat "$tmp" > "$conf"      # keep the file itself: the ESP is FAT, no atomic rename needed
+  # With photon-secureboot set up, Limine holds the checksum of limine.conf
+  # and refuses a changed file until it is enrolled again.
+  if [[ -z ${PHOTON_LIMINE_CONF:-} ]] && command -v photon-secureboot >/dev/null; then
+    photon-secureboot reseal
+  fi
 fi

@@ -150,6 +150,35 @@ On a machine with a GTX 16xx / RTX 20xx or newer card:
 
 More is added at M8 (Game Mode, suspend).
 
+### Secure Boot on an installed system (D-19)
+
+The installed system boots Limine signed with the computer's own keys, not
+shim. With the factory keys only (ASUS "OS Type: Windows UEFI mode", MSI
+"Secure Boot Mode: Standard"), an unsigned Limine stops at the firmware's
+"Secure Boot Violation". Until the setup below, use "Other OS" (ASUS) or
+Secure Boot off.
+
+1. In Photon: `sudo photon-secureboot status` shows "own keys: not created".
+2. Firmware: Boot > Secure Boot > Key Management > **Clear Secure Boot Keys**
+   (ASUS; on some boards OS Type must be "Windows UEFI mode" for Key
+   Management to show). This is Setup Mode. Save and start Photon; it boots,
+   since nothing is enforced without keys.
+3. `sudo photon-secureboot setup`. It ends with "setup mode: no" and Limine and
+   the fallback signed. Microsoft's keys are enrolled next to Photon's, so
+   Windows and the graphics card's firmware keep working.
+4. Restart into the firmware, set OS Type to "Windows UEFI mode", save. Photon
+   boots; `photon-secureboot status` says "secure boot: on".
+5. Change the Look with the boot menu included (Control Center > Looks), and
+   restart: the menu shows the new Look and its wallpaper, no "CHECKSUM
+   MISMATCH". `dkms status` and `nvidia-smi` still work (Arch does not enforce
+   module signatures or kernel lockdown, so the unsigned DKMS modules load).
+6. Windows, if installed, still boots. BitLocker may ask once for its recovery
+   key, because the Secure Boot keys are part of what the TPM measures: have it
+   at hand before step 2.
+
+To go back: firmware > Key Management > **Install default Secure Boot keys**,
+then Other OS or Secure Boot off.
+
 ### AirPlay (M6)
 
 Needs an iPhone, iPad or Mac on the same network, and for the last item an AirPlay speaker (HomePod, Apple TV, AirPort Express or a receiver).

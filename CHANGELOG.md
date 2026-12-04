@@ -4,6 +4,12 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Secure Boot fixes (2026-12-03)
+
+- With `photon-secureboot setup` done, changing the boot menu's Look or a boot-guard rollback would have left Limine refusing to start ("CHECKSUM MISMATCH FOR CONFIG FILE"). Both now re-enroll and re-sign through the new `photon-secureboot reseal`.
+- The boot menu wallpaper carries its checksum, so it still shows with Secure Boot on.
+- `docs/testing.md`: firmware steps for Secure Boot on real hardware (Setup Mode, setup, Windows UEFI mode).
+
 ### Claude Code (2026-12-03)
 
 - Optional package `photon-claude-code` (D-47, Roben): `sudo pacman -S photon-claude-code`, then `claude`. The first run installs Claude Code with Anthropic's own installer into your `~/.local` and it keeps itself up to date from there. Photon does not ship Claude Code's binary, because its license does not allow it. `claude --photon-reinstall` runs the installer again.

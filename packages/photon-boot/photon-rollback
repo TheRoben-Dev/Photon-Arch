@@ -79,6 +79,14 @@ changes() { # changes <pre> <post>
 }
 
 # ---- Limine ----------------------------------------------------------------
+# With photon-secureboot set up, Limine holds the checksum of limine.conf and
+# stops at "CHECKSUM MISMATCH" on any edit that is not enrolled again.
+reseal_limine() {
+  [[ -z ${PHOTON_ROLLBACK_LIMINE_CONF:-} ]] || return 0   # unit tests: a fake menu
+  command -v photon-secureboot >/dev/null || return 0
+  photon-secureboot reseal
+}
+
 # Point default_entry at the first entry that boots snapshot <n>: open the
 # directories above it (Limine counts only visible entries) and number the
 # entries the way the menu shows them. The old default_entry line is kept on
@@ -117,6 +125,7 @@ point_limine_at() { # point_limine_at <snapshot>
         if (text[i] ~ /^default_entry:/) print "default_entry: " idx; else print text[i]
     }' "$conf" > "$conf.photon-new"
   cat "$conf.photon-new" > "$conf"; rm -f "$conf.photon-new"
+  reseal_limine
   # With remember_last_entry, Limine prefers the entry it booted last.
   rm -f "$efivars"/LimineLastBootedEntry-* 2>/dev/null || true
   echo "$n" > "$espstate/snapshot"
@@ -129,6 +138,7 @@ restore_limine_default() {
   if [[ -f $conf ]]; then
     if [[ $old == none ]]; then sed -i '/^default_entry:/d' "$conf"
     else sed -i "s/^default_entry:.*/$old/" "$conf"; fi
+    reseal_limine
   fi
   rm -f "$espstate/default-entry" "$espstate/snapshot"
 }
