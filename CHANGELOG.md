@@ -9,6 +9,12 @@ All notable changes to this project. Newest first.
 - Four desktop widgets in the dossier style (Add Widgets, search "Photon"): **Photon Clock** (serif figures with a 60-tick second ruler, or a line-circle dial; optional second time zone), **Photon Telemetry** (processor, graphics, memory, network as dot meters with leader lines, storage, a load trace; the discrete GPU is picked automatically), **Photon Now Playing** (the cover through a 1-bit dither, the track as a signal line you can click to seek, player buttons) and **Photon System Status** (updates, network, Tailscale, SSH, power; a click opens that Control Center page, never a password prompt).
 - They follow the active Look live, scale as one print when resized, and each has a plate setting: lines only, veil or solid.
 
+### The last stock icons, pointers and sounds, in the dossier style (2026-12-04)
+
+- Icons (D-50): applications, settings and dialogs on dossier plates (square, one chamfer, registration cross); file icons show their type's code ("PDF", "PY"); flat folders. Menu, toolbar and tray icons, the busy spinner and emoji are Photon's own now (4,023 of Breeze's 4,354 action names; the rest belong to apps Photon doesn't ship).
+- Pointers: every shape is drawn for Photon; busy and progress are an animated ring of ticks.
+- Sounds: the ~30 names that still came from the freedesktop theme (new mail, window attention, camera shutter, network, speaker test...) are synthesised in Photon's style. New optional sound theme `Photon Dossier` (print head, stamp, paper feed) in System Settings, Notifications.
+
 ### Claude desktop app (2026-12-03)
 
 - New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.

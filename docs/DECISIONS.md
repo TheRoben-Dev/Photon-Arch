@@ -846,3 +846,17 @@ is the apps thread's part.
 - Removing the package removes `/opt/claude-desktop`.
 
 **Known gaps (Anthropic's beta):** no Computer Use or dictation on Linux; Quick Entry on Wayland needs the GlobalShortcuts portal (Plasma 6's portal has one). Anthropic doesn't support Arch, so a release may need a fix on Photon's side; the CI install test starts the app in Plasma Wayland on every build to catch that (reported, not enforced, because it downloads from Anthropic).
+
+### D-50 · No stock icon, pointer or sound left; the dossier pass
+
+**Asked (Roben, 2026-12-04):** "the last stock icons & sounds ... redesign them to fit Dossier". Standing rule from 2026-12-01: everything must look and sound custom; outside apps keep their own mark and colour (2026-12-02).
+
+**What was still stock.** Breeze's 4,354 action icons (menus, toolbars, buttons), the busy spinner, 34 emoji, about 100 tray icons with no Photon rule (clipboard, disks, Night Light, avatars, temperatures...), 24 pointer shapes (busy, forbidden, grab, help, copy, link...), and about 30 sounds that came from the freedesktop theme (new mail, window attention, camera shutter, network up and down, the speaker test).
+
+**Decided (by Claude, shown to Roben before merging).**
+- **Dossier plates.** Application, settings and dialog icons sit on a square plate with one chamfer (bottom right), flat ink, a 1.5 unit rule and a registration cross on the top left corner, as in the dossier language sheet. The red mark is a line along the chamfer, on Photon's own apps only. Outside apps get the same plate under their own mark.
+- **Files show a code, not a picture of one** (dossier rule "codes instead"): the sheet carries the kind's glyph and its code in JetBrains Mono caps ("PDF", "PY", "MP3"), drawn as outlines so no font has to be present.
+- **Folders** lose their gradient (flat ink plates); the four finishes stay.
+- **Action icons** (`dossier_actions.py`): line glyphs in the colour scheme's text colour, chosen by what a name says, with a corner mark for add, remove, edit, find and the like. 4,023 of 4,354 names are drawn; the other 331 are asked for only by applications Photon doesn't ship (Gnumeric, LabPlot, Umbrello, KStars, Amarok...), and a wrong picture is worse than Breeze's right one there.
+- **Pointers:** every shape, black with a paper edge; busy and progress are the dossier ring of ticks with one lit, animated.
+- **Sounds:** every name the freedesktop theme has is drawn in the approved style (tour 4). The alerts also exist redone as a record being kept, a second theme `Photon Dossier` (dot-matrix print head, rubber stamp, paper feed), which inherits the rest and the login signature from `Photon`. `Photon` stays the default until Roben picks.
