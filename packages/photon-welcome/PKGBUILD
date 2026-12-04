@@ -19,7 +19,8 @@ optdepends=('steam: the Steam step'
             'photon-peripherals: the Peripherals step'
             'photon-settings: photon-ssh, for the Remote access step'
             'photon-control-center: photon-update, for the update channel'
-            'photon-airplay: the new name for AirPlay')
+            'photon-airplay: the new name for AirPlay'
+            'photon-guide: the field guide on the last step')
 makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'qt6-declarative' 'kdbusaddons' 'gcc' 'make')
 source=('src.tar' 'photon-welcome-autostart.desktop' 'LICENSE')
 sha256sums=('SKIP' 'SKIP' 'SKIP')

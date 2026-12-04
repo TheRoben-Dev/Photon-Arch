@@ -9,6 +9,18 @@ All notable changes to this project. Newest first.
 - Four desktop widgets in the dossier style (Add Widgets, search "Photon"): **Photon Clock** (serif figures with a 60-tick second ruler, or a line-circle dial; optional second time zone), **Photon Telemetry** (processor, graphics, memory, network as dot meters with leader lines, storage, a load trace; the discrete GPU is picked automatically), **Photon Now Playing** (the cover through a 1-bit dither, the track as a signal line you can click to seek, player buttons) and **Photon System Status** (updates, network, Tailscale, SSH, power; a click opens that Control Center page, never a password prompt).
 - They follow the active Look live, scale as one print when resized, and each has a plate setting: lines only, veil or solid.
 
+### Field guide (2026-12-04)
+
+- New user guide, `docs/guide/` (Roben): eleven chapters on installing, updates and rollback with the boot guard, Control Center, login and the wallet, Secure Boot, Looks and the desktop widgets, home network, SSH and Tailscale, AirPlay and Apple devices, Game Mode and power, Claude, and troubleshooting. Plain Markdown that GitHub shows as is.
+- New package `photon-guide`, in the menu as **Guide**: the same chapters as a dossier sheet that follows the active Look. Chapters on a rail like Control Center's, search over every section, the sections down the right edge, Copy on every terminal block (without the comments), "Open in Control Center" on chapters that have a page, and a plate for the next chapter. `photon-guide 05`, `photon-guide secure-boot` or `photon-guide kcm_photon_looks` opens on a chapter. Welcome's last step links to it. Installed with the desktop (photon-desktop).
+
+### Photon apps, built in deeper (2026-12-04)
+
+- Control Center's Photon apps page is redesigned in the dossier style: a roster of the six apps (version, running, one live line each), then the selected app's file with what it is doing now (Nightgrid hosts, alerts and tunnels; Savefile clipping and last clip; Scanline and Luma libraries) and every way it is built into Photon, with this user's switches. App icons keep their own logos.
+- New `photon-apps` command (`status --json`, per-user switches, Steam re-add, Nightgrid tunnels). No password prompts.
+- Video and music now open in Lightcone (it plays files and links it is handed since 0.12.1); Haruna is the fallback and one switch away. Disc images open in Ark, not Scanline.
+- KRunner: Nightgrid hosts show whether they are up; "tunnel NAME" starts or stops a saved tunnel.
+
 ### The last stock icons, pointers and sounds, in the dossier style (2026-12-04)
 
 - Icons (D-50): applications, settings and dialogs on dossier plates (square, one chamfer, registration cross); file icons show their type's code ("PDF", "PY"); flat folders. Menu, toolbar and tray icons, the busy spinner and emoji are Photon's own now (4,023 of Breeze's 4,354 action names; the rest belong to apps Photon doesn't ship).

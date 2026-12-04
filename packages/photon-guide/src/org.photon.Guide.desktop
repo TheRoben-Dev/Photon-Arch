@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Guide
+GenericName=Photon field guide
+Comment=How Photon works: updates, rollback, Looks, Secure Boot, Tailscale, Apple devices and fixes
+Exec=photon-guide
+Icon=help-contents
+Terminal=false
+Categories=Qt;KDE;System;Documentation;
+Keywords=help;manual;documentation;docs;guide;how to;troubleshooting;photon;
+StartupNotify=true

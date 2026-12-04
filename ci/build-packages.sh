@@ -47,7 +47,11 @@ for pkg in "${PACKAGES[@]}"; do
     echo "-- makedepends: ${mdeps[*]}"
     pacman -S --needed --noconfirm "${mdeps[@]}" >/dev/null || die "could not install makedepends for $pkg"
   fi
-  [[ $pkg == photon-kcms || $pkg == photon-control-center || $pkg == photon-welcome ]] && tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/src.tar" src
+  # photon-guide reads the user guide straight from docs/guide.
+  if [[ $pkg == photon-guide ]]; then
+    tar -C "$ROOT/docs" --sort=name --owner=0 --group=0 --mtime='2026-01-01' --exclude='guide/img' -cf "$work/$pkg/guide.tar" guide
+  fi
+  [[ $pkg == photon-kcms || $pkg == photon-control-center || $pkg == photon-welcome || $pkg == photon-guide ]] && tar -C "$work/$pkg" --sort=name --owner=0 --group=0 --mtime='2026-01-01' -cf "$work/$pkg/src.tar" src
   if [[ $pkg == photon-migrate ]]; then
     if [[ ${PHOTON_CI_TEST_MIGRATION:-0} == 1 ]]; then
       cat > "$work/$pkg/migrations/system/9999-ci-test.sh" <<'M'

@@ -18,12 +18,16 @@ source=('photon-krunner' 'photon-krunner.desktop' 'org.photon.krunner.service'
         'photon-scanline.desktop' 'photon-luma.desktop' 'photon-servicemenu'
         'photon-app-updates' 'photon-app-updates.hook' 'photon-app-updates.path' 'photon-app-updates.service'
         'photon-steam-shortcuts' 'photon-steam-shortcuts.service' 'LICENSE'
-        'photon-nightgrid-autostart.desktop')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+        'photon-nightgrid-autostart.desktop' 'photon-apps')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   local lib="$pkgdir/usr/lib/photon" units="$pkgdir/usr/lib/systemd/user"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+  # photon-apps: the apps' live state and this user's integration switches,
+  # for Control Center's Photon apps page and panel widgets
+  install -Dm755 photon-apps "$pkgdir/usr/bin/photon-apps"
 
   # KRunner: D-Bus runner, started on the first query
   install -Dm755 photon-krunner "$lib/photon-krunner"

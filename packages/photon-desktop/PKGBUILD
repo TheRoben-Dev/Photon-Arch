@@ -40,6 +40,8 @@ depends=(
   'photon-integrations'
   # Photon's own system apps and System Settings pages (D-21)
   'photon-kcms' 'photon-control-center' 'photon-welcome'
+  # The user guide, in the menu as Guide (docs/guide)
+  'photon-guide'
   # Search by meaning in the launcher and KRunner, on this computer (D-43)
   'photon-search'
   # Screenshots: Screening (Roben's app, built into [photon]) instead of

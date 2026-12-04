@@ -1,0 +1,42 @@
+# Maintainer: Roben <https://github.com/TheRoben-Dev>
+#
+# Photon Guide: the user guide on every Photon computer, in the dossier style.
+# The chapters are docs/guide/*.md in the repository (the same files GitHub
+# shows); build-guide.py turns them into one JSON file, and a Qt Quick window
+# drawn with org.photon.ui reads it, so it follows the active Look.
+pkgname=photon-guide
+pkgver=${PHOTON_PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc='Photon Orchestrator: the user guide'
+arch=('x86_64')
+url='https://github.com/TheRoben-Dev/Photon-Arch'
+license=('GPL-3.0-or-later')
+depends=('qt6-base' 'qt6-declarative' 'kdbusaddons' 'photon-ui' 'gcc-libs' 'glibc')
+optdepends=('photon-control-center: the Open in Control Center buttons')
+makedepends=('cmake' 'extra-cmake-modules' 'qt6-tools' 'qt6-declarative' 'kdbusaddons' 'gcc' 'make' 'python')
+# makepkg takes sources by file name only: ci/build-packages.sh tars src/ and
+# the repository's docs/guide for it.
+source=('src.tar' 'guide.tar' 'build-guide.py' 'LICENSE')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+  python3 build-guide.py guide guide.json
+  cmake -B build -S src -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -Wno-dev
+  cmake --build build
+}
+
+check() {
+  # every chapter the README lists exists, and the viewer can read the file
+  local f
+  for f in $(grep -o '([0-9][0-9]-[a-z0-9-]*\.md)' guide/README.md | tr -d '()'); do
+    [[ -f guide/$f ]] || { echo "guide/README.md lists a missing chapter: $f"; return 1; }
+  done
+  PHOTON_GUIDE=guide.json QT_QPA_PLATFORM=offscreen build/bin/photon-guide --list >/dev/null
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 guide.json "$pkgdir/usr/share/photon/guide/guide.json"
+  install -Dm644 -t "$pkgdir/usr/share/doc/photon/guide" guide/*.md
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
