@@ -23,6 +23,15 @@ Step {
             }
         }
         P.SettingRow {
+            label: qsTr("Field guide")
+            hint: qsTr("How Photon works, from updates and rollback to Secure Boot, Tailscale and Apple devices. Also in the menu as Guide.")
+            P.PhotonButton {
+                visible: runner.have("photon-guide")
+                text: qsTr("Read")
+                onClicked: runner.start(["photon-guide"])
+            }
+        }
+        P.SettingRow {
             label: qsTr("Game Mode")
             hint: qsTr("Steam's full-screen mode, like a console. Start it from the menu or from Control Center. Ctrl+Alt+Backspace brings you back.")
         }

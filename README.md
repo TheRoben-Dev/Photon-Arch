@@ -160,6 +160,8 @@ ci/                   build, sign, publish, update-tracking and VM test scripts
 .github/workflows/    build and verify, app updates, promote, verify published
 ```
 
+**Using Photon:** the [field guide](docs/guide/README.md) covers install, updates and rollback, Looks, Secure Boot, Tailscale, Apple devices and troubleshooting. It is also on every Photon computer as **Guide** in the launcher.
+
 Start with [docs/PLAN.md](docs/PLAN.md) for milestones, [docs/DECISIONS.md](docs/DECISIONS.md) for every decision and why, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together, and [docs/testing.md](docs/testing.md) for building and testing locally.
 
 ### Ground rules

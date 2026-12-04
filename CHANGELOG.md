@@ -4,6 +4,11 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Field guide (2026-12-04)
+
+- New user guide, `docs/guide/` (Roben): eleven chapters on installing, updates and rollback with the boot guard, Control Center, login and the wallet, Secure Boot, Looks and the desktop widgets, home network, SSH and Tailscale, AirPlay and Apple devices, Game Mode and power, Claude, and troubleshooting. Plain Markdown that GitHub shows as is.
+- New package `photon-guide`, in the menu as **Guide**: the same chapters as a dossier sheet that follows the active Look. Chapters on a rail like Control Center's, search over every section, the sections down the right edge, Copy on every terminal block (without the comments), "Open in Control Center" on chapters that have a page, and a plate for the next chapter. `photon-guide 05`, `photon-guide secure-boot` or `photon-guide kcm_photon_looks` opens on a chapter. Welcome's last step links to it. Installed with the desktop (photon-desktop).
+
 ### Photon apps, built in deeper (2026-12-04)
 
 - Control Center's Photon apps page is redesigned in the dossier style: a roster of the six apps (version, running, one live line each), then the selected app's file with what it is doing now (Nightgrid hosts, alerts and tunnels; Savefile clipping and last clip; Scanline and Luma libraries) and every way it is built into Photon, with this user's switches. App icons keep their own logos.
