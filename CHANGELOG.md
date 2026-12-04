@@ -4,6 +4,11 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Field guide (2026-12-04)
+
+- New user guide, `docs/guide/` (Roben): eleven chapters on installing, updates and rollback with the boot guard, Control Center, login and the wallet, Secure Boot, Looks and the desktop widgets, home network, SSH and Tailscale, AirPlay and Apple devices, Game Mode and power, Claude, and troubleshooting. Plain Markdown that GitHub shows as is.
+- New package `photon-guide`, in the menu as **Guide**: the same chapters as a dossier sheet that follows the active Look. Chapters on a rail like Control Center's, search over every section, the sections down the right edge, Copy on every terminal block (without the comments), "Open in Control Center" on chapters that have a page, and a plate for the next chapter. `photon-guide 05`, `photon-guide secure-boot` or `photon-guide kcm_photon_looks` opens on a chapter. Welcome's last step links to it. Installed with the desktop (photon-desktop).
+
 ### Claude desktop app (2026-12-03)
 
 - New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.
