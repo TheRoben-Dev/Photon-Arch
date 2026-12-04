@@ -173,3 +173,29 @@ Not verified yet: that each app starts on the installed system (needs a look at 
 - Confirm the Arch package names for libVLC and `protontricks`.
 - Confirm Savefile's release asset names on `Cnema-releases`.
 - Write `docs/upstream-requests/<app>.md` in full once Roben agrees with the requests summarized in [`upstream-requests/README.md`](upstream-requests/README.md).
+
+## photon-apps (2026-12-04)
+
+`photon-apps` (in `photon-integrations`) is the one desktop-facing surface over Roben's apps. Control Center's Photon apps page reads it, and panel widgets and scripts may too. It runs as the user, never asks for a password, and never starts an app.
+
+| Command | What it does |
+|---|---|
+| `photon-apps status [--json]` | Every app: version, running, live state, this user's switches |
+| `photon-apps set nightgrid.autostart on\|off` | Nightgrid in the tray from login. Writes the same `~/.config/autostart/dev.nightgrid.Nightgrid.desktop` override that Nightgrid's own "Start at login" switch writes |
+| `photon-apps set lightcone.player on\|off` | Video and music open in Lightcone (Photon's default) or in Haruna. Only the user's lines for those types in `~/.config/mimeapps.list` change |
+| `photon-apps steam-add lightcone\|luma\|scanline` | Adds the app to Steam again, the next time Steam is closed |
+| `photon-apps tunnel start\|stop <id>` | Starts or stops a saved Nightgrid tunnel (needs Nightgrid running) |
+
+`status --json` fields (version 1; new fields may be added, none renamed or removed without a new `version`):
+
+| Field | Meaning |
+|---|---|
+| `version`, `at` | Format version (1) and Unix time of the reading |
+| `apps[].id` | `nightgrid`, `lightcone`, `savefile`, `scanline`, `luma`, `screening` |
+| `apps[].name`, `package`, `desktop` | Display name, pacman package, desktop file id |
+| `apps[].installed`, `version`, `running` | From pacman and the user's processes |
+| `apps[].live` | The app's own state, or `null` when it gave none within 4 s. Nightgrid: `hosts` (`up`, `down`, `unknown`, `total`, `list[]` of `id`, `name`, `state`), `alerts` (`active`, `critical`, `latest[]`), `tunnels[]` (`id`, `label`, `running`). Savefile: its `savefile status --json` as is. Scanline: `games`, `systems` (count per system), `lastPlayed`. Luma: `games`, `moddable`, `stores` |
+| `apps[].settings` | Nightgrid `autostart`, Lightcone `player` (booleans) |
+| `apps[].steam` | Lightcone, Luma, Scanline: `added`, `at` (when Photon added it to Steam) |
+
+Defaults that go with it (`/etc/xdg/mimeapps.list` in `photon-desktop`): video and music open in Lightcone, with Haruna as the fallback; disc images (`.iso`) open in Ark, never in Scanline (Roben, 2026-11-30). KRunner shows each Nightgrid host as up or down and starts or stops saved tunnels ("tunnel grafana").

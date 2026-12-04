@@ -4,6 +4,13 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Photon apps, built in deeper (2026-12-04)
+
+- Control Center's Photon apps page is redesigned in the dossier style: a roster of the six apps (version, running, one live line each), then the selected app's file with what it is doing now (Nightgrid hosts, alerts and tunnels; Savefile clipping and last clip; Scanline and Luma libraries) and every way it is built into Photon, with this user's switches. App icons keep their own logos.
+- New `photon-apps` command (`status --json`, per-user switches, Steam re-add, Nightgrid tunnels). No password prompts.
+- Video and music now open in Lightcone (it plays files and links it is handed since 0.12.1); Haruna is the fallback and one switch away. Disc images open in Ark, not Scanline.
+- KRunner: Nightgrid hosts show whether they are up; "tunnel NAME" starts or stops a saved tunnel.
+
 ### The last stock icons, pointers and sounds, in the dossier style (2026-12-04)
 
 - Icons (D-50): applications, settings and dialogs on dossier plates (square, one chamfer, registration cross); file icons show their type's code ("PDF", "PY"); flat folders. Menu, toolbar and tray icons, the busy spinner and emoji are Photon's own now (4,023 of Breeze's 4,354 action names; the rest belong to apps Photon doesn't ship).

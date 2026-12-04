@@ -7,6 +7,7 @@ command line, cached and refreshed in a background thread so a query never
 waits on an app:
 
   nightgrid hosts --json  Nightgrid's saved hosts -> that host's terminal, or its files
+  nightgrid status --json  each host up or down, and saved tunnels -> start or stop one
   luma games --json   Luma Modman's detected games -> play (Steam), or that game's mods (luma open)
   scanline library    Scanline's library            -> play through Scanline
   fixed actions       open each app, Savefile clip controls
@@ -72,6 +73,30 @@ ACTIONS = [
 ]
 
 SAVEFILE_STATUS_SECS = 5
+NIGHTGRID_STATUS_SECS = 10
+
+
+def nightgrid_status():
+    """Nightgrid 1.28+: `nightgrid status --json` asks the running copy (every state is
+    "unknown" when none runs); it never starts the app."""
+    try:
+        r = run("nightgrid", "status", "--json", wait=True)
+        if r.returncode == 0:
+            st = json.loads(r.stdout or "{}")
+            return st if isinstance(st, dict) else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return {}
+
+
+def host_line(state, addr):
+    """The KRunner subtext for a host: its state first when Nightgrid knows it."""
+    where = f"Terminal on {addr} in Nightgrid"
+    if state == "up":
+        return f"Up. {where}"
+    if state == "down":
+        return f"Down. {where}"
+    return where
 
 
 def savefile_status():
@@ -170,6 +195,21 @@ class Cache:
         self.savefile = {}
         self.sf_stamp = 0.0
         self.sf_busy = False
+        self.ng_status = {}
+        self.ng_stamp = 0.0
+        self.ng_busy = False
+
+    def refresh_nightgrid(self):
+        with self.lock:
+            if self.ng_busy or time.monotonic() - self.ng_stamp < NIGHTGRID_STATUS_SECS or not have("nightgrid"):
+                return
+            self.ng_busy = True
+
+        def work():
+            st = nightgrid_status()
+            with self.lock:
+                self.ng_status, self.ng_stamp, self.ng_busy = st, time.monotonic(), False
+        threading.Thread(target=work, daemon=True).start()
 
     def refresh_savefile(self):
         with self.lock:
@@ -257,8 +297,10 @@ class Runner(dbus.service.Object):
             return []
         self.cache.refresh_if_old()
         self.cache.refresh_savefile()
+        self.cache.refresh_nightgrid()
         with self.cache.lock:
             sf = dict(self.cache.savefile)
+            ng = dict(self.cache.ng_status)
         out = []
         for mid, words, text, sub, icon, cmd in self.entries(sf):
             if not have(cmd[0]):
@@ -274,12 +316,25 @@ class Runner(dbus.service.Object):
             hosts = list(self.cache.nightgrid)
         # "ng proxmox" or "ssh proxmox" narrows to Nightgrid hosts
         hq = q.split(None, 1)[1] if q.split(None, 1)[0] in ("ng", "ssh") and " " in q else q
+        states = {str(h.get("id")): h.get("state") for h in ng.get("hosts") or [] if isinstance(h, dict)}
         for hid, name, addr in hosts:
             hit = score(hq, name) or (addr and score(hq, addr.lower()))
             if hit:
                 out.append((f"ng:{hid}", name, "nightgrid", hit[0], hit[1] * 0.95,
-                            {"subtext": f"Terminal on {addr or name} in Nightgrid",
+                            {"subtext": host_line(states.get(hid), addr or name),
                              "actions": dbus.Array(["ng-files"], signature="s")}))
+        # "tunnel grafana", or the tunnel's label: start or stop a saved Nightgrid tunnel
+        tq = q.split(None, 1)[1] if q.split(None, 1)[0] == "tunnel" and " " in q else q
+        for t in ng.get("tunnels") or []:
+            if not isinstance(t, dict) or t.get("id") is None:
+                continue
+            label = t.get("label") or f"Tunnel {t['id']}"
+            hit = score(tq, label) or (q in ("tunnel", "tunnels") and (POSSIBLE, 0.6)) or None
+            if hit:
+                on = bool(t.get("running"))
+                out.append((f"tunnel:{'stop' if on else 'start'}:{t['id']}",
+                            f"{'Stop' if on else 'Start'} tunnel {label}", "nightgrid", hit[0], hit[1] * 0.9,
+                            {"subtext": "Nightgrid tunnel, running" if on else "Nightgrid tunnel, stopped"}))
         for key, title, appid in luma:
             hit = score(q, title)
             if hit:
@@ -320,6 +375,12 @@ class Runner(dbus.service.Object):
                 run("steam", f"steam://rungameid/{appid}")
         elif kind == "scanline":
             run("scanline", "launch", rest)
+        elif kind == "tunnel":
+            verb, _, tid = rest.partition(":")
+            if verb in ("start", "stop") and tid.isdigit():
+                run("nightgrid", "tunnel", verb, tid)
+                with self.cache.lock:
+                    self.cache.ng_stamp = 0.0
         elif kind == "ng":
             view = "files" if action_id == "ng-files" else "terminal"
             run("nightgrid", f"nightgrid://host/{rest}/{view}")
