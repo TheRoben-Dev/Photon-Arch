@@ -1,0 +1,364 @@
+#!/usr/bin/python3
+"""photon-apps: Roben's apps as one desktop-facing surface.
+
+  photon-apps status [--json]          every app: installed version, running, live state,
+                                       and how it is built into Photon for this user
+  photon-apps set <setting> on|off     change one of this user's integration settings
+  photon-apps steam-add <app>          put the app in the Steam library again (next time
+                                       Steam is closed)
+  photon-apps tunnel start|stop <id>   start or stop a saved Nightgrid tunnel
+
+Settings (all per user, never root, never a password prompt):
+  nightgrid.autostart   Nightgrid in the tray from login (the same file Nightgrid's own
+                        "Start at login" switch writes)
+  lightcone.player      Lightcone opens video and music files (off: Haruna does)
+
+`status --json` is read by Control Center's Photon apps page and is meant for panel
+widgets and scripts too. Its fields are stable (docs/app-integration.md, "photon-apps").
+It never starts an app: live state comes from each app's own `--json` command, which
+asks the running copy or reads the app's store. Each app gets a few seconds; one that
+does not answer is reported with "live": null.
+"""
+import configparser
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HOME = os.path.expanduser("~")
+CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+STATE = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state")
+SYSCONF = os.environ.get("PHOTON_APPS_SYSCONF", "/etc/xdg")
+TIMEOUT = 4
+
+APPS = [
+    # id, name, package, desktop id, command, process names
+    ("nightgrid", "Nightgrid", "nightgrid-bin", "dev.nightgrid.Nightgrid", "nightgrid", ["nightgrid"]),
+    ("lightcone", "Lightcone", "lightcone-bin", "lightcone", "lightcone", ["Lightcone.x86_64"]),
+    ("savefile", "Savefile", "savefile-bin", "savefile", "savefile", ["Savefile", "Cnema", "savefile"]),
+    ("scanline", "Scanline", "scanline-bin", "scanline", "scanline", ["Scanline.x86_64", "EdenDeck.x86_64"]),
+    ("luma", "Luma Modman", "luma-modman-bin", "luma-modman", "luma", ["Luma.x86_64"]),
+    ("screening", "Screening", "screening", "screening", "screening", ["screening"]),
+]
+
+# Video and music types Lightcone plays (its own desktop entry lists the same).
+PLAYER_TYPES = [
+    "video/mp4", "video/x-m4v", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo",
+    "video/vnd.avi", "video/mpeg", "video/mp2t", "video/ogg", "video/x-ogm+ogg", "video/x-flv", "video/3gpp",
+    "video/x-ms-wmv", "audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "audio/x-vorbis+ogg",
+    "audio/opus", "audio/x-opus+ogg", "audio/x-wav", "audio/wav", "audio/mp4", "audio/aac", "audio/x-m4a",
+    "audio/x-matroska", "audio/x-aiff", "audio/x-ms-wma", "audio/webm",
+]
+LIGHTCONE = "lightcone.desktop"
+HARUNA = "org.kde.haruna.desktop"
+
+
+def have(cmd):
+    return shutil.which(cmd) is not None
+
+
+def call(*cmd, timeout=TIMEOUT):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return None, ""
+
+
+def call_json(*cmd):
+    code, out = call(*cmd)
+    if code != 0:
+        return None
+    try:
+        return json.loads(out or "null")
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------ versions, processes
+
+def versions():
+    code, out = call("pacman", "-Q", *[a[2] for a in APPS], timeout=10)
+    got = {}
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) == 2:
+            got[p[0]] = p[1].rsplit("-", 1)[0]
+    return got
+
+
+def running_names():
+    names = set()
+    uid = os.getuid()
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+    except OSError:
+        return names
+    for pid in pids:
+        try:
+            if os.stat(f"/proc/{pid}").st_uid != uid:
+                continue
+            with open(f"/proc/{pid}/comm") as f:
+                names.add(f.read().strip())
+        except OSError:
+            continue
+    return names
+
+
+# ------------------------------------------------------------------- live state
+
+def live_nightgrid():
+    st = call_json("nightgrid", "status", "--json")
+    if not isinstance(st, dict):
+        return None
+    hosts = [h for h in st.get("hosts") or [] if isinstance(h, dict)]
+    count = {"up": 0, "down": 0, "unknown": 0}
+    for h in hosts:
+        count[h.get("state") if h.get("state") in count else "unknown"] += 1
+    alerts = st.get("alerts") or {}
+    return {
+        "hosts": {**count, "total": len(hosts),
+                  "list": [{"id": h.get("id"), "name": h.get("name"), "state": h.get("state") or "unknown"}
+                           for h in hosts]},
+        "alerts": {"active": alerts.get("active") or 0, "critical": alerts.get("critical") or 0,
+                   "latest": alerts.get("latest") or []},
+        "tunnels": [{"id": t.get("id"), "label": t.get("label"), "running": bool(t.get("running"))}
+                    for t in st.get("tunnels") or [] if isinstance(t, dict)],
+    }
+
+
+def live_savefile():
+    st = call_json("savefile", "status", "--json")
+    return st if isinstance(st, dict) else None
+
+
+def live_scanline():
+    games = call_json("scanline", "library", "--json")
+    if not isinstance(games, list):
+        return None
+    systems = {}
+    for g in games:
+        if isinstance(g, dict):
+            s = g.get("system") or "other"
+            systems[s] = systems.get(s, 0) + 1
+    played = sorted((g for g in games if isinstance(g, dict) and g.get("lastPlayed")),
+                    key=lambda g: g["lastPlayed"], reverse=True)
+    return {"games": len(games), "systems": systems,
+            "lastPlayed": ({"id": played[0].get("id"), "title": played[0].get("title"),
+                            "at": played[0].get("lastPlayed")} if played else None)}
+
+
+def live_luma():
+    games = call_json("luma", "games", "--json")
+    if not isinstance(games, list):
+        return None
+    games = [g for g in games if isinstance(g, dict)]
+    stores = {}
+    for g in games:
+        stores[g.get("store") or "other"] = stores.get(g.get("store") or "other", 0) + 1
+    return {"games": len(games), "moddable": sum(1 for g in games if g.get("moddable")), "stores": stores}
+
+
+LIVE = {"nightgrid": live_nightgrid, "savefile": live_savefile, "scanline": live_scanline, "luma": live_luma}
+
+
+# ------------------------------------------------------------- user settings
+
+def autostart_paths():
+    name = "dev.nightgrid.Nightgrid.desktop"
+    return os.path.join(CONFIG, "autostart", name), os.path.join(SYSCONF, "autostart", name)
+
+
+def entry_off(path):
+    """Nightgrid's own rule: Hidden=true (or GNOME's switch) turns an entry off."""
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        cp.read(path)
+    except configparser.Error:
+        return False
+    d = cp["Desktop Entry"] if cp.has_section("Desktop Entry") else {}
+    return d.get("Hidden", "").lower() == "true" or d.get("X-GNOME-Autostart-enabled", "").lower() == "false"
+
+
+def nightgrid_autostart():
+    user, system = autostart_paths()
+    if os.path.exists(user):
+        return not entry_off(user)
+    return os.path.exists(system) and not entry_off(system)
+
+
+def set_nightgrid_autostart(on):
+    user, system = autostart_paths()
+    system_on = os.path.exists(system) and not entry_off(system)
+    if on and system_on:
+        if os.path.exists(user):
+            os.remove(user)
+    elif on:
+        write(user, "[Desktop Entry]\nType=Application\nName=Nightgrid\nExec=nightgrid --hidden\n"
+                    "Icon=dev.nightgrid.Nightgrid\nX-KDE-autostart-phase=2\n")
+    elif system_on:
+        write(user, "[Desktop Entry]\nType=Application\nName=Nightgrid\nHidden=true\n")
+    elif os.path.exists(user):
+        os.remove(user)
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".photon-tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def mime_files():
+    """Where defaults are read, most important first (the XDG order)."""
+    dirs = [CONFIG] + (os.environ.get("XDG_CONFIG_DIRS") or SYSCONF).split(":")
+    return [os.path.join(d, "mimeapps.list") for d in dirs]
+
+
+def read_defaults(path):
+    out = {}
+    try:
+        section = None
+        for line in open(path):
+            s = line.strip()
+            if s.startswith("["):
+                section = s
+            elif section == "[Default Applications]" and "=" in s and not s.startswith("#"):
+                k, v = s.split("=", 1)
+                out[k.strip()] = [x for x in v.strip().split(";") if x]
+    except OSError:
+        pass
+    return out
+
+
+def default_for(mime):
+    for path in mime_files():
+        d = read_defaults(path).get(mime)
+        if d:
+            return d[0]
+    return None
+
+
+def handled_by(types, desktop):
+    """True when most of these types open in `desktop` (a few the user changed by hand
+    don't flip the switch)."""
+    hits = sum(1 for t in types if default_for(t) == desktop)
+    return hits * 2 > len(types)
+
+
+def set_user_defaults(types, desktop):
+    """Write `desktop` as the user's default for these types, keeping every other line
+    of ~/.config/mimeapps.list. With desktop None, drop the user's lines for them."""
+    path = os.path.join(CONFIG, "mimeapps.list")
+    try:
+        lines = open(path).read().splitlines()
+    except OSError:
+        lines = []
+    out, section, seen = [], None, False
+    for line in lines:
+        s = line.strip()
+        if s.startswith("["):
+            if section == "[Default Applications]" and desktop:
+                out += [f"{t}={desktop};" for t in types]
+                seen = True
+            section = s
+        elif section == "[Default Applications]" and s.split("=", 1)[0].strip() in types:
+            continue
+        out.append(line)
+    if desktop and not seen:
+        if section != "[Default Applications]":
+            out += ["", "[Default Applications]"] if out else ["[Default Applications]"]
+        out += [f"{t}={desktop};" for t in types]
+    write(path, "\n".join(out).strip("\n") + "\n")
+
+
+def set_player(on):
+    # Clear the user's own lines first: the system default (Lightcone) applies again.
+    set_user_defaults(PLAYER_TYPES, None)
+    if on and not handled_by(PLAYER_TYPES, LIGHTCONE):
+        set_user_defaults(PLAYER_TYPES, LIGHTCONE)
+    if not on:
+        set_user_defaults(PLAYER_TYPES, HARUNA)
+
+
+def steam_state(app):
+    stamp = os.path.join(STATE, "photon", "steam-shortcuts", app)
+    try:
+        return {"added": True, "at": open(stamp).read().strip() or None}
+    except OSError:
+        return {"added": False, "at": None}
+
+
+SETTINGS = {
+    "nightgrid.autostart": (nightgrid_autostart, set_nightgrid_autostart),
+    "lightcone.player": (lambda: handled_by(PLAYER_TYPES, LIGHTCONE), set_player),
+}
+
+
+# ------------------------------------------------------------------- status
+
+def status():
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        vers = pool.submit(versions)
+        procs = pool.submit(running_names)
+        live = {k: pool.submit(f) for k, f in LIVE.items()
+                if have(dict((a[0], a[4]) for a in APPS)[k])}
+        vers, procs = vers.result(), procs.result()
+        live = {k: f.result() for k, f in live.items()}
+    apps = []
+    for aid, name, pkg, desktop, cmd, procnames in APPS:
+        v = vers.get(pkg)
+        a = {"id": aid, "name": name, "package": pkg, "desktop": desktop, "installed": v is not None,
+             "version": v, "running": any(p in procs for p in procnames), "live": live.get(aid)}
+        a["settings"] = {k.split(".", 1)[1]: get() for k, (get, _) in SETTINGS.items()
+                         if k.startswith(aid + ".")}
+        if aid in ("lightcone", "luma", "scanline"):
+            a["steam"] = steam_state(aid)
+        apps.append(a)
+    return {"version": 1, "at": int(time.time()), "apps": apps}
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    cmd = argv[0]
+    if cmd == "status":
+        st = status()
+        if "--json" in argv:
+            print(json.dumps(st, separators=(",", ":")))
+        else:
+            for a in st["apps"]:
+                if not a["installed"]:
+                    print(f"{a['name']:<12} not installed")
+                    continue
+                sets = " ".join(f"{k}={'on' if v else 'off'}" for k, v in a["settings"].items())
+                print(f"{a['name']:<12} {a['version']:<22} {'running' if a['running'] else 'idle':<8} {sets}")
+        return 0
+    if cmd == "set" and len(argv) == 3 and argv[1] in SETTINGS and argv[2] in ("on", "off"):
+        SETTINGS[argv[1]][1](argv[2] == "on")
+        print(f"{argv[1]}: {'on' if SETTINGS[argv[1]][0]() else 'off'}")
+        return 0
+    if cmd == "steam-add" and len(argv) == 2 and argv[1] in ("lightcone", "luma", "scanline"):
+        stamp = os.path.join(STATE, "photon", "steam-shortcuts", argv[1])
+        if os.path.exists(stamp):
+            os.remove(stamp)
+        subprocess.Popen(["systemctl", "--user", "start", "--no-block", "photon-steam-shortcuts.service"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(f"{argv[1]}: added to Steam the next time Steam is closed")
+        return 0
+    if cmd == "tunnel" and len(argv) == 3 and argv[1] in ("start", "stop") and argv[2].isdigit():
+        code, out = call("nightgrid", "tunnel", argv[1], argv[2], timeout=15)
+        sys.stdout.write(out)
+        return 1 if code is None else code
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

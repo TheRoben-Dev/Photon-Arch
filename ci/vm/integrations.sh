@@ -65,6 +65,31 @@ info "nightgrid hosts --json: $(cut -c1-160 <<<"$ng"); status: $(as_user timeout
 python3 -c 'import json,sys; assert isinstance(json.loads(sys.argv[1]), list)' "$ng" 2>/dev/null || fail "nightgrid hosts --json is not a JSON list"
 info "nightgrid in the tray: $(pgrep -u "$user" -x nightgrid >/dev/null && echo running || echo 'not running')"
 
+# 3a2. photon-apps (enforced): the status JSON parses and lists the six apps;
+# Lightcone plays video and music, disc images open in Ark, not Scanline; the
+# per-user switches round-trip without root and leave other defaults alone.
+apps=$(as_user timeout 40 photon-apps status --json 2>&1)
+info "photon-apps: $(cut -c1-300 <<<"$apps")"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["version"]==1 and len(d["apps"])==6' "$apps" \
+  || fail "photon-apps status --json is not the expected JSON"
+d=$(as_user xdg-mime query default video/x-matroska 2>/dev/null)
+[[ $d == lightcone.desktop ]] || fail "video/x-matroska opens in '$d', not Lightcone"
+d=$(as_user xdg-mime query default application/x-cd-image 2>/dev/null)
+[[ $d == org.kde.ark.desktop ]] || fail ".iso opens in '$d', not Ark"
+as_user photon-apps set lightcone.player off >/dev/null || fail "photon-apps set lightcone.player off failed"
+d=$(as_user xdg-mime query default video/mp4 2>/dev/null)
+[[ $d == org.kde.haruna.desktop ]] || fail "with the player switch off video/mp4 opens in '$d'"
+as_user photon-apps set lightcone.player on >/dev/null
+d=$(as_user xdg-mime query default video/mp4 2>/dev/null)
+[[ $d == lightcone.desktop ]] || fail "with the player switch on again video/mp4 opens in '$d'"
+[[ $(as_user xdg-mime query default x-scheme-handler/ssh 2>/dev/null) == dev.nightgrid.Nightgrid.desktop ]] \
+  || fail "the player switch changed the ssh:// handler"
+as_user photon-apps set nightgrid.autostart off >/dev/null
+grep -qx 'Hidden=true' "$home/.config/autostart/dev.nightgrid.Nightgrid.desktop" || fail "nightgrid.autostart off wrote no override"
+as_user photon-apps set nightgrid.autostart on >/dev/null
+[[ ! -e $home/.config/autostart/dev.nightgrid.Nightgrid.desktop ]] || fail "nightgrid.autostart on left the override"
+info "photon-apps: status JSON, player and autostart switches work"
+
 # 3b. Screening, the screenshot app (enforced: installed, packaged, answers on D-Bus)
 for f in /usr/bin/screening /usr/share/applications/io.github.theroben.Screening.desktop \
          /usr/share/kglobalaccel/io.github.theroben.Screening.desktop \
