@@ -41,7 +41,7 @@ APPS = [
     ("savefile", "Savefile", "savefile-bin", "savefile", "savefile", ["Savefile", "Cnema", "savefile"]),
     ("scanline", "Scanline", "scanline-bin", "scanline", "scanline", ["Scanline.x86_64", "EdenDeck.x86_64"]),
     ("luma", "Luma Modman", "luma-modman-bin", "luma-modman", "luma", ["Luma.x86_64"]),
-    ("screening", "Screening", "screening", "screening", "screening", ["screening"]),
+    ("screening", "Screening", "screening", "io.github.theroben.Screening", "screening", ["screening"]),
 ]
 
 # Video and music types Lightcone plays (its own desktop entry lists the same).

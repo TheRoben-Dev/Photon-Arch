@@ -4,6 +4,13 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Photon apps, built in deeper (2026-12-04)
+
+- Control Center's Photon apps page is redesigned in the dossier style: a roster of the six apps (version, running, one live line each), then the selected app's file with what it is doing now (Nightgrid hosts, alerts and tunnels; Savefile clipping and last clip; Scanline and Luma libraries) and every way it is built into Photon, with this user's switches. App icons keep their own logos.
+- New `photon-apps` command (`status --json`, per-user switches, Steam re-add, Nightgrid tunnels). No password prompts.
+- Video and music now open in Lightcone (it plays files and links it is handed since 0.12.1); Haruna is the fallback and one switch away. Disc images open in Ark, not Scanline.
+- KRunner: Nightgrid hosts show whether they are up; "tunnel NAME" starts or stops a saved tunnel.
+
 ### Claude desktop app (2026-12-03)
 
 - New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.
