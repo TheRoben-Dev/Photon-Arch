@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Photon Orchestrator"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Processor, graphics, memory, network and storage as a dossier readout",
+        "EnabledByDefault": true,
+        "Icon": "utilities-system-monitor",
+        "Id": "org.photon.widget.telemetry",
+        "License": "GPL-3.0-or-later",
+        "Name": "Photon Telemetry",
+        "Website": "https://github.com/TheRoben-Dev/Photon-Arch"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-FormFactors": [
+        "desktop"
+    ]
+}

@@ -1,0 +1,16 @@
+module org.photon.desk
+Plate 1.0 Plate.qml
+Label 1.0 Label.qml
+Figure 1.0 Figure.qml
+Serif 1.0 Serif.qml
+ClockFace 1.0 ClockFace.qml
+DialFace 1.0 DialFace.qml
+TelemetryFace 1.0 TelemetryFace.qml
+PlayerFace 1.0 PlayerFace.qml
+StatusFace 1.0 StatusFace.qml
+SecondTicks 1.0 SecondTicks.qml
+DialRing 1.0 DialRing.qml
+SeekLine 1.0 SeekLine.qml
+DeskButton 1.0 DeskButton.qml
+LookWatch 1.0 LookWatch.qml
+Words 1.0 Words.js

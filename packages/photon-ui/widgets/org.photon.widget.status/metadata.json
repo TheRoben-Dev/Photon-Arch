@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Photon Orchestrator"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Updates, network, Tailscale, remote access and power at a glance; a click opens Control Center",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system",
+        "Id": "org.photon.widget.status",
+        "License": "GPL-3.0-or-later",
+        "Name": "Photon System Status",
+        "Website": "https://github.com/TheRoben-Dev/Photon-Arch"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-FormFactors": [
+        "desktop"
+    ]
+}

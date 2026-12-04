@@ -44,4 +44,6 @@ Canvas {
         g.fillStyle = Tokens.signal
         g.fillRect(lx - 3, ly - 2.5, 5, 5)
     }
+    // a new Look (useLook) recolours the drawing
+    Connections { target: Tokens; function on_LookChanged() { root.requestPaint() } }
 }

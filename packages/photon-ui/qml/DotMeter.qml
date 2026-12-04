@@ -30,4 +30,6 @@ Canvas {
             }
         }
     }
+    // a new Look (useLook) recolours the drawing
+    Connections { target: Tokens; function on_LookChanged() { root.requestPaint() } }
 }

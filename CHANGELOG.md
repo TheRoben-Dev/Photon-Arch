@@ -4,6 +4,11 @@ All notable changes to this project. Newest first.
 
 ## Unreleased
 
+### Desktop widgets (2026-12-04)
+
+- Four desktop widgets in the dossier style (Add Widgets, search "Photon"): **Photon Clock** (serif figures with a 60-tick second ruler, or a line-circle dial; optional second time zone), **Photon Telemetry** (processor, graphics, memory, network as dot meters with leader lines, storage, a load trace; the discrete GPU is picked automatically), **Photon Now Playing** (the cover through a 1-bit dither, the track as a signal line you can click to seek, player buttons) and **Photon System Status** (updates, network, Tailscale, SSH, power; a click opens that Control Center page, never a password prompt).
+- They follow the active Look live, scale as one print when resized, and each has a plate setting: lines only, veil or solid.
+
 ### Claude desktop app (2026-12-03)
 
 - New optional package `photon-claude-desktop` (D-49): Anthropic's Claude desktop app (Chat, Cowork, Claude Code) on Photon. `sudo pacman -S photon-claude-desktop` adds Claude to the menu; the app itself downloads from Anthropic on this computer, checked against Anthropic's pinned signing key and signed index, into `/opt/claude-desktop`. A daily timer keeps it current (`photon-claude-desktop status|check|update`). Cowork's QEMU, OVMF and virtiofsd come from Arch, with the file names the app looks for. Anthropic's Linux app is a beta and Arch is not a distribution they support.

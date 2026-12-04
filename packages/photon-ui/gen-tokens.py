@@ -43,11 +43,18 @@ def col(name):
     return f'    readonly property color {n}: "{c[name]}"\n'
 
 # The active Look (Control Center > Looks, photon-look): a Look.qml the
-# switcher links into the user's data folder. Read once at start; apps pick
-# up a new Look when they restart. No link, or a broken one: the built-in
-# palette (the dossier).
-LOADER = """    readonly property QtObject _look: {
-        const c = Qt.createComponent(StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/photon/look/Look.qml")
+# switcher links into the user's data folder. Read at start; apps pick up a
+# new Look when they restart. A process that never restarts (plasmashell, for
+# the desktop widgets) calls useLook() with the Look's own file plus a time
+# stamp (org.photon.desk's LookWatch does), so QML's component cache never
+# hands back the old colours. No link, or a broken one: the built-in palette
+# (the dossier).
+LOADER = """    property string lookSource: StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/photon/look/Look.qml"
+    function useLook(url) { lookSource = url }
+    readonly property QtObject _look: {
+        if (!lookSource)
+            return null
+        const c = Qt.createComponent(lookSource)
         return c.status === Component.Ready ? c.createObject(null) : null
     }
 """
