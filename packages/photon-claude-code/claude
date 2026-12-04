@@ -1,0 +1,43 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Photon's launcher for Claude Code (D-47).
+#
+# Claude Code is Anthropic's, under "All rights reserved", so Photon does not
+# ship its binary. This launcher installs it the way Anthropic documents, with
+# their native installer, into the user's own ~/.local the first time `claude`
+# runs, and from then on just starts it. Claude Code updates itself in the
+# background from there, so nothing about it ever touches pacman (D-32).
+#
+#   claude ...                   start Claude Code (installs it on first use)
+#   claude --photon-reinstall    run Anthropic's installer again
+#
+# PHOTON_CLAUDE_CHANNEL=stable picks Anthropic's week-old channel at install.
+set -uo pipefail
+
+installer=${PHOTON_CLAUDE_INSTALLER:-https://claude.ai/install.sh}
+real=$HOME/.local/bin/claude
+self=$(readlink -f "${BASH_SOURCE[0]}")
+
+usable() { [[ -x $real ]] && [[ $(readlink -f "$real") != "$self" ]]; }
+
+install_claude() {
+  local tmp rc
+  tmp=$(mktemp) || return 1
+  echo "Photon: installing Claude Code with Anthropic's installer into ~/.local ..." >&2
+  if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 2 -o "$tmp" "$installer"; then
+    rm -f "$tmp"
+    echo "Photon: could not download $installer. Check the network and run 'claude' again." >&2
+    return 1
+  fi
+  bash "$tmp" ${PHOTON_CLAUDE_CHANNEL:+"$PHOTON_CLAUDE_CHANNEL"}; rc=$?
+  rm -f "$tmp"
+  return $rc
+}
+
+if [[ ${1:-} == --photon-reinstall ]]; then
+  shift; install_claude || exit 1
+elif ! usable; then
+  install_claude || exit 1
+fi
+usable || { echo "Photon: the installer finished, but $real is missing." >&2; exit 1; }
+exec "$real" "$@"

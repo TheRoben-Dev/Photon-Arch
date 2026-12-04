@@ -680,6 +680,41 @@ Not covered by the rule: Photon's own repository host (GitHub Pages) and Arch's 
 
 **Verified:** the install test (phase `curtain`) checks that the service runs and holds its delay lock, that the wake scene plays to its end, and takes a screenshot of the login scene stopped at 1.0 s.
 
+**On Roben's computer (2026-12-03):** the sleep scene did not show at all, and
+the wake scene was hidden behind the lock screen while its sound played.
+Cause: Plasma locks the screen as the computer goes to sleep (`LockOnResume`,
+on by default, also with automatic login), and from that moment KWin shows
+only the lock screen's windows (`WindowItem` visibility in KWin: lock screen,
+input method, or a window marked as a lock screen overlay). The VM test never
+locked, so it never saw this.
+
+- The scene's window is now opened by `photon-curtain-view` (photon-kcms,
+  `src/curtain/`, a few lines of C++ around the same `Curtain.qml`). Right
+  after each window is shown and before its first frame it sends KWin's
+  `kde_lockscreen_overlay_v1.allow(surface)`, which marks the window as one to
+  keep above the lock screen. The protocol is one request, so it is spoken
+  with libwayland directly; `org.photon.curtain.desktop` names it in
+  `X-KDE-Wayland-Interfaces` for KWin versions that ask for that. Without
+  photon-kcms, `photon-curtain` falls back to the `qml` tool and the old
+  behaviour.
+- The sleep scene waits (up to 2 s) until the lock screen is up, then closes
+  over it; started earlier, the lock screen would come up on top of it. The
+  wake scene opens over the lock screen. With locking switched off both play
+  over the desktop as before.
+- logind's `InhibitDelayMaxSec` is raised to 10 s
+  (`/usr/lib/systemd/logind.conf.d/50-photon-curtain.conf`): lock screen, first
+  frame and 1.8 s of scene do not always fit the default 5 s.
+- Install test: locks the session, plays the sleep scene, and leaves a
+  half-open wake scene up for the screenshot, which must show the lock screen
+  between the shutters. A real sleep and wake is still only tested on
+  hardware (S3 in the CI VM is not dependable enough to gate on).
+
+**Verified (2026-12-03, run 47202992168):** with the session locked in the
+install test, the sleep scene reports "above the lock screen: yes", the wake
+scene logs `PHOTON_CURTAIN_OVERLAY yes` (KWin 6.8 took the request), and the
+screenshot shows the lock screen between the half-open shutters. Both checks
+now fail the test instead of only reporting.
+
 ### D-41 · The wallet opens at a login without a password
 
 **Asked (Roben, 2026-12-02):** "id also like KDE's wallet login request to be possible to set to 'remember password', so it doesnt keep asking every time the PC boots. its annoying". He logs in automatically.
@@ -768,3 +803,29 @@ is the apps thread's part.
 **Not yet:** the desktop widgets from the mockup (clock, system readings, now playing: waiting for the theme thread's designs), "carry the Look into apps" (GTK, Flatpak, Zen) and a Red signal switch. The launcher follows the Look (its own change, 2026-12-03). The login screen, splash, power animations and Plymouth stay Dossier.
 
 **Not verified yet:** switching on real hardware. CI covers the files and the switcher (`ci/tests/look.sh`) and a switch in a running Plasma session (`ci/vm/theme.sh`, phase `looks`).
+
+### D-47 · Claude Code, installed per user
+
+**Asked (Roben, 2026-12-03):** Claude Code on Photon, packaged into Photon's repo so it fits D-32 and updates without manual bumps.
+
+**Checked.** Claude Code is proprietary: its license reads "© Anthropic PBC. All rights reserved", with use under Anthropic's Commercial Terms. Nothing there allows putting its binary on Photon's public GitHub Releases, so a repackaged `claude-code-bin` in [photon] is out. Anthropic does publish signed apt, dnf and apk repositories, but no pacman one, and D-32 rules out an outside repository anyway. The AUR packages download the binary on the user's machine at build time, which is not redistribution but would need a bump for every release.
+
+**Decided (by Claude).**
+- New package `photon-claude-code` puts `claude` on the PATH as a small launcher. The first time it runs, it installs Claude Code with Anthropic's own installer (`claude.ai/install.sh`, which checks the download's checksum) into that user's `~/.local`, then starts it. After that it only starts it.
+- **Updates:** Claude Code's own background updater keeps it current, per user, on Anthropic's `latest` channel (`PHOTON_CLAUDE_CHANNEL=stable claude --photon-reinstall` switches to the week-old one, or `autoUpdatesChannel` in `~/.claude/settings.json`). The package has no version to raise, so `ci/check-updates.sh` does not track it, and pacman never reaches Anthropic: an outage there cannot hold up an OS update.
+- **Optional,** not in `photon-desktop`: `sudo pacman -S photon-claude-code`. It `provides` and `conflicts` `claude-code` so an AUR copy cannot fight it over `/usr/bin/claude`.
+- No menu entry or icon: it is a terminal program.
+
+**Tradeoff:** Claude Code itself is not a pacman package, so `pacman -Syu` does not update it and removing the package leaves `~/.local/share/claude` behind (`rm -rf ~/.local/share/claude ~/.local/bin/claude` clears it). `claude --photon-reinstall` repairs a broken install.
+
+### D-48 · Lock keys: Photon's own indicator, never focused
+
+**Asked (Roben, 2026-12-03):** Caps Lock and Num Lock "pop up in the center and block additional typing until they go away (or are manually dismissed)".
+
+**Found.** The popup is OpenLogi's (`openlogi-bin`, the Logitech settings app), not Plasma's or Photon's. Its overlay opens the lock-key indicator as an ordinary centred window (`crates/openlogi-overlay/src/lock_key.rs`, app id `openlogi-lock-key-osd`); on Wayland `focus: false` cannot be honoured for a toplevel, so KWin focuses it and key presses land in it. OpenLogi uses layer shell only for its battery notices.
+
+**Decided.**
+- `photon-lockkeys` (photon-kcms, user unit `photon-lockkeys.service`): a 264×52 dossier strip at the bottom centre of the active screen, 24 px above the panel, for 1.5 s on each change. Layer shell overlay, no keyboard interactivity, no input region: it cannot take focus or a click. Lock state from KModifierKeyInfo (KWin's `org_kde_kwin_keystate`, granted in `org.photon.lockkeys.desktop`), so it covers every keyboard. Red only as the mark on the key when a lock turns on; colours from the active Look. Design approved by Roben (`theme-review/lock-keys/`). `photonrc [LockKeys] Indicator=false` turns it off.
+- OpenLogi's own popup is turned off once per user (`[app_settings] lock_key_notifications = false`, by `photon-lockkeys-openlogi`, recorded as `photonrc [LockKeys] OpenLogiQuieted`). A value the user already set is kept, and turning it back on in OpenLogi sticks.
+- Safety net: `/etc/xdg/kwinrulesrc` (photon-desktop) forces `openlogi-lock-key-osd` to never accept focus.
+- Upstream request: `docs/upstream-requests/openlogi.md`.

@@ -1,0 +1,66 @@
+#!/usr/bin/python3 -I
+"""Turn OpenLogi's own lock-key popup off, once (photon-lockkeys).
+
+OpenLogi draws "Caps Lock On" as an ordinary window in the middle of the
+screen; KWin focuses it, and key presses go into it until it closes. Photon
+shows lock keys itself, without focus, so OpenLogi's popup is switched off:
+[app_settings] lock_key_notifications = false in OpenLogi's config.toml.
+
+Runs once per user: photonrc [LockKeys] OpenLogiQuieted=true records it. A
+setting the user already chose (true or false) is left as it is. No config
+yet (OpenLogi never ran): nothing to do, try again next time.
+"""
+import os, subprocess, sys, tomllib
+
+home = os.path.expanduser("~")
+cfg_home = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+if not os.path.isabs(cfg_home):
+    cfg_home = os.path.join(home, ".config")
+path = os.path.join(cfg_home, "openlogi", "config.toml")
+
+
+def mark_done():
+    # photonrc is KConfig's; let KConfig write it.
+    subprocess.run(["kwriteconfig6", "--file", "photonrc", "--group", "LockKeys",
+                    "--key", "OpenLogiQuieted", "--type", "bool", "true"], check=False)
+
+
+try:
+    with open(path, "rb") as f:
+        raw = f.read()
+    config = tomllib.loads(raw.decode("utf-8"))
+except FileNotFoundError:
+    sys.exit(0)
+except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+    print(f"photon-lockkeys: OpenLogi's config could not be read, left alone: {e}", file=sys.stderr)
+    sys.exit(0)
+
+settings = config.get("app_settings")
+if isinstance(settings, dict) and "lock_key_notifications" in settings:
+    mark_done()
+    sys.exit(0)
+
+text = raw.decode("utf-8")
+lines = text.splitlines(keepends=True)
+for i, line in enumerate(lines):
+    if line.strip() == "[app_settings]":
+        lines.insert(i + 1, "lock_key_notifications = false\n")
+        new = "".join(lines)
+        break
+else:
+    new = text + ("" if text.endswith("\n") or not text else "\n") + "\n[app_settings]\nlock_key_notifications = false\n"
+
+try:
+    if tomllib.loads(new).get("app_settings", {}).get("lock_key_notifications") is not False:
+        raise ValueError("the setting did not land")
+except (tomllib.TOMLDecodeError, ValueError) as e:
+    print(f"photon-lockkeys: OpenLogi's config left alone: {e}", file=sys.stderr)
+    sys.exit(0)
+
+tmp = path + ".photon-tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write(new)
+os.chmod(tmp, os.stat(path).st_mode & 0o777)
+os.replace(tmp, path)
+mark_done()
+print("photon-lockkeys: turned OpenLogi's lock-key popup off (Photon shows lock keys itself)")

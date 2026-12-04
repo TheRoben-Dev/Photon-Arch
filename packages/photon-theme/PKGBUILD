@@ -10,6 +10,7 @@ arch=('any')
 url='https://github.com/TheRoben-Dev/Photon-Arch'
 license=('GPL-3.0-or-later' 'OFL-1.1' 'GPL-2.0-or-later')   # GPL-2.0-or-later: the launcher, which runs on Plasma's kicker module
 depends=('bash' 'coreutils' 'gawk' 'breeze' 'breeze-icons' 'hicolor-icon-theme' 'aurorae' 'kvantum' 'ttf-jetbrains-mono' 'noto-fonts' 'qt6-declarative' 'kirigami' 'libplasma' 'plasma-workspace' 'plymouth' 'ocean-sound-theme' 'kconfig' 'pipewire' 'layer-shell-qt' 'glib2' 'systemd' 'procps-ng' 'grep' 'plasma5support' 'kcoreaddons' 'python' 'dbus' 'polkit')
+optdepends=('photon-kcms: photon-curtain-view, which keeps the sleep and wake animations above the lock screen')
 makedepends=('python')
 source=('generate.py' 'nightgrid_svg.py' 'nightgrid_icons.py' 'breeze-names.txt' 'brand-icons.json' 'sounds.py' 'grid_wallpaper.py' 'curtain.py' 'kvantum_svg.py' 'tokens.json' 'looks.json' 'dossier.json' 'photon-limine-theme' 'photon-limine-theme.hook' 'photon-look' 'org.photon.theme.policy' 'photon-boot-splash' 'photon-login-sound' 'photon-curtain' 'photon-curtain.service' 'wordmark.bin'
         'Rajdhani-Regular.ttf' 'Rajdhani-Medium.ttf' 'Rajdhani-SemiBold.ttf' 'Rajdhani-Bold.ttf'
@@ -38,6 +39,11 @@ package() {
   # sleep and wake, and the power-off scene as the session ends.
   install -Dm755 photon-curtain "$pkgdir/usr/bin/photon-curtain"
   install -Dm644 photon-curtain.service "$pkgdir/usr/lib/systemd/user/photon-curtain.service"
+  # The sleep scene waits for the lock screen and then plays (about 4 s in
+  # all); logind lets a program hold sleep back for 5 s by default.
+  install -dm755 "$pkgdir/usr/lib/systemd/logind.conf.d"
+  printf '%s\n' '# Photon: room for the sleep animation (photon-curtain, D-40).' '[Login]' 'InhibitDelayMaxSec=10' \
+    > "$pkgdir/usr/lib/systemd/logind.conf.d/50-photon-curtain.conf"
   install -d "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants"
   ln -s ../photon-curtain.service "$pkgdir/usr/lib/systemd/user/plasma-workspace.target.wants/photon-curtain.service"
   install -Dm644 photon-limine-theme.hook "$pkgdir/usr/share/libalpm/hooks/photon-limine-theme.hook"

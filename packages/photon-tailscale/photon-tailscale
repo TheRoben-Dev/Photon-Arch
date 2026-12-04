@@ -92,7 +92,8 @@ cmd_status() {
         relay: (.Relay // ""), direct: ((.CurAddr // "") != ""),
         lastSeen: (.LastSeen // ""), keyExpiry: (.KeyExpiry // ""),
         user: ($u[(.UserID // 0) | tostring].LoginName // ""),
-        tags: (.Tags // []) };
+        tags: (.Tags // []),
+        routes: ((.PrimaryRoutes // []) | map(select(endswith("/0") | not))) };
     ($st.User // {}) as $u
     | ($p.AdvertiseRoutes // []) as $adv
     | { installed: $installed,

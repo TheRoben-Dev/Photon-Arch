@@ -1,0 +1,26 @@
+# Photon's window rules (photon-desktop). KWin reads these after the user's
+# own; a rule the user adds keeps these.
+#
+# OpenLogi's lock-key popup ("Caps Lock On") is an ordinary window, which KWin
+# would focus, so key presses went into it until it closed. Photon shows lock
+# keys itself (photon-lockkeys) and turns this popup off, but if it is turned
+# back on in OpenLogi it must still never take focus.
+[General]
+count=1
+rules=photon-openlogi-lock-key
+
+[photon-openlogi-lock-key]
+Description=Photon: OpenLogi lock-key popup never takes focus
+wmclass=openlogi-lock-key-osd
+wmclasscomplete=false
+wmclassmatch=1
+acceptfocus=false
+acceptfocusrule=2
+fsplevel=4
+fsplevelrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+skipswitcher=true
+skipswitcherrule=2
+skippager=true
+skippagerrule=2

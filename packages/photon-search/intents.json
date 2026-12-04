@@ -22,7 +22,9 @@
   "kcm_fonts": [
    "make text bigger",
    "text too small",
-   "change the font size"
+   "change the font size",
+   "change the font",
+   "letters too small to read"
   ],
   "kcm_colors": [
    "change colours",
@@ -220,7 +222,12 @@
   "org.kde.kate.desktop": [
    "write a note",
    "edit a text file",
-   "notepad"
+   "notepad",
+   "create a text file",
+   "write some text",
+   "type up some text",
+   "text editor",
+   "new text document"
   ],
   "org.kde.ark.desktop": [
    "open a zip file",
@@ -340,7 +347,9 @@
   "libreoffice-writer.desktop": [
    "write a document",
    "word processor",
-   "microsoft word"
+   "microsoft word",
+   "write a letter",
+   "create a document"
   ],
   "libreoffice-calc.desktop": [
    "make a spreadsheet",

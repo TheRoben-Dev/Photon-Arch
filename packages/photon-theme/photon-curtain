@@ -8,6 +8,12 @@
 #   photon-curtain daemon                      the session service: login at
 #                                              start, then sleep and wake
 #
+# Sleep and wake have the lock screen to deal with: Plasma locks as the
+# computer goes to sleep and KWin then shows nothing but the lock screen. The
+# scene's window is therefore opened by photon-curtain-view, which asks KWin
+# to keep it above the lock screen, and the sleep scene starts once the lock
+# screen is up, so the shutters close over it and open over it again on wake.
+#
 # The picture is one Qt Quick scene (/usr/share/photon/curtain/Curtain.qml)
 # that waits in its first state; this script starts the sound and tells the
 # scene to go in the same moment, so the two stay together.
@@ -27,8 +33,28 @@ pictures_on() {
   # Animations switched off for the whole desktop: no picture here either.
   [[ $(read_rc kdeglobals KDE AnimationDurationFactor 1) != 0 ]] || return 1
   [[ -r $scene_file && -n ${WAYLAND_DISPLAY:-} ]] || return 1
-  qml=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
-  [[ -x $qml ]]
+  # photon-curtain-view (photon-kcms) keeps the scene above the lock screen;
+  # the plain qml tool shows it too, but the lock screen hides it.
+  if [[ -x /usr/lib/photon/photon-curtain-view ]]; then
+    view=(/usr/lib/photon/photon-curtain-view)
+  else
+    qml=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
+    [[ -x $qml ]] || return 1
+    view=(env QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+          QML_XHR_ALLOW_FILE_READ=1 "$qml" "$scene_file" --)
+  fi
+}
+
+locked() { [[ $(busctl --user --timeout=2 call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive 2>/dev/null) == 'b true' ]]; }
+
+wait_for_lock() {
+  # Plasma locks the screen as the computer goes to sleep (unless that is
+  # switched off). Its lock screen would come up over a scene that is already
+  # playing, so the sleep scene waits for it and then closes over it.
+  local i
+  [[ $(read_rc kscreenlockerrc Daemon LockOnResume true) != false ]] || return 0
+  for i in $(seq 20); do locked && return 0; sleep 0.1; done
+  return 0
 }
 
 sound_file() { # sound_file <scene> -> path, or nothing when it should stay silent
@@ -62,12 +88,11 @@ play() { # play <scene>
   go=$run/photon-curtain.$$.go; out=$run/photon-curtain.$$.log
   rm -f "$go" "$out"
   if pictures_on; then
-    # Qt writes to the journal when it has no terminal; the marks are read from this file.
-    QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 \
-    QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell QML_XHR_ALLOW_FILE_READ=1 \
-      "$qml" "$scene_file" -- "scene=$scene" "go=$go" > "$out" 2>&1 &
+    [[ $scene == sleep ]] && wait_for_lock
+    "${view[@]}" "scene=$scene" "go=$go" > "$out" 2>&1 &
     pid=$!
-    for i in $(seq 250); do      # up to 5 s for the first frame
+    # Up to 5 s for the first frame; going to sleep has less time than that.
+    for i in $(seq $([[ $scene == sleep ]] && echo 125 || echo 250)); do
       grep -q PHOTON_CURTAIN_READY "$out" 2>/dev/null && { ready=1; break; }
       kill -0 "$pid" 2>/dev/null || break
       sleep 0.02
@@ -96,9 +121,15 @@ play() { # play <scene>
   else
     if [[ -n $pid ]]; then wait "$pid" 2>/dev/null; else [[ -n $file ]] && sleep "${length[$scene]}"; fi
   fi
-  [[ -n $pid ]] && grep -q PHOTON_CURTAIN_GO "$out" 2>/dev/null && log "played $scene"
+  [[ -n $pid ]] && grep -q PHOTON_CURTAIN_GO "$out" 2>/dev/null &&
+    log "played $scene (above the lock screen: $(grep -q 'PHOTON_CURTAIN_OVERLAY yes' "$out" 2>/dev/null && echo yes || echo no))"
   rm -f "$go" "$out"
   return 0
+}
+
+still() { # still <scene> <seconds>: one stopped frame, until killed (the install test's screenshot)
+  pictures_on || { log 'no picture'; return 1; }
+  exec "${view[@]}" "scene=$1" "freeze=$2"
 }
 
 daemon() {
@@ -133,6 +164,7 @@ case ${1:-} in
     # changes to Game Mode, which asks for this by leaving a note.
     if [[ -e $run/photon-curtain.skip ]]; then rm -f "$run/photon-curtain.skip"; else play shutdown; fi ;;
   daemon) daemon ;;
+  still) still "${2:-login}" "${3:-1.0}" ;;
   on|off)
     kwriteconfig6 --file "$rc" --group Animations --key Power "$([[ $1 == on ]] && echo true || echo false)"
     echo "Power animations are $1." ;;

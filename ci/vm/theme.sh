@@ -6,6 +6,7 @@
 #   launcher  opens the application launcher over the desktop
 #   gtk       opens a GTK window with the usual controls
 #   icons     opens the icon theme picker, where the folder finish is chosen
+#   lockkeys  presses Caps Lock and shows Photon's lock-key strip
 #   looks     switches to the Paper Look with photon-look, checks what changed,
 #             shows Control Center > Looks, and switches back
 # install-test.sh takes the screenshot when the phase reports done, so
@@ -282,8 +283,8 @@ if [[ $phase == looks ]]; then
 fi
 if [[ $phase == curtain ]]; then
   # The power animations (D-40): installed, the service runs and holds its
-  # place before sleep, one scene plays to its end without QML errors, and a
-  # stopped frame of the login scene is on the screenshot.
+  # place before sleep, one scene plays to its end without QML errors, and
+  # the scenes show above the lock screen (the screenshot).
   for f in /usr/share/photon/curtain/Curtain.qml /usr/share/photon/curtain/wordmark.png \
            /usr/share/sounds/Photon/stereo/suspend-start.wav /usr/share/sounds/Photon/stereo/suspend-resume.wav \
            /usr/share/sounds/Photon/stereo/system-shutdown.wav; do
@@ -298,14 +299,90 @@ if [[ $phase == curtain ]]; then
   [[ $held == yes ]] || { systemd-inhibit --list 2>&1 | dump; fail "the service does not hold its place before sleep"; }
   played=$(as_user timeout 25 photon-curtain wake 2>&1)
   grep -q 'played wake' <<< "$played" || { dump <<< "$played"; journalctl -b --no-pager -n 600 2>/dev/null | grep -iE 'qml|curtain' | tail -n 15 | cut -c1-300 | dump; fail "the wake scene did not play"; }
-  qmlbin=$(command -v qml6 || command -v qml || echo /usr/lib/qt6/bin/qml)
-  as_user env QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_TO_CONSOLE=1 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell "$qmlbin" /usr/share/photon/curtain/Curtain.qml -- scene=login freeze=1.0 > /run/photon-curtain-test.log 2>&1 &
-  sleep 6
-  grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log || { dump < /run/photon-curtain-test.log; fail "the stopped login scene did not start"; }
+  # The sleep and wake scenes have to show with the screen locked, which is
+  # how a real computer goes to sleep (Plasma locks first, and KWin then shows
+  # only the lock screen and windows it was asked to keep above it). Lock the
+  # session, play the sleep scene, and leave a half-open wake scene up for the
+  # screenshot: the lock screen must be visible between the shutters.
+  [[ -x /usr/lib/photon/photon-curtain-view ]] || fail "photon-curtain-view is missing (photon-kcms)"
+  [[ $(systemd-analyze cat-config systemd/logind.conf 2>/dev/null | grep -c '^InhibitDelayMaxSec=10') -ge 1 ]] || fail "logind does not give the sleep scene its 10 s"
+  is_locked() { [[ $(as_user timeout 5 busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver GetActive 2>/dev/null) == 'b true' ]]; }
+  loginctl lock-sessions
+  lockstate=no
+  for _ in $(seq 20); do is_locked && { lockstate=yes; break; }; sleep 0.5; done
+  if [[ $lockstate == yes ]]; then
+    sleep 2
+    played=$(as_user timeout 25 photon-curtain sleep 2>&1)
+    say "INFO curtain: locked; sleep scene: $(tr '\n' '|' <<< "$played" | cut -c1-200)"
+    grep -q 'played sleep (above the lock screen: yes)' <<< "$played" || fail "the sleep scene did not play above the lock screen"
+    pkill -u "$user" -f photon-curtain-view || true      # the black frame the sleep scene leaves up
+    sleep 1
+  else
+    say "INFO curtain: the session did not lock in this VM; the scene is shown without a lock screen"
+  fi
+  as_user photon-curtain still wake 0.33 > /run/photon-curtain-test.log 2>&1 &
+  sleep 5
+  if ! grep -q PHOTON_CURTAIN_GO /run/photon-curtain-test.log; then
+    dump < /run/photon-curtain-test.log
+    fail "the stopped wake scene did not start (locked=$lockstate)"
+  fi
+  if [[ $lockstate == yes ]] && ! grep -q 'PHOTON_CURTAIN_OVERLAY yes' /run/photon-curtain-test.log; then
+    dump < /run/photon-curtain-test.log
+    fail "KWin did not let the wake scene above the lock screen"
+  fi
   bad=$(grep -v 'PHOTON_CURTAIN_' /run/photon-curtain-test.log | grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign' || true)
-  [[ -z $bad ]] || { dump <<< "$bad"; fail "the login scene logged QML errors"; }
-  say "INFO curtain: wake played; stopped login scene up: $(grep -c PHOTON_CURTAIN_ /run/photon-curtain-test.log) marks; log: $(grep -v PHOTON_CURTAIN_ /run/photon-curtain-test.log | head -n 4 | tr '\n' '|' | cut -c1-300)"
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the scene logged QML errors"; }
+  say "INFO curtain: wake played; stopped wake scene up, locked=$lockstate, $(grep -m1 PHOTON_CURTAIN_OVERLAY /run/photon-curtain-test.log || echo 'no overlay mark'); log: $(grep -v PHOTON_CURTAIN_ /run/photon-curtain-test.log | head -n 4 | tr '\n' '|' | cut -c1-300)"
   say "SHOT"; sleep 9
-  pkill -u "$user" -f Curtain.qml || true
+  pkill -u "$user" -f photon-curtain-view || true
+  loginctl unlock-sessions || true
+fi
+if [[ $phase == lockkeys ]]; then
+  # Caps Lock and Num Lock (photon-lockkeys): the indicator runs, sees a real
+  # Caps Lock press (sent by install-test.sh through QEMU's monitor), turns
+  # OpenLogi's own popup off once, and the strip shows without taking focus
+  # (the screenshot).
+  for f in /usr/lib/photon/photon-lockkeys /usr/lib/photon/photon-lockkeys-openlogi \
+           /usr/share/photon/lockkeys/LockKeys.qml /usr/share/applications/org.photon.lockkeys.desktop \
+           /etc/xdg/kwinrulesrc; do
+    [[ -e $f ]] || fail "missing $f"
+  done
+  grep -q '^wmclass=openlogi-lock-key-osd$' /etc/xdg/kwinrulesrc || fail "the OpenLogi focus rule is missing"
+  active=no
+  for _ in $(seq 20); do as_user systemctl --user -q is-active photon-lockkeys.service && { active=yes; break; }; sleep 1; done
+  [[ $active == yes ]] || { as_user systemctl --user status photon-lockkeys.service 2>&1 | tail -n 12 | dump; fail "photon-lockkeys.service is not running"; }
+  # OpenLogi's popup: off once, and a setting already chosen is kept.
+  home=$(getent passwd "$user" | cut -d: -f6)
+  as_user mkdir -p "$home/.config/openlogi"
+  printf 'schema_version = 12\n\n[app_settings]\nlanguage = "en"\n' | as_user tee "$home/.config/openlogi/config.toml" > /dev/null
+  as_user /usr/lib/photon/photon-lockkeys-openlogi > /dev/null 2>&1
+  grep -qx 'lock_key_notifications = false' "$home/.config/openlogi/config.toml" || { dump < "$home/.config/openlogi/config.toml"; fail "OpenLogi's lock-key popup was not turned off"; }
+  [[ $(as_user kreadconfig6 --file photonrc --group LockKeys --key OpenLogiQuieted) == true ]] || fail "photonrc does not record OpenLogi as done"
+  sed -i 's/^lock_key_notifications = false$/lock_key_notifications = true/' "$home/.config/openlogi/config.toml"
+  as_user kwriteconfig6 --file photonrc --group LockKeys --key OpenLogiQuieted --delete
+  as_user /usr/lib/photon/photon-lockkeys-openlogi > /dev/null 2>&1
+  grep -qx 'lock_key_notifications = true' "$home/.config/openlogi/config.toml" || fail "a lock-key setting the user chose in OpenLogi was changed"
+  rm -rf "$home/.config/openlogi"
+  # A real key press: the service must see it through KWin's keystate.
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  say "PRESS caps_lock"
+  seen=no
+  for _ in $(seq 30); do
+    journalctl -b --no-pager --since "$since" 2>/dev/null | grep -q 'photon-lockkeys: caps on' && { seen=yes; break; }
+    sleep 1
+  done
+  leds=$(cat /sys/class/leds/*capslock*/brightness 2>/dev/null | tr '\n' ' ')
+  [[ $seen == yes ]] || { journalctl -b --no-pager --since "$since" 2>/dev/null | grep -iE 'lockkeys|keystate|qml' | tail -n 10 | cut -c1-300 | dump; fail "the indicator did not see Caps Lock turn on (LEDs: ${leds:-none})"; }
+  say "INFO lockkeys: Caps Lock press seen; LEDs: ${leds:-none}"
+  # The strip for the screenshot, held long enough for it, over a terminal
+  # that keeps focus.
+  open konsole
+  sleep 6
+  as_user /usr/lib/photon/photon-lockkeys --show caps on > /run/photon-lockkeys-test.log 2>&1 &
+  sleep 1
+  bad=$(grep -i 'error\|is not a type\|not installed\|unavailable\|cannot assign\|ReferenceError\|TypeError' /run/photon-lockkeys-test.log || true)
+  [[ -z $bad ]] || { dump <<< "$bad"; fail "the strip logged QML errors"; }
+  say "SHOT"; sleep 6
+  pkill -u "$user" -x konsole || true
 fi
 say "PASS $phase"
