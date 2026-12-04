@@ -80,6 +80,8 @@ printf 'timeout: 3\n\n/Photon\n    protocol: linux\n' > "$t/esp/limine.conf"
 PHOTON_THEME_DIR=$share/photon/theme PHOTON_LIMINE_CONF=$t/esp/limine.conf PHOTON_BOOT_LOOK_FILE=$t/boot-look \
   bash "$theme/photon-limine-theme" --look paper
 check "boot: the Look's colours" "grep -q \"^backdrop: \$(grep '^backdrop' $looks/paper/limine.conf | cut -d' ' -f2)\" $t/esp/limine.conf"
+check "boot: wallpaper carries its checksum (Secure Boot skips files without one)" \
+  "grep -qx \"wallpaper: boot():/photon/boot-wallpaper.png#\$(b2sum $t/esp/photon/boot-wallpaper.png | cut -d' ' -f1)\" $t/esp/limine.conf"
 check "boot: entries kept" "grep -q '^/Photon' $t/esp/limine.conf && grep -q '^timeout: 3' $t/esp/limine.conf"
 check "boot: the Look's picture" "cmp -s $looks/paper/boot-wallpaper.png $t/esp/photon/boot-wallpaper.png"
 check "boot: remembered" "[[ \$(cat $t/boot-look) == paper ]]"
