@@ -648,8 +648,89 @@ POINTERS = {
     "move": ((12, 12), [("poly", _CROSS), ("poly", _rot(_CROSS, 2))]),
 }
 
-# Every name a toolkit may ask for, by the shape that answers it. Names not
-# listed here (busy, forbidden, grab, crosshair...) come from Breeze.
+
+# The rest of the set (2026-12-04, dossier: no stock pointer left). Small
+# marks beside the arrow sit in its bottom right, as Breeze places them.
+_ARROW = POINTERS["arrow"][1]
+_SMALL_ARROW = [("poly", [(2.5, 1.5), (2.5, 14.0), (5.5, 11.2), (7.7, 16.1), (9.8, 15.1), (7.7, 10.4), (11.8, 10.4)])]
+
+
+def _box(x0, y0, x1, y1, kind="poly"):
+    return (kind, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+
+def _busy(step, centre=(12, 12), r=7.8, n=8, size=1.2):
+    """The dossier ring of ticks (black squares); tick `step` is lit."""
+    parts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n - math.pi / 2
+        cx, cy = centre[0] + r * math.cos(a), centre[1] + r * math.sin(a)
+        h = size if i != step else size * 1.3
+        pts = [(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]
+        parts.append(("lit" if i == step else "poly", pts))
+    return parts
+
+
+BUSY_FRAMES = [_busy(i) for i in range(8)]
+PROGRESS_FRAMES = [_SMALL_ARROW + _busy(i, centre=(16.8, 16.8), r=5.0, n=6, size=0.8) for i in range(6)]
+
+POINTERS.update({
+    "forbidden": ((12, 12), [("ring", (12, 12), 7.4, 1.5), ("bar", (7.0, 7.0), (17.0, 17.0), 1.5)]),
+    "crosshair": ((12, 12), [("bar", (12, 3), (12, 9.4), 0.75), ("bar", (12, 14.6), (12, 21), 0.75),
+                             ("bar", (3, 12), (9.4, 12), 0.75), ("bar", (14.6, 12), (21, 12), 0.75),
+                             _box(11.25, 11.25, 12.75, 12.75, "lit")]),
+    "cell": ((12, 12), [("poly", [(10, 3.5), (14, 3.5), (14, 10), (20.5, 10), (20.5, 14), (14, 14), (14, 20.5),
+                                  (10, 20.5), (10, 14), (3.5, 14), (3.5, 10), (10, 10)])]),
+    "openhand": ((12, 11), [
+        ("bar", (8.2, 5.6), (8.2, 12.6), 1.45), ("bar", (11.2, 4.2), (11.2, 12.2), 1.45),
+        ("bar", (14.2, 4.8), (14.2, 12.2), 1.45), ("bar", (17.0, 6.6), (17.0, 13.0), 1.35),
+        ("bar", (4.6, 11.4), (7.4, 15.2), 1.4),
+        ("poly", [(6.9, 11.0), (18.35, 11.6), (18.35, 15.6), (16.6, 20.4), (9.4, 20.4), (5.8, 15.6)]),
+        ("cut", (9.7, 9.0), (9.7, 12.4)), ("cut", (12.7, 9.0), (12.7, 12.4)), ("cut", (15.6, 9.4), (15.6, 12.6))]),
+    "closedhand": ((12, 12), [
+        ("bar", (8.4, 9.4), (8.4, 12.6), 1.45), ("bar", (11.3, 8.6), (11.3, 12.4), 1.45),
+        ("bar", (14.2, 8.8), (14.2, 12.4), 1.45), ("bar", (17.0, 9.8), (17.0, 13.0), 1.35),
+        ("poly", [(6.9, 11.0), (18.35, 11.6), (18.35, 15.6), (16.6, 20.4), (9.4, 20.4), (5.8, 15.6)]),
+        ("cut", (9.85, 10.4), (9.85, 12.4)), ("cut", (12.75, 10.4), (12.75, 12.4)), ("cut", (15.6, 10.6), (15.6, 12.6))]),
+    "help": ((2.5, 1.5), _SMALL_ARROW + [
+        ("bar", (14.4, 12.6), (14.4, 11.4), 1.1), ("bar", (14.4, 11.4), (16.2, 10.0), 1.1),
+        ("bar", (16.2, 10.0), (19.2, 10.0), 1.1), ("bar", (19.2, 10.0), (20.6, 11.6), 1.1),
+        ("bar", (20.6, 11.6), (20.6, 13.0), 1.1), ("bar", (20.6, 13.0), (17.6, 15.4), 1.1),
+        ("bar", (17.6, 15.4), (17.6, 17.0), 1.1), ("bar", (17.6, 20.2), (17.6, 20.3), 1.2)]),
+    "copy": ((2.5, 1.5), _SMALL_ARROW + [_box(12.2, 12.2, 21.6, 21.6),
+                                         _box(16.25, 14.0, 17.55, 19.8, "lit"), _box(14.0, 16.25, 19.8, 17.55, "lit")]),
+    "alias": ((2.5, 1.5), _SMALL_ARROW + [_box(12.2, 12.2, 21.6, 21.6),
+                                          ("lit", [(14.2, 19.2), (18.0, 15.4), (16.0, 15.4), (16.0, 14.2), (19.6, 14.2),
+                                                   (19.6, 17.8), (18.4, 17.8), (18.4, 16.2), (15.0, 20.0)])]),
+    "no-drop": ((2.5, 1.5), _SMALL_ARROW + [("ring", (17, 17), 4.2, 1.2), ("bar", (14.2, 14.2), (19.8, 19.8), 1.2)]),
+    "context-menu": ((2.5, 1.5), _SMALL_ARROW + [_box(12.2, 11.6, 21.6, 21.6),
+                                                 _box(14.0, 13.8, 19.8, 14.9, "lit"), _box(14.0, 16.1, 19.8, 17.2, "lit"),
+                                                 _box(14.0, 18.4, 18.0, 19.5, "lit")]),
+    "pencil": ((3, 21), [("poly", [(15.6, 3.2), (20.8, 8.4), (8.6, 20.6), (3.0, 21.0), (3.4, 15.4)]),
+                         ("cut", (13.2, 5.8), (18.2, 10.8))]),
+    "zoom-in": ((9.5, 9.5), [("ring", (9.5, 9.5), 6.0, 1.3), ("bar", (14.0, 14.0), (20.4, 20.4), 1.6),
+                             _box(6.6, 8.9, 12.4, 10.1, "lit"), _box(8.9, 6.6, 10.1, 12.4, "lit")]),
+    "zoom-out": ((9.5, 9.5), [("ring", (9.5, 9.5), 6.0, 1.3), ("bar", (14.0, 14.0), (20.4, 20.4), 1.6),
+                              _box(6.6, 8.9, 12.4, 10.1, "lit")]),
+    "vtext": ((12, 12), [("poly", [(4, 11.3), (4, 12.7), (20, 12.7), (20, 11.3)]),
+                         ("poly", [(3.2, 8.6), (3.2, 15.4), (4.6, 15.4), (4.6, 8.6)]),
+                         ("poly", [(19.4, 8.6), (19.4, 15.4), (20.8, 15.4), (20.8, 8.6)])]),
+    "col-resize": ((12, 12), [_box(10.9, 3.0, 13.1, 21.0), ("poly", [(2.6, 12), (7.2, 8.0), (7.2, 16.0)]),
+                              ("poly", [(21.4, 12), (16.8, 8.0), (16.8, 16.0)])]),
+    "row-resize": ((12, 12), [_box(3.0, 10.9, 21.0, 13.1), ("poly", [(12, 2.6), (8.0, 7.2), (16.0, 7.2)]),
+                              ("poly", [(12, 21.4), (8.0, 16.8), (16.0, 16.8)])]),
+    "up": ((12, 3), [("poly", [(12, 3), (19.5, 11), (14.2, 11), (14.2, 21), (9.8, 21), (9.8, 11), (4.5, 11)])]),
+    "down": ((12, 21), [("poly", [(12, 21), (19.5, 13), (14.2, 13), (14.2, 3), (9.8, 3), (9.8, 13), (4.5, 13)])]),
+    "right-arrow": ((20.5, 2.0), [("poly", [(24 - x, y) for x, y in _ARROW[0][1]])]),
+    "center": ((12, 3), [("poly", [(12, 3), (19.0, 19.5), (12, 15.8), (5.0, 19.5)])]),
+    "x": ((12, 12), [("bar", (6, 6), (18, 18), 1.6), ("bar", (18, 6), (6, 18), 1.6)]),
+    "picker": ((3, 21), [("poly", [(17.6, 2.8), (21.2, 6.4), (18.6, 9.0), (15.0, 5.4)]),
+                         ("poly", [(14.2, 7.6), (16.4, 9.8), (7.2, 19.0), (3.0, 21.0), (5.0, 16.8)])]),
+})
+ANIMATED = {"busy": (BUSY_FRAMES, (12, 12), 90), "progress": (PROGRESS_FRAMES, (2.5, 1.5), 90)}
+
+# Every name a toolkit may ask for, by the shape that answers it. Breeze is
+# only inherited as a safety net for names no toolkit is known to use.
 POINTER_NAMES = {
     "arrow": "default left_ptr arrow top_left_arrow",
     "hand": "pointer hand1 hand2 pointing_hand e29285e634086352946a0e7090d73106 "
@@ -663,7 +744,32 @@ POINTER_NAMES = {
             "c7088f0f3e6c8088236ef8e1e3e70000",
     "nesw": "nesw-resize size_bdiag ne-resize sw-resize top_right_corner bottom_left_corner "
             "fcf1c3c7cd4491d801f1e1c78f100000",
-    "move": "all-scroll size_all fleur",
+    "move": "all-scroll size_all fleur move dnd-move closedhand_move",
+    "forbidden": "not-allowed forbidden crossed_circle circle 03b6e0fcb3499374a867c041f52298f0 dnd-none",
+    "crosshair": "crosshair cross tcross diamond_cross cross_reverse target dotbox",
+    "cell": "cell plus",
+    "openhand": "grab openhand fleur_open 9141b49c8149039304290b508d208c40 5aca4d189052212118709018842178c0",
+    "closedhand": "grabbing closedhand dnd-none-grab 208530c400c041818281048008011002",
+    "help": "help question_arrow whats_this left_ptr_help 5c6cd98b3f3ebcb1f9c7f1c204630408 d9ce0ab605698f320427677b458ad60b",
+    "copy": "copy dnd-copy 1081e37283d90000800003c07f3ef6bf 6407b0e94181790501fd1e167b474872 08ffe1cb5fe6fc01f906f1c063814ccf",
+    "alias": "alias link dnd-link 3085a0e285430894940527032f8b26df 640fb0e74195791501fd1ed57b41487f a2a266d0498c3104214a47bd64ab0fc8",
+    "no-drop": "no-drop dnd-no-drop 03b6e0fcb3499374a867c041f52298f1",
+    "context-menu": "context-menu",
+    "pencil": "pencil draft",
+    "zoom-in": "zoom-in",
+    "zoom-out": "zoom-out",
+    "vtext": "vertical-text",
+    "col-resize": "col-resize split_h 14fef782d02440884392942c11205230",
+    "row-resize": "row-resize split_v 2870a09082c103050810ffdffffe0204",
+    "up": "up-arrow sb_up_arrow",
+    "down": "down-arrow sb_down_arrow",
+    "right-arrow": "right_ptr draft_large draft_small",
+    "center": "center_ptr",
+    "x": "X_cursor pirate",
+    "picker": "color-picker",
+    "busy": "wait watch",
+    "progress": "progress left_ptr_watch half-busy 00000000000000020006000e7e9ffc3f 08e8e1c95fe2fc01f976f1e063a24ccd "
+                "3ecb610c1bf2410f44200f48c40d3599",
 }
 
 
@@ -682,15 +788,22 @@ def _inside(px, py, poly):
 
 
 def _distance(px, py, parts):
-    """(distance to the shape, negative inside it; distance to the nearest cut)."""
+    """(distance to the shape, negative inside it; distance to the nearest
+    cut, 0 inside a lit part)."""
     best, cut = 1e9, 1e9
     for part in parts:
-        if part[0] == "poly":
+        kind = part[0]
+        if kind in ("poly", "lit"):
             poly = part[1]
             d = min(_segment(px, py, a, b) for a, b in zip(poly, poly[1:] + poly[:1]))
-            best = min(best, -d if _inside(px, py, poly) else d)
-        elif part[0] == "bar":
+            d = -d if _inside(px, py, poly) else d
+            best = min(best, d)
+            if kind == "lit" and d < 0:
+                cut = 0.0
+        elif kind == "bar":
             best = min(best, _segment(px, py, part[1], part[2]) - part[3])
+        elif kind == "ring":              # ("ring", centre, radius, half width)
+            best = min(best, abs(math.hypot(px - part[1][0], py - part[1][1]) - part[2]) - part[3])
         else:
             cut = min(cut, _segment(px, py, part[1], part[2]))
     return best, cut
@@ -722,13 +835,15 @@ def cursor_image(parts, size, fill, line, ss=3):
     return bytes(out)
 
 
-def xcursor(parts, hot, fill, line):
-    """An Xcursor file with one image per size in CURSOR_SIZES."""
+def xcursor(parts, hot, fill, line, frames=None, delay=0, sizes=CURSOR_SIZES):
+    """An Xcursor file with one image per size in CURSOR_SIZES; with
+    `frames` (a list of part lists) an animation, `delay` ms per frame."""
     images = []
-    for size in CURSOR_SIZES:
+    for size in sizes:
         hx, hy = (int(v * size / 24) for v in hot)
-        images.append((size, struct.pack("<9I", 36, 0xfffd0002, size, 1, size, size, hx, hy, 0)
-                       + cursor_image(parts, size, fill, line)))
+        for frame in (frames or [parts]):
+            images.append((size, struct.pack("<9I", 36, 0xfffd0002, size, 1, size, size, hx, hy, delay)
+                           + cursor_image(frame, size, fill, line)))
     toc, pos = b"", 16 + 12 * len(images)
     for size, chunk in images:
         toc += struct.pack("<3I", 0xfffd0002, size, pos)
@@ -743,12 +858,19 @@ class Link(str):
 def cursor_theme(c):
     """Photon's pointers; the shapes not drawn here come from Breeze."""
     files = {"index.theme": ini([("Icon Theme", {
-        "Name": "Photon", "Comment": "Black pointers with a white edge; the rest are Breeze's",
+        "Name": "Photon", "Comment": "Black pointers with a white edge, drawn for Photon",
         "Inherits": "breeze_cursors"})])}
+    seen = set()
     for shape, names in POINTER_NAMES.items():
-        hot, parts = POINTERS[shape]
         first, *rest = names.split()
-        files[f"cursors/{first}"] = xcursor(parts, hot, (0, 0, 0), rgb(c["text-0"]))
+        assert not (set(names.split()) & seen), f"pointer name listed twice: {shape}"
+        seen |= set(names.split())
+        if shape in ANIMATED:
+            frames, hot, delay = ANIMATED[shape]
+            files[f"cursors/{first}"] = xcursor(None, hot, (0, 0, 0), rgb(c["text-0"]), frames, delay)
+        else:
+            hot, parts = POINTERS[shape]
+            files[f"cursors/{first}"] = xcursor(parts, hot, (0, 0, 0), rgb(c["text-0"]))
         for name in rest:
             files[f"cursors/{name}"] = Link(first)
     return files
@@ -1105,6 +1227,10 @@ def main():
     # Sound theme, and the default.
     for rel, data in sounds.theme().items():
         write(root, f"usr/share/sounds/{SOUNDS}/{rel}", data)
+    # The dossier variant (print head, stamp, paper), chosen in System
+    # Settings, Notifications, Sound theme; inherits the one above.
+    for rel, data in sounds.dossier_theme().items():
+        write(root, f"usr/share/sounds/{SOUNDS}-Dossier/{rel}", data)
     # The other folder finishes, each an icon theme that inherits the one above.
     for theme, files in nightgrid_svg.folder_themes(c).items():
         for rel, data in files.items():

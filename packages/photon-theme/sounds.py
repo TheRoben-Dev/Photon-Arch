@@ -270,7 +270,131 @@ SOUNDS = {
     # The ones that keep asking.
     "phone-incoming-call": (2.0, _ring([440.0, 392.0, 440.0, 392.0], 1.0, 2), 0.68),
     "alarm-clock-elapsed": (2.1, _ring([523.0, 523.0, 523.0], 0.7, 3, 0.12), 0.7),
+    # The rest of the freedesktop theme and the specification (2026-12-04: no
+    # stock sound left; until then these came from the freedesktop theme).
+    "message-new-email": (0.42, [(seek, 0.0, 4, 0.8, 0.024, 460.0), (tok, 0.12, 392.0, 1.0, 36.0),
+                                 (tok, 0.24, 330.0, 0.7, 40.0)], 0.6),
+    "message-sent-email": (0.3, [(tok, 0.0, 330.0, 0.8, 40.0), (seek, 0.08, 4, 0.8), (tick, 0.22, 0.6, 1300.0)], 0.5),
+    "message": (0.26, [(seek, 0.0, 3, 0.9, 0.024, 520.0), (tok, 0.09, 440.0, 1.0, 36.0)], 0.6),
+    "window-attention": (0.36, _toks([330.0, 330.0], 0.13, 1.0, 0.0, 34.0) + [(tick, 0.0, 0.7)], 0.6),
+    "window-question": (0.34, [(tick, 0.0, 0.9, 1000.0), (tok, 0.04, 392.0, 1.0, 40.0), (tick, 0.16, 0.7, 1300.0),
+                               (tok, 0.18, 440.0, 0.8, 40.0)], 0.6),
+    "camera-shutter": (0.2, [(tick, 0.0, 1.0, 1500.0), (hiss, 0.005, 0.05, 0.4, "out"), (thunk, 0.06, 0.8, 190.0, 0.9)], 0.55),
+    "network-connectivity-established": (0.42, [(seek, 0.0, 5, 0.8), (thunk, 0.13, 0.8, 140.0), (tok, 0.2, 392.0, 1.0, 38.0)], 0.6),
+    "network-connectivity-lost": (0.42, [(tok, 0.0, 294.0, 1.0, 38.0), (seek, 0.09, 4, 0.7), (thud, 0.22, 62.0, 0.12, 0.8)], 0.62),
+    "network-connectivity-error": (0.4, _FAIL, 0.66),
+    "phone-outgoing-calling": (2.0, [(thunk, 0.0, 0.5, 150.0, 0.4), (hiss, 0.0, 1.0, 0.25, "both"),
+                                     (tok, 0.02, 330.0, 0.8, 8.0)], 0.5),
+    "phone-outgoing-busy": (1.0, _toks([294.0, 294.0, 294.0], 0.3, 1.0, 0.0, 16.0), 0.55),
+    "phone-hangup": (0.3, [(tok, 0.0, 294.0, 0.9, 40.0), (thunk, 0.08, 1.0, 90.0, 0.9)], 0.6),
+    "suspend-error": (0.6, [(thunk, 0.0, 0.9, 80.0, 0.9)] + _FAIL, 0.7),
+    "count-down": (0.12, [(tick, 0.0, 1.0, 1000.0), (tok, 0.004, 523.0, 0.8, 50.0)], 0.5),
+    "item-deleted": (0.3, [(grains, 0.0, 0.16, 18, 0.8), (thunk, 0.17, 0.8, 95.0, 0.8)], 0.5),
+    "software-update-available": (0.45, [(seek, 0.0, 6, 0.8), (tok, 0.18, 392.0, 1.0, 36.0)], 0.6),
+    "software-update-urgent": (0.5, [(seek, 0.0, 4, 0.8)] + _toks([392.0, 392.0], 0.13, 1.0, 0.12, 34.0), 0.65),
+    "system-ready": (0.5, [(thunk, 0.0, 0.9, 110.0), (seek, 0.08, 6, 0.8), (tok, 0.28, 392.0, 1.0, 36.0)], 0.6),
+    "desktop-screen-change": (0.36, [(thunk, 0.0, 0.9, 130.0, 0.8), (hiss, 0.03, 0.2, 0.4, "out"), (tick, 0.25, 0.7)], 0.55),
+    # Speaker test (Plasma's Audio page): each channel is the same knock at
+    # its own pitch, low to high left to right; the subwoofer gets a thud.
+    "audio-test-signal": (1.0, [(tok, 0.0, 440.0, 1.0, 5.0)], 0.6),
+    "audio-channel-front-left": (0.5, _toks([294.0, 294.0], 0.16, 1.0, 0.0, 22.0), 0.66),
+    "audio-channel-front-center": (0.5, _toks([392.0, 392.0], 0.16, 1.0, 0.0, 22.0), 0.66),
+    "audio-channel-front-right": (0.5, _toks([523.0, 523.0], 0.16, 1.0, 0.0, 22.0), 0.66),
+    "audio-channel-side-left": (0.5, _toks([262.0, 262.0, 262.0], 0.12, 1.0, 0.0, 26.0), 0.66),
+    "audio-channel-side-right": (0.5, _toks([587.0, 587.0, 587.0], 0.12, 1.0, 0.0, 26.0), 0.66),
+    "audio-channel-rear-left": (0.6, _toks([220.0, 220.0, 220.0, 220.0], 0.1, 1.0, 0.0, 30.0), 0.66),
+    "audio-channel-rear-center": (0.6, _toks([330.0, 330.0, 330.0, 330.0], 0.1, 1.0, 0.0, 30.0), 0.66),
+    "audio-channel-rear-right": (0.6, _toks([659.0, 659.0, 659.0, 659.0], 0.1, 1.0, 0.0, 30.0), 0.66),
+    "audio-channel-lfe": (0.6, [(thud, 0.0, 45.0, 0.2), (thud, 0.26, 45.0, 0.2)], 0.7),
 }
+
+
+# --- Dossier ------------------------------------------------------------------
+# A second sound theme, "Photon Dossier" (2026-12-04, Roben: "redesign them to
+# fit Dossier"). Same machine, but the machine keeps a record: a dot-matrix
+# print head instead of the pitched knock, a rubber stamp for a decision,
+# paper feeding. Still no melody, no squares, no sweeps. It replaces the
+# alerts and inherits everything else (the login signature too) from Photon.
+
+def printhead(buf, at, dur, gain=1.0, rate=620.0, body=1400.0):
+    """A dot-matrix print head: needles striking at a steady rate, which the
+    ear hears as a dry buzz with a pitch; each strike a tiny damped click."""
+    rng = random.Random(int(at * 1000) * 7 + int(rate))
+    w = 2 * math.pi * body / RATE
+    n_hits = max(1, int(dur * rate))
+    for h in range(n_hits):
+        t0 = at + h / rate + rng.uniform(-0.00012, 0.00012)
+        start = int(t0 * RATE)
+        g = gain * rng.uniform(0.6, 1.0) * (0.55 + 0.45 * math.sin(math.pi * (h + 0.5) / n_hits))
+        for i in range(int(0.0035 * RATE)):
+            t = i / RATE
+            buf[start + i] += g * 0.5 * math.sin(w * i) * math.exp(-t * 1500)
+
+
+def stamp(buf, at, gain=1.0, body=95.0):
+    """A rubber stamp landing on paper: a felt-dull knock with no pitch drop
+    and a breath of paper under it."""
+    rng = random.Random(int(at * 4800) + int(body) + 11)
+    start, n = int(at * RATE), int(0.14 * RATE)
+    w = 2 * math.pi * body / RATE
+    low = 0.0
+    for i in range(n):
+        t = i / RATE
+        low += 0.12 * (rng.uniform(-1, 1) - low)
+        buf[start + i] += gain * 0.9 * min(1.0, i / 30) * (
+            math.sin(w * i) * math.exp(-t * 48) + 2.2 * low * math.exp(-t * 70))
+
+
+def feed(buf, at, lines, gain=1.0, pace=0.045):
+    """Paper advancing: a regular ratchet of ticks over a low hiss."""
+    hiss(buf, at, lines * pace + 0.04, gain * 0.35, "both")
+    for i in range(lines):
+        tick(buf, at + i * pace, gain * 0.8, 700.0)
+
+
+_D_OK = [(printhead, 0.0, 0.05, 0.8), (stamp, 0.07, 1.0)]
+_D_FAIL = [(stamp, 0.0, 1.0, 80.0), (stamp, 0.15, 1.0, 66.0), (grains, 0.15, 0.2, 12, 0.4)]
+_D_WARN = [(printhead, 0.0, 0.04, 0.8, 420.0), (printhead, 0.12, 0.04, 0.8, 420.0)]
+
+DOSSIER = {
+    "theme-demo": (1.2, [(feed, 0.0, 3, 0.8), (printhead, 0.16, 0.22, 0.9), (printhead, 0.42, 0.08, 0.8, 540.0),
+                         (stamp, 0.6, 1.0)], 0.62),
+    "bell": (0.1, [(printhead, 0.0, 0.03, 1.0, 700.0)], 0.5),
+    "bell-window-system": (0.1, [(printhead, 0.0, 0.03, 1.0, 700.0)], 0.5),
+    "dialog-information": (0.2, [(tick, 0.0, 0.8, 1000.0), (printhead, 0.02, 0.06, 1.0)], 0.6),
+    "dialog-question": (0.3, [(printhead, 0.0, 0.05, 1.0), (printhead, 0.12, 0.05, 1.0, 760.0)], 0.6),
+    "dialog-warning": (0.3, _D_WARN, 0.66), "dialog-warning-auth": (0.3, _D_WARN, 0.66),
+    "dialog-error": (0.45, _D_FAIL, 0.72), "dialog-error-serious": (0.55, _D_FAIL + [(thud, 0.36, 55.0, 0.14)], 0.74),
+    "dialog-error-critical": (0.7, _D_FAIL + [(stamp, 0.32, 1.0, 58.0), (thud, 0.46, 50.0, 0.2)], 0.76),
+    "message-new-instant": (0.24, [(feed, 0.0, 1, 0.7), (printhead, 0.05, 0.08, 1.0)], 0.6),
+    "message": (0.24, [(feed, 0.0, 1, 0.7), (printhead, 0.05, 0.08, 1.0)], 0.6),
+    "message-new-email": (0.4, [(feed, 0.0, 2, 0.7), (printhead, 0.1, 0.1, 1.0), (printhead, 0.24, 0.05, 0.8, 540.0)], 0.6),
+    "message-highlight": (0.3, [(printhead, 0.0, 0.06, 1.0), (printhead, 0.12, 0.06, 1.0)], 0.62),
+    "message-attention": (0.42, [(printhead, 0.0, 0.05, 1.0, 480.0), (printhead, 0.13, 0.05, 1.0, 480.0),
+                                 (printhead, 0.26, 0.05, 1.0, 480.0)], 0.64),
+    "window-attention": (0.3, [(printhead, 0.0, 0.05, 1.0, 480.0), (printhead, 0.13, 0.05, 1.0, 480.0)], 0.6),
+    "message-sent-instant": (0.14, [(feed, 0.0, 2, 0.8)], 0.45),
+    "complete": (0.3, _D_OK, 0.62), "completion-success": (0.3, _D_OK, 0.62), "outcome-success": (0.3, _D_OK, 0.62),
+    "complete-media-burn": (0.3, _D_OK, 0.62), "battery-full": (0.3, _D_OK, 0.6),
+    "completion-fail": (0.4, _D_FAIL, 0.68), "outcome-failure": (0.4, _D_FAIL, 0.68), "complete-media-error": (0.4, _D_FAIL, 0.68),
+    "trash-empty": (0.5, [(printhead, 0.0, 0.18, 0.7, 900.0), (grains, 0.04, 0.2, 24, 0.7), (stamp, 0.3, 1.0, 80.0)], 0.6),
+    "item-deleted": (0.3, [(grains, 0.0, 0.14, 16, 0.7), (stamp, 0.15, 0.8, 85.0)], 0.5),
+    "screen-capture": (0.2, [(tick, 0.0, 1.0, 1500.0), (stamp, 0.05, 0.8, 140.0)], 0.5),
+    "camera-shutter": (0.2, [(tick, 0.0, 1.0, 1500.0), (stamp, 0.05, 0.8, 140.0)], 0.5),
+    "device-added": (0.36, [(thunk, 0.0, 1.0, 140.0, 0.9), (feed, 0.08, 2, 0.7), (printhead, 0.2, 0.06, 1.0)], 0.66),
+    "device-removed": (0.36, [(printhead, 0.0, 0.06, 1.0, 480.0), (feed, 0.08, 2, 0.7), (thunk, 0.2, 1.0, 95.0, 0.9)], 0.66),
+}
+
+
+def dossier_theme():
+    """The Dossier variant as {relative path: data}; inherits Photon."""
+    files = {"index.theme": "\n".join([
+        "[Sound Theme]", "Name=Photon Dossier", "Comment=Dossier: a print head, a stamp and paper feed, synthesised for Photon",
+        "Inherits=Photon,ocean,freedesktop", "Directories=stereo", "Example=theme-demo", "",
+        "[stereo]", "OutputProfile=stereo", ""])}
+    for name, (length, events, peak) in DOSSIER.items():
+        files[f"stereo/{name}.wav"] = render(length, events, peak)
+    return files
 
 
 def theme():
