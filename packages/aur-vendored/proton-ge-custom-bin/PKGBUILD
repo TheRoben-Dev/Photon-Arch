@@ -12,7 +12,7 @@
 ## pkginfo
 pkgdesc='A fancy custom distribution of Valves Proton with various patches'
 pkgname=proton-ge-custom-bin
-pkgver=GE_Proton11_16
+pkgver=GE_Proton11_17
 pkgrel=1
 arch=('x86_64' 'aarch64')
 license=('BSD' 'LGPL' 'zlib' 'MIT' 'MPL' 'custom')
@@ -76,8 +76,8 @@ source_aarch64=(
 sha512sums=('d7f93fe65eacbab62accfb14755c8131aaf994de286c1a3ce921d75f8451220bf4415d3f323e377e34006fe51db9bc303f4410ebe8df5ef04871cd26ac70a14d'
             '78ede6d50f9c43407da511c8b37dcf60aae2ddbd461c0081f0d0ce3de08ace3a84dee86e9253acbac829b47c5818ef4e1a354ccb05feaa9853ce279dc3f903fd'
             '60bcb1ad899d108fca9c6267321d11871feae96b696e44607ef533becc6decb493e93cbe699382e8163ad83f35cfa003a059499c37278f31afeba4700be6e356')
-sha512sums_x86_64=('ea6d7c8b0f9f1bda56d89887674491cdf23f197b23be6c559e932469c47216dd321ca2bc7d12d4f63bc985e2e9b390464749bbb421b7d30026fa4b8fda264822')
-sha512sums_aarch64=('8cc4e28b21b823331115f9a086a3d5347792b0ff755f577618ea4a093beb91ffb9d45f526acf89d72fb8d7099be6c5083227657c6b8d4ee3153061448b630f8b')
+sha512sums_x86_64=('2647ad987bfb49c8a1c86214a1b8c2b09e7d37247717bbd0a57001c0d5970ff4867991c081cc25ff83e2b53d8effc36d144ae45608e7ddf6a62c366776124016')
+sha512sums_aarch64=('abb594c14aaafbc630f2027fc87d0cbb5518c1bf7a8a966721f563258dd5ff22cbb254b5601b805e1b16a956106e7a47dfbcc764197369125eb363c2d5aef87d')
 
 
 

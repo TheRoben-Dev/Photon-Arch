@@ -3,7 +3,7 @@
 # Nightgrid, repackaged from the .deb on its GitHub release. To update: set
 # pkgver, then `updpkgsums` (or put the new sha256 of both files here).
 pkgname=nightgrid-bin
-pkgver=1.28.6
+pkgver=1.29.0
 pkgrel=1
 pkgdesc='Homelab command center: terminals, files, Docker, monitoring and services over SSH'
 arch=('x86_64')
@@ -18,7 +18,7 @@ source=("Nightgrid_${pkgver}_amd64.deb::$url/releases/download/v$pkgver/Nightgri
         "LICENSE-nightgrid-$pkgver::https://raw.githubusercontent.com/TheRoben-Dev/Nightgrid/v$pkgver/LICENSE"
         'dev.nightgrid.Nightgrid.metainfo.xml')
 noextract=("Nightgrid_${pkgver}_amd64.deb")
-sha256sums=('7eac3675dc384e5549169ab5be14323f6df12aa095d342b1895f933109e6fdbe'
+sha256sums=('9917d6ee1b433449b6da9df94744483474f73011ef11d782eedbd06cd9e01ab6'
             'f70fa7fa42a64588a660ccef17f288ff6b242e05d9dc37b66348c6fa5bac82c0'
             '66b662aa7ea684d0a9fc8bc96b8dc3a6b2e154ff00eb0ed722863a54f2022dd2')
 
