@@ -9,7 +9,7 @@
 # machine and the root service runs the binary from /usr/lib, not from a
 # folder the user can write to. See README.md.
 pkgname=decky-loader
-pkgver=3.3.1
+pkgver=4.0.0
 pkgrel=1
 pkgdesc='Plugin loader for the Steam Deck interface (Game Mode)'
 arch=('x86_64')
@@ -22,8 +22,10 @@ options=('!strip' '!debug')
 source=("PluginLoader-$pkgver::$url/releases/download/v$pkgver/PluginLoader"
         "LICENSE-$pkgver::https://raw.githubusercontent.com/SteamDeckHomebrew/decky-loader/v$pkgver/LICENSE"
         'plugin_loader.service' 'decky-loader-run')
-sha256sums=('7bb73b0502c49e7194f34f9ce4ddb6777764e9277d7a5e54665f66460d50c315'
-            'SKIP' 'SKIP' 'SKIP')
+sha256sums=('e8f10df8b2f7e213c70edf64567575bcffffe361518b03b5b023f1e9688560b5'
+            '8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643'
+            '1880f3c5dc2abf9348d5e9a67a18e5b60bf57b01f7c0fd28604ad40570c2d626'
+            '22bc95bd21ae27ff5b88321a3252bd5c86ca87c296e0653f0ef3c2612d0c9701')
 
 package() {
   install -Dm755 "PluginLoader-$pkgver" "$pkgdir/usr/lib/decky-loader/PluginLoader"
