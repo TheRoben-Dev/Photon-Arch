@@ -13,7 +13,7 @@
 # database (ci/probe.sh prints them in the "Package facts" job), set pkgver
 # and the first checksum.
 pkgname=fluxer
-pkgver=2026.1228.220037
+pkgver=2026.1229.191201
 pkgrel=1
 _upstream_rel=1
 pkgdesc='Instant messaging and VoIP application'
@@ -38,8 +38,8 @@ source=("$_repo/$_file"
         "fluxer-package.signature::$_repo/$_file.sig"
         'fluxer-archive-keyring.pubkey::https://pkgs.fluxer.com/keys/fluxer-archive-keyring.asc')
 noextract=("$_file")
-sha256sums=('ab5ca718b0aa88d4e159ff3fab6b11d389532ac35115d118b417cee97596b2bb'
-            '616552cbcbb15659475b591b13c971fb728f1ce0b55e90a0e5c8aab303362354'
+sha256sums=('c9def3c75a2c4834b9f7a880e668d1948d4df2878f08e06340b25500352fc978'
+            '730efdb5be978613d8fe46143bb691ccb8288c0cf1eaf1a9f2c8dd2a48dd5fc9'
             '49939490e8e007df8df90afd8029195d15666dbc8df4dc03039b7a07dbe0aa2a')
 
 # The signature and key are saved under names makepkg does not recognise, so
